@@ -1,0 +1,24 @@
+# ── Node / Frontend ──────────────────────
+node_modules/
+dist/
+.env
+.env.local
+
+# ── Java / Backend ───────────────────────
+target/
+*.class
+*.jar
+*.war
+
+# ── IDE ──────────────────────────────────
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# ── Docker ───────────────────────────────
+docker-volumes/
+
+# ── Log ──────────────────────────────────
+*.log
+logs/
