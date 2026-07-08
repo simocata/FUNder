@@ -1,0 +1,30 @@
+version: '3.8'
+
+services:
+  # CONTAINER DI POSTGRESQL
+  postgres:
+    image: postgres:16-alpine
+    container_name: funder-postgres
+    environment:
+      POSTGRES_USER: funder_user
+      POSTGRES_PASSWORD: funder_password
+      POSTGRES_DB: funder_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  # CONTAINER DI MONGODB
+  mongodb:
+    image: mongo:7.0
+    container_name: funder-mongodb
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+
+volumes:
+  postgres_data:
+    driver: local
+  mongodb_data:
+    driver: local
