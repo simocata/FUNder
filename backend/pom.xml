@@ -48,6 +48,12 @@
 			<artifactId>flyway-database-postgresql</artifactId>
 		</dependency>
 
+		<!-- Actuator: la "spia" che dice se il backend è acceso (/actuator/health) -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-actuator</artifactId>
+		</dependency>
+
 		<!-- Strumenti di sviluppo -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
