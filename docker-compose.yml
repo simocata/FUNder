@@ -1,9 +1,10 @@
-version: '3.8'
-
 services:
-  # CONTAINER DI POSTGRESQL
+  # DATABASE: PostgreSQL con l'estensione PostGIS (calcoli geografici)
   postgres:
-    image: postgres:16-alpine
+    image: postgis/postgis:16-3.5
+    # L'immagine esiste solo per processori Intel (amd64): sui Mac con chip Apple
+    # Docker la fa girare in emulazione. Per lo sviluppo va benissimo.
+    platform: linux/amd64
     container_name: funder-postgres
     environment:
       POSTGRES_USER: funder_user
@@ -14,17 +15,15 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
-  # CONTAINER DI MONGODB
-  mongodb:
-    image: mongo:7.0
-    container_name: funder-mongodb
+  # CASELLA DI POSTA FINTA per lo sviluppo: raccoglie le email inviate dal backend
+  # SMTP (dove il backend spedisce): localhost:1025
+  # Pagina web per leggerle:         http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1.34
+    container_name: funder-mailpit
     ports:
-      - "27017:27017"
-    volumes:
-      - mongodb_data:/data/db
+      - "1025:1025"
+      - "8025:8025"
 
 volumes:
   postgres_data:
-    driver: local
-  mongodb_data:
-    driver: local

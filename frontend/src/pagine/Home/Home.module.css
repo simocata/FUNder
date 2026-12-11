@@ -1,0 +1,10 @@
+.pagina {
+  padding: 24px 16px;
+  max-width: 960px;
+  margin: 0 auto;
+}
+
+.titolo {
+  margin: 0 0 8px;
+  font-size: 2rem;
+}
