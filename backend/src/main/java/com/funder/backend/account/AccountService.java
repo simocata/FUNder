@@ -3,11 +3,16 @@ package com.funder.backend.account;
 import com.funder.backend.account.dto.MioAccountResponse;
 import com.funder.backend.account.dto.RegistrazioneRequest;
 import com.funder.backend.account.dto.UsernameDisponibileResponse;
+import com.funder.backend.account.dto.VerificaEmailRequest;
 import com.funder.backend.comune.ErroreApplicazione;
+import com.funder.backend.email.EmailDaInviare;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Locale;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -23,9 +28,17 @@ public class AccountService {
     /** Età minima per iscriversi da soli in Italia (GDPR). */
     static final int ETA_MINIMA = 14;
 
+    /** Limite di BCrypt, in byte. */
+    static final int PASSWORD_MAX_BYTE = 72;
+
     private final AccountRepository accountRepository;
     private final PasswordEncoder passwordEncoder;
     private final Clock orologio;
+    private final TokenEmailService tokenEmailService;
+    private final ApplicationEventPublisher eventi;
+
+    @Value("${funder.sito.indirizzo}")
+    private String indirizzoSito;
 
     @Transactional
     public MioAccountResponse registra(RegistrazioneRequest richiesta) {
@@ -33,6 +46,7 @@ public class AccountService {
         String username = RegoleUsername.normalizza(richiesta.username());
 
         controllaUsername(username);
+        controllaPassword(richiesta.password());
         controllaEta(richiesta.dataNascita());
 
         if (accountRepository.existsByEmail(email)) {
@@ -52,7 +66,29 @@ public class AccountService {
             throw ErroreApplicazione.conflitto("ACCOUNT_GIA_ESISTENTE",
                     "Email o username già in uso, riprova", null);
         }
+        mandaEmailDiVerifica(account);
         return MioAccountResponse.da(account);
+    }
+
+    /** Il clic sul link dell'email di conferma. */
+    @Transactional(noRollbackFor = ErroreApplicazione.class)
+    public void verificaEmail(VerificaEmailRequest richiesta) {
+        Account account = tokenEmailService.usa(richiesta.token(), TipoToken.VERIFICA);
+        account.setEmailVerificata(true);
+    }
+
+    private void mandaEmailDiVerifica(Account account) {
+        String codice = tokenEmailService.crea(account, TipoToken.VERIFICA);
+        String link = indirizzoSito + "/verifica-email?token=" + codice;
+        eventi.publishEvent(new EmailDaInviare(account.getEmail(), "Conferma la tua email su FUNder", """
+                Ciao @%s,
+
+                benvenuto su FUNder! Per confermare la tua email apri questo link:
+
+                %s
+
+                Il link vale 24 ore. Se non ti sei registrato tu, ignora questa email.
+                """.formatted(account.getUsername(), link)));
     }
 
     @Transactional(readOnly = true)
@@ -78,6 +114,15 @@ public class AccountService {
         if (RegoleUsername.riservato(username)) {
             throw ErroreApplicazione.datiNonValidi("USERNAME_RISERVATO",
                     "Questo username non si può usare", "username");
+        }
+    }
+
+    /** BCrypt legge al massimo 72 BYTE (non caratteri): una emoji ne pesa 4, una lettera accentata 2. */
+    private void controllaPassword(String password) {
+        if (password.getBytes(StandardCharsets.UTF_8).length > PASSWORD_MAX_BYTE) {
+            throw ErroreApplicazione.datiNonValidi("PASSWORD_TROPPO_LUNGA",
+                    "La password è troppo lunga (con emoji e lettere accentate il limite si raggiunge prima)",
+                    "password");
         }
     }
 

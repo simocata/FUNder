@@ -3,6 +3,7 @@ package com.funder.backend.account;
 import com.funder.backend.account.dto.MioAccountResponse;
 import com.funder.backend.account.dto.RegistrazioneRequest;
 import com.funder.backend.account.dto.UsernameDisponibileResponse;
+import com.funder.backend.account.dto.VerificaEmailRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -29,6 +30,12 @@ public class AuthController {
     @ResponseStatus(HttpStatus.CREATED)
     public MioAccountResponse registrazione(@Valid @RequestBody RegistrazioneRequest richiesta) {
         return accountService.registra(richiesta);
+    }
+
+    @PostMapping("/verifica-email")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void verificaEmail(@Valid @RequestBody VerificaEmailRequest richiesta) {
+        accountService.verificaEmail(richiesta);
     }
 
     @GetMapping("/username-disponibile")

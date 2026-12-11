@@ -109,6 +109,19 @@ class RegistrazioneTest {
     }
 
     @Test
+    void passwordPiuLungaDi72ByteDaUnErrore400NonUn500() throws Exception {
+        String trentaEmoji = "😀".repeat(30); // 30 caratteri ma 120 byte
+        registra("emoji@esempio.it", trentaEmoji, "emoji", NATO_NEL_2000, true)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codice").value("PASSWORD_TROPPO_LUNGA"))
+                .andExpect(jsonPath("$.campo").value("password"));
+
+        // 72 byte esatti (18 emoji) sono ancora ammessi
+        registra("emoji@esempio.it", "😀".repeat(18), "emoji", NATO_NEL_2000, true)
+                .andExpect(status().isCreated());
+    }
+
+    @Test
     void senzaTimbroCsrfVieneRifiutata() throws Exception {
         mvc.perform(post("/api/auth/registrazione").contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isForbidden())
