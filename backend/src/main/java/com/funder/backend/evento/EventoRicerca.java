@@ -1,0 +1,62 @@
+package com.funder.backend.evento;
+
+import jakarta.persistence.criteria.Predicate;
+import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import org.springframework.data.jpa.domain.Specification;
+
+/**
+ * I filtri della ricerca, combinati tra loro. Tutti facoltativi.
+ * (Il filtro per distanza arriverà col passo "Ricerca e mappa".)
+ */
+final class EventoRicerca {
+
+    /** Un evento senza ora di fine si considera "ancora in corso" per queste ore dopo l'inizio. */
+    static final Duration DURATA_PRESUNTA = Duration.ofHours(6);
+
+    private EventoRicerca() {
+    }
+
+    /**
+     * @param categorie  slug delle categorie (basta che l'evento ne abbia una)
+     * @param prezzoMax  prezzo massimo (0 = solo gratis)
+     * @param dal        l'evento deve finire dopo questo momento
+     * @param al         l'evento deve iniziare prima di questo momento
+     */
+    static Specification<Evento> visibiliERecenti(List<String> categorie, BigDecimal prezzoMax,
+                                                  Instant dal, Instant al, Instant adesso) {
+        return (evento, query, cb) -> {
+            query.distinct(true); // con più categorie lo stesso evento non deve comparire due volte
+            List<Predicate> filtri = new ArrayList<>();
+            filtri.add(cb.isTrue(evento.get("visibile")));
+            filtri.add(finitoDopo(evento, cb, adesso));
+
+            if (categorie != null && !categorie.isEmpty()) {
+                filtri.add(evento.join("categorie").get("slug").in(categorie));
+            }
+            if (prezzoMax != null) {
+                filtri.add(cb.lessThanOrEqualTo(evento.get("prezzo"), prezzoMax));
+            }
+            if (dal != null) {
+                filtri.add(finitoDopo(evento, cb, dal));
+            }
+            if (al != null) {
+                filtri.add(cb.lessThanOrEqualTo(evento.get("inizio"), al));
+            }
+            return cb.and(filtri.toArray(Predicate[]::new));
+        };
+    }
+
+    /** "Finisce dopo il momento X": con l'ora di fine si guarda quella, altrimenti inizio + durata presunta. */
+    private static Predicate finitoDopo(jakarta.persistence.criteria.Root<Evento> evento,
+                                        jakarta.persistence.criteria.CriteriaBuilder cb, Instant momento) {
+        Predicate conFine = cb.and(cb.isNotNull(evento.get("fine")),
+                cb.greaterThanOrEqualTo(evento.get("fine"), momento));
+        Predicate senzaFine = cb.and(cb.isNull(evento.get("fine")),
+                cb.greaterThanOrEqualTo(evento.get("inizio"), momento.minus(DURATA_PRESUNTA)));
+        return cb.or(conFine, senzaFine);
+    }
+}

@@ -1,0 +1,386 @@
+package com.funder.backend.evento;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.funder.backend.account.Account;
+import com.funder.backend.account.AccountRepository;
+import com.funder.backend.categoria.Categoria;
+import com.funder.backend.categoria.CategoriaRepository;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import com.funder.backend.PuliziaSessioni;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Categorie ed eventi: pubblicare, modificare, cancellare, elenco con filtri, dettaglio. */
+@SpringBootTest
+@AutoConfigureMockMvc
+@ExtendWith(PuliziaSessioni.class) // il login finto dei test apre sessioni vere: le cancella a fine test
+@Transactional // ogni test lavora in una "bozza" del database che poi si butta via
+class EventoTest {
+
+    @Autowired MockMvc mvc;
+    @Autowired ObjectMapper json;
+    @Autowired AccountRepository accountRepository;
+    @Autowired CategoriaRepository categoriaRepository;
+    @Autowired EventoRepository eventoRepository;
+    @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
+
+    Account mario;      // email verificata
+    Account lucia;      // un altro utente
+    Account nonVerificato;
+    Long musica;
+    Long bere;
+    Long sport;
+
+    @BeforeEach
+    void preparaAccount() {
+        mario = nuovoAccount("mario.eventi", true);
+        lucia = nuovoAccount("lucia.eventi", true);
+        nonVerificato = nuovoAccount("nonverificato.eventi", false);
+        musica = idCategoria("musica");
+        bere = idCategoria("bere");
+        sport = idCategoria("sport");
+    }
+
+    private Account nuovoAccount(String username, boolean verificata) {
+        Account a = Account.nuovo(username + "@funder.test", "hash", username, LocalDate.of(1990, 1, 1));
+        a.setEmailVerificata(verificata);
+        return accountRepository.saveAndFlush(a);
+    }
+
+    private Long idCategoria(String slug) {
+        return categoriaRepository.findAll().stream().filter(c -> c.getSlug().equals(slug)).findFirst()
+                .map(Categoria::getId).orElseThrow();
+    }
+
+    private Map<String, Object> evento(String titolo, Instant inizio, Long... categorie) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("titolo", titolo);
+        m.put("descrizione", "Una bella serata");
+        m.put("inizio", inizio.toString());
+        m.put("luogo", "Pub Da Mario");
+        m.put("indirizzo", "Via Roma 12, Milano");
+        m.put("latitudine", 45.4642);
+        m.put("longitudine", 9.19);
+        m.put("prezzo", 10);
+        m.put("categorie", List.of(categorie));
+        return m;
+    }
+
+    private Map<String, Object> evento(String titolo) {
+        return evento(titolo, tra(2), musica);
+    }
+
+    private static Instant tra(int giorni) {
+        return Instant.now().plus(giorni, ChronoUnit.DAYS);
+    }
+
+    private ResultActions pubblica(Account chi, Map<String, Object> corpo) throws Exception {
+        return mvc.perform(post("/api/eventi").with(user(String.valueOf(chi.getId())).roles("UTENTE")).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(corpo)));
+    }
+
+    private long pubblicaOk(Account chi, Map<String, Object> corpo) throws Exception {
+        String risposta = pubblica(chi, corpo).andExpect(status().isCreated()).andReturn().getResponse()
+                .getContentAsString();
+        return json.readTree(risposta).get("id").asLong();
+    }
+
+    private JsonNode elenco(String query) throws Exception {
+        return json.readTree(mvc.perform(get("/api/eventi" + query)).andExpect(status().isOk()).andReturn()
+                .getResponse().getContentAsString());
+    }
+
+    private static List<String> titoli(JsonNode pagina) {
+        return pagina.get("contenuto").findValuesAsText("titolo");
+    }
+
+    // ── Categorie ──
+
+    @Test
+    void leCategorieSonoPubblicheESoloQuelleAttive() throws Exception {
+        Categoria spenta = categoriaRepository.findAll().stream().filter(c -> c.getSlug().equals("altro")).findFirst().orElseThrow();
+        spenta.setAttiva(false);
+        categoriaRepository.saveAndFlush(spenta);
+
+        String testo = mvc.perform(get("/api/categorie")).andExpect(status().isOk()).andReturn().getResponse()
+                .getContentAsString();
+        assertThat(json.readTree(testo).findValuesAsText("slug")).contains("musica", "bere", "sport")
+                .doesNotContain("altro");
+    }
+
+    // ── Pubblicare ──
+
+    @Test
+    void senzaLoginNonSiPubblica() throws Exception {
+        mvc.perform(post("/api/eventi").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(evento("Ciao")))).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void conEmailNonConfermataNonSiPubblica() throws Exception {
+        pubblica(nonVerificato, evento("Ciao"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.codice").value("EMAIL_NON_VERIFICATA"));
+    }
+
+    @Test
+    void pubblicareFunzionaERestituisceLEventoCompleto() throws Exception {
+        Map<String, Object> corpo = evento("Concerto jazz", tra(3), musica, bere);
+        corpo.put("linkEsterno", "https://esempio.it/biglietti");
+
+        pubblica(mario, corpo)
+                .andExpect(status().isCreated())
+                .andExpect(header().exists("Location"))
+                .andExpect(jsonPath("$.titolo").value("Concerto jazz"))
+                .andExpect(jsonPath("$.prezzo").value(10))
+                .andExpect(jsonPath("$.visibile").value(true))
+                .andExpect(jsonPath("$.organizzatore.username").value("mario.eventi"))
+                .andExpect(jsonPath("$.categorie.length()").value(2))
+                // dati privati dell'organizzatore: mai nella risposta
+                .andExpect(jsonPath("$.organizzatore.email").doesNotExist());
+    }
+
+    @Test
+    void ilCorpoNonPuoImpostareOrganizzatoreOVisibilita() throws Exception {
+        Map<String, Object> corpo = evento("Furbo");
+        corpo.put("visibile", false);
+        corpo.put("organizzatore", Map.of("username", "lucia.eventi"));
+        corpo.put("organizzatoreId", lucia.getId());
+
+        long id = pubblicaOk(mario, corpo);
+
+        Evento salvato = eventoRepository.findWithOrganizzatoreById(id).orElseThrow();
+        assertThat(salvato.isVisibile()).isTrue();
+        assertThat(salvato.getOrganizzatore().getId()).isEqualTo(mario.getId());
+    }
+
+    @Test
+    void controlliSuiDatiDellEvento() throws Exception {
+        Map<String, Object> m;
+
+        m = evento("x"); m.put("titolo", "   ");
+        pubblica(mario, m).andExpect(status().isBadRequest()).andExpect(jsonPath("$.campo").value("titolo"));
+
+        m = evento("x", Instant.now().minus(1, ChronoUnit.DAYS), musica);
+        pubblica(mario, m).andExpect(status().isBadRequest()).andExpect(jsonPath("$.codice").value("DATA_NEL_PASSATO"));
+
+        m = evento("x"); m.put("fine", Instant.now().plus(1, ChronoUnit.DAYS).toString());
+        pubblica(mario, m).andExpect(status().isBadRequest()).andExpect(jsonPath("$.codice").value("FINE_PRIMA_DELL_INIZIO"));
+
+        m = evento("x", tra(2), musica, bere, sport, idCategoria("arte"));
+        pubblica(mario, m).andExpect(status().isBadRequest()).andExpect(jsonPath("$.campo").value("categorie"));
+
+        m = evento("x"); m.put("categorie", List.of());
+        pubblica(mario, m).andExpect(status().isBadRequest()).andExpect(jsonPath("$.campo").value("categorie"));
+
+        m = evento("x"); m.put("categorie", List.of(999_999));
+        pubblica(mario, m).andExpect(status().isBadRequest()).andExpect(jsonPath("$.codice").value("CATEGORIA_NON_VALIDA"));
+
+        m = evento("x"); m.put("linkEsterno", "javascript:alert(1)");
+        pubblica(mario, m).andExpect(status().isBadRequest()).andExpect(jsonPath("$.codice").value("LINK_NON_VALIDO"));
+
+        m = evento("x"); m.put("prezzo", -1);
+        pubblica(mario, m).andExpect(status().isBadRequest()).andExpect(jsonPath("$.campo").value("prezzo"));
+
+        m = evento("x"); m.put("prezzo", 1.999);
+        pubblica(mario, m).andExpect(status().isBadRequest()).andExpect(jsonPath("$.campo").value("prezzo"));
+
+        m = evento("x"); m.put("latitudine", 91);
+        pubblica(mario, m).andExpect(status().isBadRequest()).andExpect(jsonPath("$.campo").value("latitudine"));
+
+        m = evento("x"); m.put("descrizione", "a".repeat(2001));
+        pubblica(mario, m).andExpect(status().isBadRequest()).andExpect(jsonPath("$.campo").value("descrizione"));
+    }
+
+    @Test
+    void unaCategoriaDisattivataNonSiPuoPiuScegliere() throws Exception {
+        Categoria c = categoriaRepository.findById(sport).orElseThrow();
+        c.setAttiva(false);
+        categoriaRepository.saveAndFlush(c);
+
+        pubblica(mario, evento("x", tra(2), sport))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codice").value("CATEGORIA_NON_VALIDA"));
+    }
+
+    @Test
+    void cePiuUnLimiteDiEventiInProgramma() throws Exception {
+        for (int i = 0; i < EventoService.MAX_EVENTI_ATTIVI; i++) {
+            pubblicaOk(mario, evento("Evento " + i, tra(2 + i), musica));
+        }
+        pubblica(mario, evento("Uno di troppo"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.codice").value("TROPPI_EVENTI"));
+        // il limite è per persona: un altro utente pubblica senza problemi
+        pubblicaOk(lucia, evento("Il mio"));
+    }
+
+    // ── Elenco ──
+
+    @Test
+    void lElencoEPubblicoOrdinatoPerDataENonMostraPassatiENascosti() throws Exception {
+        pubblicaOk(mario, evento("Dopodomani", tra(2), musica));
+        pubblicaOk(mario, evento("Domani", tra(1), bere));
+        long nascosto = pubblicaOk(lucia, evento("Nascosto", tra(1), musica));
+        Evento daNascondere = eventoRepository.findById(nascosto).orElseThrow();
+        daNascondere.setVisibile(false);
+        // un evento già finito: lo inseriamo direttamente (via API sarebbe rifiutato)
+        Evento passato = new Evento(mario);
+        passato.setTitolo("Ieri"); passato.setLuogo("l"); passato.setIndirizzo("i");
+        passato.setInizio(Instant.now().minus(3, ChronoUnit.DAYS));
+        passato.setFine(Instant.now().minus(2, ChronoUnit.DAYS));
+        eventoRepository.save(passato);
+        eventoRepository.flush();
+
+        JsonNode pagina = elenco("");
+
+        assertThat(titoli(pagina)).containsSubsequence("Domani", "Dopodomani").doesNotContain("Nascosto", "Ieri");
+        assertThat(pagina.get("pagina").asInt()).isZero();
+    }
+
+    @Test
+    void ifiltriSiCombinano() throws Exception {
+        Map<String, Object> gratis = evento("Gratis musica", tra(2), musica); gratis.put("prezzo", 0);
+        pubblicaOk(mario, gratis);
+        pubblicaOk(mario, evento("Costoso bere", tra(3), bere));
+        Map<String, Object> doppia = evento("Musica e bere", tra(4), musica, bere); doppia.put("prezzo", 5);
+        pubblicaOk(lucia, doppia);
+
+        assertThat(titoli(elenco("?categorie=musica"))).contains("Gratis musica", "Musica e bere").doesNotContain("Costoso bere");
+        assertThat(titoli(elenco("?categorie=musica,bere")).stream().filter(t -> t.equals("Musica e bere")).count())
+                .as("un evento con due categorie compare una volta sola").isEqualTo(1);
+        assertThat(titoli(elenco("?prezzoMax=0"))).contains("Gratis musica").doesNotContain("Costoso bere", "Musica e bere");
+        assertThat(titoli(elenco("?prezzoMax=5&categorie=bere"))).contains("Musica e bere").doesNotContain("Costoso bere");
+        String dal = tra(3).minus(1, ChronoUnit.HOURS).toString();
+        String al = tra(3).plus(1, ChronoUnit.HOURS).toString();
+        assertThat(titoli(elenco("?dal=" + dal + "&al=" + al))).contains("Costoso bere").doesNotContain("Gratis musica");
+    }
+
+    @Test
+    void parametriSbagliatiDanno400() throws Exception {
+        mvc.perform(get("/api/eventi?prezzoMax=tanto")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/eventi?dal=ieri")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/eventi?dal=2030-01-02T00:00:00Z&al=2030-01-01T00:00:00Z"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.codice").value("INTERVALLO_NON_VALIDO"));
+    }
+
+    // ── Dettaglio ──
+
+    @Test
+    void ilDettaglioEPubblicoEUnIdSbagliatoDa404() throws Exception {
+        long id = pubblicaOk(mario, evento("Visibile a tutti"));
+        mvc.perform(get("/api/eventi/" + id)).andExpect(status().isOk()).andExpect(jsonPath("$.titolo").value("Visibile a tutti"));
+        mvc.perform(get("/api/eventi/999999999")).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.codice").value("EVENTO_NON_TROVATO"));
+        mvc.perform(get("/api/eventi/non-un-numero")).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void unEventoNascostoLoVedonoSoloIlProprietarioELAdmin() throws Exception {
+        long id = pubblicaOk(mario, evento("Segreto"));
+        Evento e = eventoRepository.findById(id).orElseThrow();
+        e.setVisibile(false);
+        eventoRepository.flush();
+
+        mvc.perform(get("/api/eventi/" + id)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/eventi/" + id).with(user(String.valueOf(lucia.getId())).roles("UTENTE")))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/eventi/" + id).with(user(String.valueOf(mario.getId())).roles("UTENTE")))
+                .andExpect(status().isOk());
+    }
+
+    // ── Modificare e cancellare ──
+
+    @Test
+    void siModificaSoloIlProprioEvento() throws Exception {
+        long id = pubblicaOk(mario, evento("Prima"));
+        Map<String, Object> nuovo = evento("Dopo", tra(5), sport);
+
+        mvc.perform(put("/api/eventi/" + id).with(user(String.valueOf(mario.getId())).roles("UTENTE")).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(nuovo)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.titolo").value("Dopo"))
+                .andExpect(jsonPath("$.categorie.length()").value(1))
+                .andExpect(jsonPath("$.categorie[0].slug").value("sport"));
+
+        mvc.perform(put("/api/eventi/" + id).with(user(String.valueOf(lucia.getId())).roles("UTENTE")).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(nuovo)))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.codice").value("NON_TUO"));
+
+        mvc.perform(put("/api/eventi/999999999").with(user(String.valueOf(mario.getId())).roles("UTENTE")).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(nuovo)))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void modificandoNonSiPuoSpostareLInizioNelPassato() throws Exception {
+        long id = pubblicaOk(mario, evento("Prima"));
+        Map<String, Object> nuovo = evento("Prima", Instant.now().minus(1, ChronoUnit.DAYS), musica);
+        mvc.perform(put("/api/eventi/" + id).with(user(String.valueOf(mario.getId())).roles("UTENTE")).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(nuovo)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.codice").value("DATA_NEL_PASSATO"));
+    }
+
+    @Test
+    void siCancellaSoloIlProprioEvento() throws Exception {
+        long id = pubblicaOk(mario, evento("Da cancellare"));
+
+        mvc.perform(delete("/api/eventi/" + id).with(user(String.valueOf(lucia.getId())).roles("UTENTE")).with(csrf()))
+                .andExpect(status().isForbidden());
+        mvc.perform(delete("/api/eventi/" + id).with(csrf())).andExpect(status().isUnauthorized());
+        mvc.perform(delete("/api/eventi/" + id).with(user(String.valueOf(mario.getId())).roles("UTENTE")).with(csrf()))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/eventi/" + id)).andExpect(status().isNotFound());
+    }
+
+    // ── I miei eventi ──
+
+    @Test
+    void iMieiEventiMostranoSoloIMieiAncheNascosti() throws Exception {
+        long mio = pubblicaOk(mario, evento("Mio nascosto"));
+        eventoRepository.findById(mio).orElseThrow().setVisibile(false);
+        pubblicaOk(lucia, evento("Di Lucia"));
+        eventoRepository.flush();
+
+        String testo = mvc.perform(get("/api/me/eventi").with(user(String.valueOf(mario.getId())).roles("UTENTE")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(titoli(json.readTree(testo))).containsExactly("Mio nascosto");
+
+        mvc.perform(get("/api/me/eventi")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void cancellandoUnAccountSiCancellanoIsuoiEventi() throws Exception {
+        long id = pubblicaOk(mario, evento("Orfano?"));
+        eventoRepository.flush();
+        // La regola sta nel database (ON DELETE CASCADE): la proviamo con una cancellazione diretta
+        jdbc.update("delete from account where id = ?", mario.getId());
+        assertThat(jdbc.queryForObject("select count(*) from evento where id = ?", Integer.class, id)).isZero();
+    }
+}
