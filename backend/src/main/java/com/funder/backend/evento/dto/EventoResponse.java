@@ -3,6 +3,7 @@ package com.funder.backend.evento.dto;
 import com.funder.backend.categoria.Categoria;
 import com.funder.backend.categoria.dto.CategoriaResponse;
 import com.funder.backend.evento.Evento;
+import com.funder.backend.foto.dto.FotoResponse;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Comparator;
@@ -23,10 +24,16 @@ public record EventoResponse(
         String linkEsterno,
         boolean visibile,
         List<CategoriaResponse> categorie,
+        List<FotoResponse> foto,
         OrganizzatoreResponse organizzatore,
-        Instant creatoIl) {
+        Instant creatoIl,
+        Double distanzaKm) { // solo quando si cerca per posizione, altrimenti null
 
     public static EventoResponse da(Evento evento) {
+        return da(evento, null);
+    }
+
+    public static EventoResponse da(Evento evento, Double distanzaKm) {
         List<CategoriaResponse> categorie = evento.getCategorie().stream()
                 .sorted(Comparator.comparing(Categoria::getNome))
                 .map(CategoriaResponse::da)
@@ -34,6 +41,7 @@ public record EventoResponse(
         return new EventoResponse(evento.getId(), evento.getTitolo(), evento.getDescrizione(), evento.getInizio(),
                 evento.getFine(), evento.getLuogo(), evento.getIndirizzo(), evento.getLatitudine(),
                 evento.getLongitudine(), evento.getPrezzo(), evento.getLinkEsterno(), evento.isVisibile(),
-                categorie, OrganizzatoreResponse.da(evento.getOrganizzatore()), evento.getCreatoIl());
+                categorie, evento.getFoto().stream().map(FotoResponse::da).toList(), OrganizzatoreResponse.da(evento.getOrganizzatore()), evento.getCreatoIl(),
+                distanzaKm == null ? null : Math.round(distanzaKm * 10) / 10.0);
     }
 }

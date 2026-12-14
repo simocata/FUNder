@@ -7,20 +7,27 @@ import com.funder.backend.categoria.CategoriaRepository;
 import com.funder.backend.comune.ErroreApplicazione;
 import com.funder.backend.comune.Pagina;
 import com.funder.backend.evento.dto.EventoRequest;
+import com.funder.backend.foto.Foto;
+import com.funder.backend.foto.FotoService;
 import com.funder.backend.evento.dto.EventoResponse;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 /** Le regole degli eventi: chi può pubblicare, date, categorie, limiti. */
 @Service
@@ -30,22 +37,66 @@ public class EventoService {
     static final int DIMENSIONE_PAGINA = 20;
     /** Quanti eventi non ancora finiti può avere una persona alla volta. */
     static final int MAX_EVENTI_ATTIVI = 20;
+    static final int MAX_FOTO = 3;
+    static final double RAGGIO_PREDEFINITO_KM = 25;
+    static final double RAGGIO_MASSIMO_KM = 200;
 
     private final EventoRepository eventoRepository;
     private final AccountRepository accountRepository;
     private final CategoriaRepository categoriaRepository;
     private final Clock orologio;
+    private final FotoService fotoService;
+    private final EventoRicercaVicina ricercaVicina;
 
     /** L'elenco pubblico con i filtri: visibili e non ancora finiti, i più vicini nel tempo prima. */
     @Transactional(readOnly = true)
     public Pagina<EventoResponse> cerca(List<String> categorie, BigDecimal prezzoMax, Instant dal, Instant al,
-                                        int pagina) {
+                                        Double lat, Double lng, Double raggioKm, int pagina) {
         if (dal != null && al != null && al.isBefore(dal)) {
             throw ErroreApplicazione.datiNonValidi("INTERVALLO_NON_VALIDO", "La data finale è prima di quella iniziale", "al");
+        }
+        if (lat != null || lng != null) {
+            return cercaVicino(categorie, prezzoMax, dal, al, lat, lng, raggioKm, pagina);
         }
         var filtri = EventoRicerca.visibiliERecenti(categorie, prezzoMax, dal, al, orologio.instant());
         var ordine = PageRequest.of(Math.max(pagina, 0), DIMENSIONE_PAGINA, Sort.by("inizio").ascending().and(Sort.by("id")));
         return Pagina.da(eventoRepository.findAll(filtri, ordine), EventoResponse::da);
+    }
+
+    /** Gli eventi in programma di uno o più organizzatori (per i profili e per "dai profili che segui"), per data. */
+    @Transactional(readOnly = true)
+    public Pagina<EventoResponse> inProgrammaDi(java.util.Collection<Long> organizzatori, int pagina) {
+        int numero = Math.max(pagina, 0);
+        if (organizzatori.isEmpty()) {
+            return new Pagina<>(List.of(), numero, DIMENSIONE_PAGINA, 0, 0);
+        }
+        var ordine = PageRequest.of(numero, DIMENSIONE_PAGINA, Sort.by("inizio").ascending().and(Sort.by("id")));
+        return Pagina.da(eventoRepository.findAll(EventoRicerca.inProgrammaDi(organizzatori, orologio.instant()), ordine),
+                EventoResponse::da);
+    }
+
+    /** Ricerca con la posizione di chi cerca (mai salvata): vicini prima, entro raggioKm (default 25, massimo 200). */
+    private Pagina<EventoResponse> cercaVicino(List<String> categorie, BigDecimal prezzoMax, Instant dal, Instant al,
+                                               Double lat, Double lng, Double raggioKm, int pagina) {
+        if (lat == null || lng == null || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+            throw ErroreApplicazione.datiNonValidi("POSIZIONE_NON_VALIDA", "La posizione non è valida", "lat");
+        }
+        double raggio = raggioKm == null ? RAGGIO_PREDEFINITO_KM : raggioKm;
+        if (!(raggio > 0) || raggio > RAGGIO_MASSIMO_KM) {
+            throw ErroreApplicazione.datiNonValidi("RAGGIO_NON_VALIDO",
+                    "Il raggio deve essere tra 0 e " + RAGGIO_MASSIMO_KM + " km", "raggioKm");
+        }
+        int numeroPagina = Math.max(pagina, 0);
+        var risultato = ricercaVicina.cerca(categorie, prezzoMax, dal, al, orologio.instant(), lat, lng, raggio,
+                numeroPagina, DIMENSIONE_PAGINA);
+        Map<Long, Evento> eventi = eventoRepository.findByIdIn(risultato.trovati().stream().map(t -> t.id()).toList())
+                .stream().collect(Collectors.toMap(Evento::getId, e -> e));
+        List<EventoResponse> contenuto = risultato.trovati().stream()
+                .filter(t -> eventi.containsKey(t.id())) // cancellato nel frattempo
+                .map(t -> EventoResponse.da(eventi.get(t.id()), t.distanzaMetri() / 1000.0))
+                .toList();
+        int totalePagine = (int) Math.ceil(risultato.totale() / (double) DIMENSIONE_PAGINA);
+        return new Pagina<>(contenuto, numeroPagina, DIMENSIONE_PAGINA, risultato.totale(), totalePagine);
     }
 
     /** Il dettaglio. Un evento nascosto lo vedono solo chi lo ha creato e l'admin: per gli altri "non esiste". */
@@ -67,7 +118,7 @@ public class EventoService {
     }
 
     @Transactional
-    public EventoResponse crea(long accountId, EventoRequest richiesta) {
+    public EventoResponse crea(long accountId, EventoRequest richiesta, List<MultipartFile> nuoveFoto) {
         Account account = accountRepository.findById(accountId)
                 .orElseThrow(() -> ErroreApplicazione.nonAutenticato("SESSIONE_NON_VALIDA", "Devi accedere per continuare"));
         if (!account.isEmailVerificata()) {
@@ -84,13 +135,16 @@ public class EventoService {
             throw ErroreApplicazione.conflitto("TROPPI_EVENTI",
                     "Hai già " + MAX_EVENTI_ATTIVI + " eventi in programma: aspetta che finiscano o cancellane qualcuno", null);
         }
+        controllaNumeroFoto(0, nuoveFoto.size());
         Evento evento = new Evento(account);
         applica(evento, richiesta);
+        aggiungiFoto(evento, fotoService.salva(nuoveFoto));
         return EventoResponse.da(eventoRepository.save(evento));
     }
 
     @Transactional
-    public EventoResponse modifica(long id, long accountId, EventoRequest richiesta) {
+    public EventoResponse modifica(long id, long accountId, EventoRequest richiesta, List<Long> fotoDaTenere,
+                                   List<MultipartFile> nuoveFoto) {
         Evento evento = trovaDelProprietario(id, accountId);
         // Un evento già iniziato si può correggere, ma la data d'inizio non si può spostare nel passato
         if (richiesta.inizio().isBefore(orologio.instant()) && !richiesta.inizio().equals(evento.getInizio())) {
@@ -98,17 +152,85 @@ public class EventoService {
         }
         controllaDate(richiesta);
         controllaLink(richiesta.linkEsterno());
+        Set<Long> daTenere = new LinkedHashSet<>(fotoDaTenere);
+        Set<Long> presenti = evento.getFoto().stream().map(Foto::getId).collect(Collectors.toSet());
+        if (!presenti.containsAll(daTenere)) {
+            throw ErroreApplicazione.datiNonValidi("FOTO_NON_VALIDA", "Una delle foto da tenere non fa parte dell'evento", "foto");
+        }
+        controllaNumeroFoto(daTenere.size(), nuoveFoto.size());
         applica(evento, richiesta);
+        // Le foto non tenute si tolgono (i file solo dopo il commit); le nuove si aggiungono in coda
+        List<String> daCancellare = new ArrayList<>();
+        evento.getFoto().removeIf(f -> {
+            boolean via = !daTenere.contains(f.getId());
+            if (via) {
+                daCancellare.add(f.getPercorso());
+                daCancellare.add(f.getPercorsoMiniatura());
+            }
+            return via;
+        });
+        fotoService.cancellaDopoCommit(daCancellare);
+        aggiungiFoto(evento, fotoService.salva(nuoveFoto));
         evento.setModificatoIl(orologio.instant());
         return EventoResponse.da(evento);
     }
 
     @Transactional
     public void cancella(long id, long accountId) {
-        eventoRepository.delete(trovaDelProprietario(id, accountId));
+        elimina(trovaDelProprietario(id, accountId));
+    }
+
+    /** L'admin cancella qualsiasi evento. */
+    @Transactional
+    public void cancellaComeAdmin(long id) {
+        elimina(trova(id));
+    }
+
+    /** L'admin nasconde un evento (sparisce da elenchi e ricerche) o lo rimostra. */
+    @Transactional
+    public EventoResponse impostaVisibilita(long id, boolean visibile) {
+        Evento evento = trova(id);
+        evento.setVisibile(visibile);
+        return EventoResponse.da(evento);
+    }
+
+    /** Tutti gli eventi, anche nascosti e finiti, i più recenti prima (solo per l'admin). */
+    @Transactional(readOnly = true)
+    public Pagina<EventoResponse> tuttiPerAdmin(int pagina) {
+        var richiesta = PageRequest.of(Math.max(pagina, 0), DIMENSIONE_PAGINA, Sort.by("creatoIl").descending().and(Sort.by("id").descending()));
+        return Pagina.da(eventoRepository.findAll(richiesta), EventoResponse::da);
+    }
+
+    private void elimina(Evento evento) {
+        List<String> file = evento.getFoto().stream()
+                .flatMap(f -> java.util.stream.Stream.of(f.getPercorso(), f.getPercorsoMiniatura())).toList();
+        eventoRepository.delete(evento);
+        fotoService.cancellaDopoCommit(file);
     }
 
     // ── Piccoli aiuti ──
+
+    /** Ogni evento ha da 1 a 3 foto (tra quelle tenute e quelle nuove). */
+    private static void controllaNumeroFoto(int tenute, int nuove) {
+        int totale = tenute + nuove;
+        if (totale < 1) {
+            throw ErroreApplicazione.datiNonValidi("FOTO_MANCANTI", "Aggiungi almeno una foto", "foto");
+        }
+        if (totale > MAX_FOTO) {
+            throw ErroreApplicazione.datiNonValidi("TROPPE_FOTO", "Puoi mettere al massimo " + MAX_FOTO + " foto", "foto");
+        }
+    }
+
+    private static void aggiungiFoto(Evento evento, List<FotoService.FotoSalvata> salvate) {
+        int posizione = evento.getFoto().size();
+        for (FotoService.FotoSalvata f : salvate) {
+            evento.getFoto().add(new Foto(evento, f.percorso(), f.percorsoMiniatura(), posizione++));
+        }
+        // Dopo una rimozione le posizioni devono tornare 0, 1, 2 senza buchi
+        for (int i = 0; i < evento.getFoto().size(); i++) {
+            evento.getFoto().get(i).setPosizione(i);
+        }
+    }
 
     private Evento trova(long id) {
         return eventoRepository.findWithOrganizzatoreById(id).orElseThrow(EventoService::nonTrovato);

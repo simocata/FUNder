@@ -177,8 +177,8 @@ class LoginTest {
         account.setRuolo(Ruolo.ADMIN);
         accountRepository.saveAndFlush(account);
         Cookie cookie = sessione(login("mario.rossi", PASSWORD).andExpect(status().isOk()).andReturn());
-        // Da admin la porta è aperta (l'indirizzo non esiste ancora: 404, non 401/403)
-        mvc.perform(get("/api/admin/eventi").cookie(cookie)).andExpect(status().isNotFound());
+        // Da admin la porta è aperta (200, non 401/403)
+        mvc.perform(get("/api/admin/eventi").cookie(cookie)).andExpect(status().isOk());
 
         account.setSospeso(true);
         accountRepository.saveAndFlush(account);
@@ -193,7 +193,7 @@ class LoginTest {
         account.setRuolo(Ruolo.ADMIN);
         accountRepository.saveAndFlush(account);
         Cookie cookie = sessione(login("mario.rossi", PASSWORD).andExpect(status().isOk()).andReturn());
-        mvc.perform(get("/api/admin/eventi").cookie(cookie)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/admin/eventi").cookie(cookie)).andExpect(status().isOk());
 
         account.setRuolo(Ruolo.UTENTE);
         accountRepository.saveAndFlush(account);

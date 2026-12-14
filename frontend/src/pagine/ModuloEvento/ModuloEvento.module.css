@@ -1,0 +1,27 @@
+.anteprime {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 0;
+  margin: 0 0 12px;
+  list-style: none;
+}
+
+.anteprima {
+  position: relative;
+  width: 120px;
+}
+
+.anteprima img {
+  display: block;
+  width: 120px;
+  height: 90px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+
+.anteprima button {
+  width: 100%;
+  margin-top: 4px;
+  min-height: 32px;
+}

@@ -98,8 +98,13 @@ Il titolo resta sotto i 70 caratteri circa. Se serve, sotto si aggiunge una desc
 
 | Ramo | Stato |
 |---|---|
-| `main` | Primo commit. Riceverà la `v0.1` dopo il passo 3 |
-| `develop` | Setup iniziale, documenti e **passo 1** (fondamenta: PostGIS, Flyway, Mailpit, Actuator, proxy di Vite, nuove cartelle), unito con la Pull Request #1 |
-| `feature/account` | **Passo 2**: registrazione, verifica email, login/logout, password dimenticata e relative pagine del sito. In attesa di Pull Request verso `develop` |
-| `feature/eventi` | **Passo 3**: categorie ed eventi (pubblica, modifica, cancella, elenco con filtri, dettaglio). Creato da `feature/account`: va unito dopo la PR del passo 2 |
+| `main` | **v0.1** (passi 1-3: fondamenta, account, categorie ed eventi) |
+| `develop` | Uguale a `main` finché non si unisce un nuovo passo |
+| `feature/foto` | **Passo 4**: foto degli eventi (da 1 a 3, ridimensionate, senza dati EXIF). In attesa di Pull Request verso `develop` |
+| `feature/ricerca-mappa` | **Passo 5**: ricerca per distanza (PostGIS), geocodifica con Nominatim, mappa con puntina. Creato da `feature/foto`: va unito dopo la PR del passo 4 |
+| `feature/profili` | **Passo 6**: profili pubblici, segui, impostazioni, eliminazione account. Creato da `feature/ricerca-mappa`: va unito dopo la PR del passo 5 |
+| `feature/admin` | **Passo 7**: pannello admin (nascondi/cancella eventi, sospendi utenti, categorie). Creato da `feature/profili`: va unito dopo la PR del passo 6 |
+| `feature/google` | **Passo 8**: accesso con Google (spento finché non c'è l'ID cliente: vedi `docs/GOOGLE.md`). Creato da `feature/admin`: va unito dopo la PR del passo 7 |
 | `sandbox/tech-test` | Archivio delle prime prove, solo sul computer. Da non unire |
+
+I rami `feature/fondamenta`, `feature/account` e `feature/eventi` sono già stati unificati con le Pull Request #1, #2 e #3 e si possono cancellare.

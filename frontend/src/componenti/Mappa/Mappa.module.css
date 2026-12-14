@@ -1,0 +1,11 @@
+.contenitore {
+  margin: 12px 0;
+}
+
+.mappa {
+  height: 280px;
+  width: 100%;
+  border-radius: 12px;
+  border: 1px solid var(--bordo);
+  z-index: 0; /* sotto l'intestazione e i menu */
+}

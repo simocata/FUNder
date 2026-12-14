@@ -20,3 +20,8 @@ export const verificaEmail = (token) => post('/api/auth/verifica-email', { token
 export const passwordDimenticata = (email) => post('/api/auth/password-dimenticata', { email })
 export const reimpostaPassword = (token, nuovaPassword) =>
   post('/api/auth/reimposta-password', { token, nuovaPassword })
+
+// Accesso con Google: la configurazione dice se c'è (clientId è null se è spento)
+export const configGoogle = () => get('/api/auth/google/config')
+export const accediConGoogle = (credenziale) => post('/api/auth/google', { credenziale })
+export const completaRegistrazione = (dati) => post('/api/me/completa-registrazione', dati)

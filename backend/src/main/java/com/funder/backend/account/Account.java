@@ -60,6 +60,27 @@ public class Account {
     @Column(nullable = false, updatable = false)
     private Instant creatoIl = Instant.now();
 
+    public void completaRegistrazione(String username, LocalDate dataNascita) {
+        this.username = username;
+        this.dataNascita = dataNascita;
+        this.terminiAccettatiIl = Instant.now();
+        this.registrazioneCompletata = true;
+    }
+
+    /** Il nome del permesso usato dalla sessione: chi non ha finito la registrazione ha solo il permesso INCOMPLETO. */
+    public String permesso() {
+        return registrazioneCompletata ? ruolo.name() : "INCOMPLETO";
+    }
+
+    /** Primo accesso con Google: email già verificata da Google, mancano username, data di nascita e termini. */
+    public static Account daGoogle(String email, String nome) {
+        Account account = new Account();
+        account.email = email;
+        account.nome = nome;
+        account.emailVerificata = true;
+        return account;
+    }
+
     /** Un nuovo account registrato con email e password (registrazione classica). */
     public static Account nuovo(String email, String passwordHash, String username, LocalDate dataNascita) {
         Account account = new Account();

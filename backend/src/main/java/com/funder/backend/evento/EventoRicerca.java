@@ -50,6 +50,14 @@ final class EventoRicerca {
         };
     }
 
+    /** Gli eventi in programma (visibili, non finiti) di certi organizzatori: profili e "dai profili che segui". */
+    static Specification<Evento> inProgrammaDi(java.util.Collection<Long> organizzatori, Instant adesso) {
+        return (evento, query, cb) -> cb.and(
+                cb.isTrue(evento.get("visibile")),
+                finitoDopo(evento, cb, adesso),
+                evento.get("organizzatore").get("id").in(organizzatori));
+    }
+
     /** "Finisce dopo il momento X": con l'ora di fine si guarda quella, altrimenti inizio + durata presunta. */
     private static Predicate finitoDopo(jakarta.persistence.criteria.Root<Evento> evento,
                                         jakarta.persistence.criteria.CriteriaBuilder cb, Instant momento) {

@@ -51,7 +51,7 @@ class ControlloSessione extends OncePerRequestFilter {
             } else if (!haGliStessiPermessi(autenticazione, account.get())) {
                 SecurityContext contesto = SecurityContextHolder.createEmptyContext();
                 contesto.setAuthentication(
-                        GestoreSessione.autenticazione(account.get().getId(), account.get().getRuolo().name()));
+                        GestoreSessione.autenticazione(account.get().getId(), account.get().permesso()));
                 SecurityContextHolder.setContext(contesto); // solo per questa richiesta
             }
         }
@@ -68,6 +68,6 @@ class ControlloSessione extends OncePerRequestFilter {
 
     private static boolean haGliStessiPermessi(Authentication autenticazione, Account account) {
         return autenticazione.getAuthorities().stream()
-                .anyMatch(a -> a.getAuthority().equals("ROLE_" + account.getRuolo().name()));
+                .anyMatch(a -> a.getAuthority().equals("ROLE_" + account.permesso()));
     }
 }

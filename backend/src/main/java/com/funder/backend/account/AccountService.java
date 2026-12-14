@@ -1,5 +1,6 @@
 package com.funder.backend.account;
 
+import com.funder.backend.account.dto.CompletaRegistrazioneRequest;
 import com.funder.backend.account.dto.MioAccountResponse;
 import com.funder.backend.account.dto.RegistrazioneRequest;
 import com.funder.backend.account.dto.ReimpostaPasswordRequest;
@@ -96,6 +97,29 @@ public class AccountService {
         return accountRepository.findById(id)
                 .filter(account -> !account.isSospeso())
                 .map(MioAccountResponse::da);
+    }
+
+    /** Chi è entrato con Google sceglie lo username e dice la data di nascita: solo la prima volta. */
+    @Transactional
+    public MioAccountResponse completaRegistrazione(long id, CompletaRegistrazioneRequest richiesta) {
+        Account account = accountRepository.findById(id)
+                .orElseThrow(() -> ErroreApplicazione.nonAutenticato("SESSIONE_NON_VALIDA", "Devi accedere per continuare"));
+        if (account.isRegistrazioneCompletata()) {
+            throw ErroreApplicazione.conflitto("REGISTRAZIONE_GIA_COMPLETATA", "Hai già completato la registrazione", null);
+        }
+        String username = RegoleUsername.normalizza(richiesta.username());
+        controllaUsername(username);
+        controllaEta(richiesta.dataNascita());
+        if (accountRepository.existsByUsername(username)) {
+            throw usernamePreso();
+        }
+        account.completaRegistrazione(username, richiesta.dataNascita());
+        try {
+            accountRepository.saveAndFlush(account);
+        } catch (DataIntegrityViolationException e) {
+            throw usernamePreso();
+        }
+        return MioAccountResponse.da(account);
     }
 
     @Transactional
@@ -228,15 +252,7 @@ public class AccountService {
     }
 
     private void controllaUsername(String username) {
-        if (!RegoleUsername.formatoValido(username)) {
-            throw ErroreApplicazione.datiNonValidi("USERNAME_NON_VALIDO",
-                    "Lo username deve avere da 3 a 30 caratteri: lettere, numeri, punto e trattino basso",
-                    "username");
-        }
-        if (RegoleUsername.riservato(username)) {
-            throw ErroreApplicazione.datiNonValidi("USERNAME_RISERVATO",
-                    "Questo username non si può usare", "username");
-        }
+        RegoleUsername.controlla(username);
     }
 
     /** BCrypt legge al massimo 72 BYTE (non caratteri): una emoji ne pesa 4, una lettera accentata 2. */

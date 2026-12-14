@@ -20,6 +20,12 @@ export default function AutenticazioneProvider({ children }) {
     onSuccess: (utente) => queryClient.setQueryData(CHIAVE, utente),
   })
 
+  // Dopo "Continua con Google" il backend risponde con i dati dell'account (anche se incompleto)
+  const accediConGoogle = useMutation({
+    mutationFn: api.accediConGoogle,
+    onSuccess: (utente) => queryClient.setQueryData(CHIAVE, utente),
+  })
+
   const esci = useMutation({
     mutationFn: api.esci,
     onSuccess: () => {
@@ -34,9 +40,12 @@ export default function AutenticazioneProvider({ children }) {
     utente: data ?? null,
     caricamento: isPending,
     accedi: (identificativo, password) => accedi.mutateAsync({ identificativo, password }),
+    accediConGoogle: (credenziale) => accediConGoogle.mutateAsync(credenziale),
     esci: () => esci.mutateAsync(),
     // Dopo la verifica dell'email o un cambio di dati: richiede di nuovo "chi sono?"
     aggiorna: () => queryClient.invalidateQueries({ queryKey: CHIAVE }),
+    // Dopo aver modificato il proprio profilo il backend rimanda i dati nuovi: li mettiamo subito al posto dei vecchi
+    impostaUtente: (utente) => queryClient.setQueryData(CHIAVE, utente),
     // Dopo il cambio password le sessioni sono state chiuse dal backend
     dimentica: () => queryClient.setQueryData(CHIAVE, null),
   }

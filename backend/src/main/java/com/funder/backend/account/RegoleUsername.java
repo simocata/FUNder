@@ -1,11 +1,12 @@
 package com.funder.backend.account;
 
+import com.funder.backend.comune.ErroreApplicazione;
 import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
 
 /** Le regole degli username, dall'analisi (sezione 2). */
-final class RegoleUsername {
+public final class RegoleUsername {
 
     /** Da 3 a 30 caratteri: lettere minuscole, numeri, punto e trattino basso. */
     private static final Pattern FORMATO = Pattern.compile("^[a-z0-9._]{3,30}$");
@@ -20,16 +21,29 @@ final class RegoleUsername {
     private RegoleUsername() {
     }
 
+    /** Lancia l'errore giusto se lo username (già normalizzato) non si può usare. */
+    public static void controlla(String usernameNormalizzato) {
+        if (!formatoValido(usernameNormalizzato)) {
+            throw ErroreApplicazione.datiNonValidi("USERNAME_NON_VALIDO",
+                    "Lo username deve avere da 3 a 30 caratteri: lettere, numeri, punto e trattino basso",
+                    "username");
+        }
+        if (riservato(usernameNormalizzato)) {
+            throw ErroreApplicazione.datiNonValidi("USERNAME_RISERVATO",
+                    "Questo username non si può usare", "username");
+        }
+    }
+
     /** Toglie gli spazi ai lati e mette tutto in minuscolo: "SimoCata " diventa "simocata". */
-    static String normalizza(String username) {
+    public static String normalizza(String username) {
         return username == null ? "" : username.strip().toLowerCase(Locale.ROOT);
     }
 
-    static boolean formatoValido(String usernameNormalizzato) {
+    public static boolean formatoValido(String usernameNormalizzato) {
         return FORMATO.matcher(usernameNormalizzato).matches();
     }
 
-    static boolean riservato(String usernameNormalizzato) {
+    public static boolean riservato(String usernameNormalizzato) {
         return RISERVATI.contains(usernameNormalizzato);
     }
 }

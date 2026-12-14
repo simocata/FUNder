@@ -1,6 +1,8 @@
 package com.funder.backend.evento;
 
 import java.time.Instant;
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -14,6 +16,10 @@ public interface EventoRepository extends JpaRepository<Evento, Long>, JpaSpecif
     /** Il dettaglio: l'evento con chi lo organizza, in una sola query. */
     @EntityGraph(attributePaths = "organizzatore")
     Optional<Evento> findWithOrganizzatoreById(Long id);
+
+    /** Più eventi in una volta (per la ricerca per distanza), con chi li organizza. */
+    @EntityGraph(attributePaths = "organizzatore")
+    List<Evento> findByIdIn(Collection<Long> ids);
 
     /** I miei eventi, anche quelli nascosti, i più recenti prima. */
     @EntityGraph(attributePaths = "organizzatore")
