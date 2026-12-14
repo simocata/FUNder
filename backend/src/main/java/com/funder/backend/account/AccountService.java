@@ -10,6 +10,8 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Locale;
+import java.util.Optional;
+import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
@@ -39,6 +41,49 @@ public class AccountService {
 
     @Value("${funder.sito.indirizzo}")
     private String indirizzoSito;
+
+    /**
+     * Una password finta da confrontare quando l'account non esiste: così il tempo di risposta
+     * è lo stesso e nessuno può scoprire chi è iscritto misurando quanto ci mette il login.
+     */
+    private String hashFinto;
+
+    @PostConstruct
+    void preparaHashFinto() {
+        hashFinto = passwordEncoder.encode("password-finta-per-il-tempo-di-risposta");
+    }
+
+    /** Il login: email OPPURE username, più la password. Messaggio sempre generico se qualcosa non torna. */
+    @Transactional(readOnly = true)
+    public Account autentica(String identificativo, String password) {
+        String chi = identificativo.strip();
+        Optional<Account> trovato = chi.contains("@")
+                ? accountRepository.findByEmail(chi.toLowerCase(Locale.ROOT))
+                : accountRepository.findByUsername(RegoleUsername.normalizza(chi));
+
+        String hash = trovato.map(Account::getPasswordHash).orElse(hashFinto);
+        // BCrypt legge al massimo 72 byte: una password più lunga non può essere quella giusta
+        boolean passwordCorretta = password.getBytes(StandardCharsets.UTF_8).length <= PASSWORD_MAX_BYTE
+                && passwordEncoder.matches(password, hash);
+
+        if (trovato.isEmpty() || !passwordCorretta) {
+            throw ErroreApplicazione.nonAutenticato("CREDENZIALI_NON_VALIDE",
+                    "Email, username o password non corretti");
+        }
+        Account account = trovato.get();
+        if (account.isSospeso()) {
+            throw ErroreApplicazione.vietato("ACCOUNT_SOSPESO", "Il tuo account è stato sospeso");
+        }
+        return account;
+    }
+
+    /** I dati dell'account loggato; vuoto se nel frattempo è stato cancellato o sospeso. */
+    @Transactional(readOnly = true)
+    public Optional<MioAccountResponse> mioAccount(long id) {
+        return accountRepository.findById(id)
+                .filter(account -> !account.isSospeso())
+                .map(MioAccountResponse::da);
+    }
 
     @Transactional
     public MioAccountResponse registra(RegistrazioneRequest richiesta) {

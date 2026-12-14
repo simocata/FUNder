@@ -26,6 +26,11 @@ public class ErroreApplicazione extends RuntimeException {
         return new ErroreApplicazione(HttpStatus.BAD_REQUEST, codice, messaggio, campo);
     }
 
+    /** 401: non sei loggato (o le credenziali sono sbagliate). */
+    public static ErroreApplicazione nonAutenticato(String codice, String messaggio) {
+        return new ErroreApplicazione(HttpStatus.UNAUTHORIZED, codice, messaggio, null);
+    }
+
     /** 404: non esiste. */
     public static ErroreApplicazione nonTrovato(String codice, String messaggio) {
         return new ErroreApplicazione(HttpStatus.NOT_FOUND, codice, messaggio, null);

@@ -42,6 +42,10 @@ public class ConfigurazioneSicurezza {
                 .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
                 .csrfTokenRequestHandler(new SpaCsrfTokenRequestHandler()))
 
+            // Niente "ricordo la pagina che volevi vedere": in un'API non serve, e creerebbe
+            // una sessione (salvata 30 giorni nel database) per ogni visitatore anonimo
+            .requestCache(cache -> cache.disable())
+
             // Niente pagine di login di Spring: il login lo fa il sito React tramite le nostre API
             .formLogin(AbstractHttpConfigurer::disable)
             .httpBasic(AbstractHttpConfigurer::disable)
