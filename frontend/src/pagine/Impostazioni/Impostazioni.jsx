@@ -34,7 +34,7 @@ function ImpostazioniDi({ utente }) {
   const [erroreFoto, setErroreFoto] = useState(null)
   const [fotoInCorso, setFotoInCorso] = useState(false)
   const campoFoto = useRef(null)
-  const [password, setPassword] = useState('')
+  const [password, setPassword] = useState('') // chi entra con Google non ha una password: scrive ELIMINA
   const [erroreElimina, setErroreElimina] = useState(null)
   const [eliminando, setEliminando] = useState(false)
 
@@ -112,7 +112,7 @@ function ImpostazioniDi({ utente }) {
     setErroreElimina(null)
     setEliminando(true)
     try {
-      await api.eliminaAccount(password)
+      await api.eliminaAccount(utente.haPassword ? { password } : { conferma: password })
       queryClient.clear()
       dimentica()
       navigate('/', { replace: true })
@@ -201,8 +201,8 @@ function ImpostazioniDi({ utente }) {
         <details>
           <summary>Voglio eliminare il mio account</summary>
           <p>
-            Spariranno per sempre il tuo profilo, i tuoi eventi, le foto e chi ti segue. Per confermare scrivi la tua
-            password.
+            Spariranno per sempre il tuo profilo, i tuoi eventi, le foto e chi ti segue.{' '}
+            {utente.haPassword ? 'Per confermare scrivi la tua password.' : 'Per confermare scrivi ELIMINA.'}
           </p>
           <form onSubmit={elimina} className={styles.modulo}>
             {erroreElimina && (
@@ -210,7 +210,14 @@ function ImpostazioniDi({ utente }) {
                 {erroreElimina}
               </p>
             )}
-            <Campo etichetta="Password" tipo="password" valore={password} onChange={setPassword} autoComplete="current-password" required />
+            <Campo
+              etichetta={utente.haPassword ? 'Password' : 'Scrivi ELIMINA'}
+              tipo={utente.haPassword ? 'password' : 'text'}
+              valore={password}
+              onChange={setPassword}
+              autoComplete={utente.haPassword ? 'current-password' : 'off'}
+              required
+            />
             <Pulsante type="submit" variante="secondario" disabled={eliminando || password === ''}>
               {eliminando ? 'Elimino…' : 'Elimina il mio account'}
             </Pulsante>

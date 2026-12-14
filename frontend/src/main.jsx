@@ -11,6 +11,7 @@ import DettaglioEvento from './pagine/DettaglioEvento/DettaglioEvento.jsx'
 import Home from './pagine/Home/Home.jsx'
 import IMieiEventi from './pagine/IMieiEventi/IMieiEventi.jsx'
 import Admin from './pagine/Admin/Admin.jsx'
+import CompletaRegistrazione from './pagine/CompletaRegistrazione/CompletaRegistrazione.jsx'
 import Impostazioni from './pagine/Impostazioni/Impostazioni.jsx'
 import ModuloEvento from './pagine/ModuloEvento/ModuloEvento.jsx'
 import NonTrovata from './pagine/NonTrovata/NonTrovata.jsx'
@@ -49,6 +50,7 @@ const router = createBrowserRouter([
           { path: '/admin', element: <Admin /> },
         ],
       },
+      { path: '/completa-registrazione', element: <CompletaRegistrazione /> },
       { path: '/:handle', element: <Profilo /> }, // /@username (gli indirizzi senza @ finiscono in NonTrovata)
       { path: '*', element: <NonTrovata /> }, // qualsiasi altro indirizzo
     ],
