@@ -17,10 +17,12 @@ public record MioAccountResponse(
         String link,
         Ruolo ruolo,
         boolean emailVerificata,
-        boolean registrazioneCompletata) {
+        boolean registrazioneCompletata,
+        boolean haPassword) {
 
     public static MioAccountResponse da(Account a) {
         return new MioAccountResponse(a.getId(), a.getEmail(), a.getUsername(), a.getNome(), a.getFoto() == null ? null : "/media/" + a.getFoto(),
-                a.getBio(), a.getLink(), a.getRuolo(), a.isEmailVerificata(), a.isRegistrazioneCompletata());
+                a.getBio(), a.getLink(), a.getRuolo(), a.isEmailVerificata(), a.isRegistrazioneCompletata(),
+                a.getPasswordHash() != null);
     }
 }

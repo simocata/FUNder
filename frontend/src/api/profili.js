@@ -15,4 +15,4 @@ export const cambiaFoto = (file) => {
   return put('/api/me/foto', form)
 }
 export const togliFoto = () => del('/api/me/foto')
-export const eliminaAccount = (password) => del('/api/me', { password })
+export const eliminaAccount = (conferma) => del('/api/me', conferma)

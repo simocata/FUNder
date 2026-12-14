@@ -104,6 +104,7 @@ Il titolo resta sotto i 70 caratteri circa. Se serve, sotto si aggiunge una desc
 | `feature/ricerca-mappa` | **Passo 5**: ricerca per distanza (PostGIS), geocodifica con Nominatim, mappa con puntina. Creato da `feature/foto`: va unito dopo la PR del passo 4 |
 | `feature/profili` | **Passo 6**: profili pubblici, segui, impostazioni, eliminazione account. Creato da `feature/ricerca-mappa`: va unito dopo la PR del passo 5 |
 | `feature/admin` | **Passo 7**: pannello admin (nascondi/cancella eventi, sospendi utenti, categorie). Creato da `feature/profili`: va unito dopo la PR del passo 6 |
+| `feature/google` | **Passo 8**: accesso con Google (spento finché non c'è l'ID cliente: vedi `docs/GOOGLE.md`). Creato da `feature/admin`: va unito dopo la PR del passo 7 |
 | `sandbox/tech-test` | Archivio delle prime prove, solo sul computer. Da non unire |
 
 I rami `feature/fondamenta`, `feature/account` e `feature/eventi` sono già stati unificati con le Pull Request #1, #2 e #3 e si possono cancellare.

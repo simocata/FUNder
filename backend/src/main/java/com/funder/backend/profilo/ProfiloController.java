@@ -89,7 +89,7 @@ public class ProfiloController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void elimina(@Valid @RequestBody EliminaAccountRequest richiesta, Authentication autenticazione,
                         HttpServletRequest http, HttpServletResponse risposta) {
-        profiloService.elimina(chi(autenticazione), richiesta.password());
+        profiloService.elimina(chi(autenticazione), richiesta.password(), richiesta.conferma());
         gestoreSessione.chiudi(http, risposta);
     }
 

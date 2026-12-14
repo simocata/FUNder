@@ -44,7 +44,7 @@ public class AuthController {
     public MioAccountResponse login(@Valid @RequestBody LoginRequest richiesta,
                                     HttpServletRequest httpRichiesta, HttpServletResponse httpRisposta) {
         Account account = accountService.autentica(richiesta.identificativo(), richiesta.password());
-        gestoreSessione.avvia(account.getId(), account.getRuolo().name(), httpRichiesta, httpRisposta);
+        gestoreSessione.avvia(account.getId(), account.permesso(), httpRichiesta, httpRisposta);
         return MioAccountResponse.da(account);
     }
 
