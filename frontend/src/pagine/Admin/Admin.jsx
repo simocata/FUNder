@@ -1,0 +1,261 @@
+import { useState } from 'react'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link } from 'react-router'
+import * as api from '../../api/admin.js'
+import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
+import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
+import NonTrovata from '../NonTrovata/NonTrovata.jsx'
+import { formattaDataOra } from '../../utilita/date.js'
+import styles from './Admin.module.css'
+
+const SEZIONI = [
+  ['eventi', 'Eventi'],
+  ['utenti', 'Utenti'],
+  ['categorie', 'Categorie'],
+]
+
+// Il pannello dell'amministratore. Per gli altri la pagina "non esiste"
+// (il vero blocco però è nel backend: qui è solo cortesia).
+export default function Admin() {
+  const { utente } = useAutenticazione()
+  const [sezione, setSezione] = useState('eventi')
+  if (utente?.ruolo !== 'ADMIN') return <NonTrovata />
+  return (
+    <main className={styles.pagina}>
+      <h1>Amministrazione</h1>
+      <nav className={styles.schede} aria-label="Sezioni">
+        {SEZIONI.map(([chiave, nome]) => (
+          <Pulsante
+            key={chiave}
+            variante={sezione === chiave ? 'primario' : 'secondario'}
+            aria-pressed={sezione === chiave}
+            onClick={() => setSezione(chiave)}
+          >
+            {nome}
+          </Pulsante>
+        ))}
+      </nav>
+      {sezione === 'eventi' && <Eventi />}
+      {sezione === 'utenti' && <Utenti />}
+      {sezione === 'categorie' && <Categorie />}
+    </main>
+  )
+}
+
+function Errore({ errore }) {
+  return errore ? (
+    <p role="alert" className={styles.errore}>
+      {errore}
+    </p>
+  ) : null
+}
+
+function Pagine({ dati, pagina, setPagina }) {
+  if (!dati || dati.totalePagine <= 1) return null
+  return (
+    <nav className={styles.pagine} aria-label="Pagine">
+      <Pulsante variante="secondario" disabled={pagina === 0} onClick={() => setPagina(pagina - 1)}>
+        ← Prima
+      </Pulsante>
+      <span>
+        Pagina {dati.pagina + 1} di {dati.totalePagine}
+      </span>
+      <Pulsante variante="secondario" disabled={pagina + 1 >= dati.totalePagine} onClick={() => setPagina(pagina + 1)}>
+        Dopo →
+      </Pulsante>
+    </nav>
+  )
+}
+
+function Eventi() {
+  const queryClient = useQueryClient()
+  const [pagina, setPagina] = useState(0)
+  const [errore, setErrore] = useState(null)
+  const { data, isPending } = useQuery({
+    queryKey: ['admin', 'eventi', pagina],
+    queryFn: () => api.eventi(pagina),
+    placeholderData: keepPreviousData,
+  })
+  const dopo = {
+    onSuccess: () => {
+      setErrore(null)
+      queryClient.invalidateQueries({ queryKey: ['admin', 'eventi'] })
+      queryClient.invalidateQueries({ queryKey: ['eventi'] })
+    },
+    onError: (e) => setErrore(e.message),
+  }
+  const visibilita = useMutation({ mutationFn: ({ id, visibile }) => api.impostaVisibilita(id, visibile), ...dopo })
+  const cancella = useMutation({ mutationFn: api.cancellaEvento, ...dopo })
+
+  return (
+    <section aria-label="Eventi">
+      <Errore errore={errore} />
+      {isPending && <p>Carico…</p>}
+      {data && data.contenuto.length === 0 && <p>Nessun evento.</p>}
+      <ul className={styles.righe}>
+        {data?.contenuto.map((e) => (
+          <li key={e.id} className={styles.riga}>
+            <div className={styles.testo}>
+              <Link to={`/eventi/${e.id}`}>
+                <strong>{e.titolo}</strong>
+              </Link>
+              {!e.visibile && <span className={styles.etichetta}>Nascosto</span>}
+              <div className={styles.dettaglio}>
+                {formattaDataOra(e.inizio)} · di <Link to={`/@${e.organizzatore.username}`}>@{e.organizzatore.username}</Link>
+              </div>
+            </div>
+            <Pulsante
+              variante="secondario"
+              disabled={visibilita.isPending}
+              onClick={() => visibilita.mutate({ id: e.id, visibile: !e.visibile })}
+            >
+              {e.visibile ? 'Nascondi' : 'Mostra'}
+            </Pulsante>
+            <Pulsante
+              variante="secondario"
+              disabled={cancella.isPending}
+              onClick={() => {
+                if (window.confirm(`Cancellare per sempre «${e.titolo}»? Non si può annullare.`)) cancella.mutate(e.id)
+              }}
+            >
+              Cancella
+            </Pulsante>
+          </li>
+        ))}
+      </ul>
+      <Pagine dati={data} pagina={pagina} setPagina={setPagina} />
+    </section>
+  )
+}
+
+function Utenti() {
+  const queryClient = useQueryClient()
+  const [pagina, setPagina] = useState(0)
+  const [testo, setTesto] = useState('')
+  const [ricerca, setRicerca] = useState('')
+  const [errore, setErrore] = useState(null)
+  const { data, isPending } = useQuery({
+    queryKey: ['admin', 'utenti', ricerca, pagina],
+    queryFn: () => api.utenti(ricerca, pagina),
+    placeholderData: keepPreviousData,
+  })
+  const sospendi = useMutation({
+    mutationFn: ({ id, sospeso }) => api.sospendi(id, sospeso),
+    onSuccess: () => {
+      setErrore(null)
+      queryClient.invalidateQueries({ queryKey: ['admin', 'utenti'] })
+      queryClient.invalidateQueries({ queryKey: ['profilo'] })
+    },
+    onError: (e) => setErrore(e.message),
+  })
+
+  return (
+    <section aria-label="Utenti">
+      <form
+        className={styles.cerca}
+        onSubmit={(ev) => {
+          ev.preventDefault()
+          setPagina(0)
+          setRicerca(testo.trim())
+        }}
+      >
+        <input
+          type="search"
+          value={testo}
+          onChange={(ev) => setTesto(ev.target.value)}
+          placeholder="Cerca per username, nome o email"
+          aria-label="Cerca un utente"
+        />
+        <Pulsante type="submit">Cerca</Pulsante>
+      </form>
+      <Errore errore={errore} />
+      {isPending && <p>Carico…</p>}
+      {data && data.contenuto.length === 0 && <p>Nessun utente trovato.</p>}
+      <ul className={styles.righe}>
+        {data?.contenuto.map((u) => (
+          <li key={u.id} className={styles.riga}>
+            <div className={styles.testo}>
+              <strong>{u.username ? `@${u.username}` : '(registrazione incompleta)'}</strong>
+              {u.ruolo === 'ADMIN' && <span className={styles.etichetta}>Admin</span>}
+              {u.sospeso && <span className={styles.etichetta}>Sospeso</span>}
+              <div className={styles.dettaglio}>
+                {u.email}
+                {!u.emailVerificata && ' (email non confermata)'}
+              </div>
+            </div>
+            {u.ruolo !== 'ADMIN' && (
+              <Pulsante
+                variante="secondario"
+                disabled={sospendi.isPending}
+                onClick={() => {
+                  if (u.sospeso || window.confirm(`Sospendere @${u.username}? Verrà disconnesso e non potrà più accedere.`))
+                    sospendi.mutate({ id: u.id, sospeso: !u.sospeso })
+                }}
+              >
+                {u.sospeso ? 'Riattiva' : 'Sospendi'}
+              </Pulsante>
+            )}
+          </li>
+        ))}
+      </ul>
+      <Pagine dati={data} pagina={pagina} setPagina={setPagina} />
+    </section>
+  )
+}
+
+function Categorie() {
+  const queryClient = useQueryClient()
+  const [nome, setNome] = useState('')
+  const [errore, setErrore] = useState(null)
+  const { data, isPending } = useQuery({ queryKey: ['admin', 'categorie'], queryFn: api.categorie })
+  const dopo = {
+    onSuccess: () => {
+      setErrore(null)
+      queryClient.invalidateQueries({ queryKey: ['admin', 'categorie'] })
+      queryClient.invalidateQueries({ queryKey: ['categorie'] })
+    },
+    onError: (e) => setErrore(e.message),
+  }
+  const crea = useMutation({
+    mutationFn: api.creaCategoria,
+    ...dopo,
+    onSuccess: (...a) => {
+      setNome('')
+      dopo.onSuccess(...a)
+    },
+  })
+  const attiva = useMutation({ mutationFn: ({ id, attiva }) => api.attivaCategoria(id, attiva), ...dopo })
+
+  return (
+    <section aria-label="Categorie">
+      <form
+        className={styles.cerca}
+        onSubmit={(ev) => {
+          ev.preventDefault()
+          crea.mutate(nome)
+        }}
+      >
+        <input value={nome} onChange={(ev) => setNome(ev.target.value)} maxLength={40} placeholder="Nuova categoria" aria-label="Nome della nuova categoria" />
+        <Pulsante type="submit" disabled={crea.isPending || nome.trim() === ''}>
+          Aggiungi
+        </Pulsante>
+      </form>
+      <Errore errore={errore} />
+      {isPending && <p>Carico…</p>}
+      <ul className={styles.righe}>
+        {data?.map((c) => (
+          <li key={c.id} className={styles.riga}>
+            <div className={styles.testo}>
+              <strong>{c.nome}</strong>
+              {!c.attiva && <span className={styles.etichetta}>Disattivata</span>}
+              <div className={styles.dettaglio}>{c.slug}</div>
+            </div>
+            <Pulsante variante="secondario" disabled={attiva.isPending} onClick={() => attiva.mutate({ id: c.id, attiva: !c.attiva })}>
+              {c.attiva ? 'Disattiva' : 'Attiva'}
+            </Pulsante>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
