@@ -15,6 +15,8 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /**
@@ -64,6 +66,19 @@ public class GestoreErrori {
     ResponseEntity<ErroreResponse> metodoNonSupportato(HttpRequestMethodNotSupportedException e) {
         return ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED)
                 .body(new ErroreResponse("METODO_NON_SUPPORTATO", "Operazione non permessa su questo indirizzo"));
+    }
+
+    /** Foto troppo pesante: la blocca Spring prima ancora che arrivi al nostro codice. */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    ResponseEntity<ErroreResponse> fileTroppoGrande(MaxUploadSizeExceededException e) {
+        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).body(new ErroreResponse(
+                "FOTO_TROPPO_GRANDE", "Ogni foto può pesare al massimo 5 MB", "foto"));
+    }
+
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    ResponseEntity<ErroreResponse> parteMancante(MissingServletRequestPartException e) {
+        return ResponseEntity.badRequest().body(new ErroreResponse(
+                "RICHIESTA_ILLEGGIBILE", "La richiesta non è scritta correttamente", e.getRequestPartName()));
     }
 
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)

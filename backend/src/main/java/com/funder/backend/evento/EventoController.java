@@ -10,6 +10,7 @@ import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -18,11 +19,12 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.util.UriComponentsBuilder;
 
 @RestController
@@ -49,17 +51,25 @@ public class EventoController {
         return eventoService.dettaglio(id, chi(autenticazione), admin);
     }
 
-    @PostMapping("/api/eventi")
-    public ResponseEntity<EventoResponse> crea(@Valid @RequestBody EventoRequest richiesta,
+    /**
+     * Pubblica un evento. Richiesta "multipart": una parte "evento" (JSON con i dati) e da 1 a 3 parti "foto" (file).
+     */
+    @PostMapping(value = "/api/eventi", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<EventoResponse> crea(@Valid @RequestPart("evento") EventoRequest richiesta,
+                                               @RequestPart(value = "foto", required = false) List<MultipartFile> foto,
                                                Authentication autenticazione, UriComponentsBuilder uri) {
-        EventoResponse creato = eventoService.crea(chi(autenticazione), richiesta);
+        EventoResponse creato = eventoService.crea(chi(autenticazione), richiesta, senzaVuoti(foto));
         return ResponseEntity.created(uri.path("/api/eventi/{id}").build(creato.id())).body(creato);
     }
 
-    @PutMapping("/api/eventi/{id}")
-    public EventoResponse modifica(@PathVariable long id, @Valid @RequestBody EventoRequest richiesta,
+    /** Modifica: come la pubblicazione, più "tieniFoto" = gli id delle foto già presenti da mantenere. */
+    @PutMapping(value = "/api/eventi/{id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public EventoResponse modifica(@PathVariable long id, @Valid @RequestPart("evento") EventoRequest richiesta,
+                                   @RequestParam(value = "tieniFoto", required = false) List<Long> tieniFoto,
+                                   @RequestPart(value = "foto", required = false) List<MultipartFile> foto,
                                    Authentication autenticazione) {
-        return eventoService.modifica(id, chi(autenticazione), richiesta);
+        return eventoService.modifica(id, chi(autenticazione), richiesta,
+                tieniFoto == null ? List.of() : tieniFoto, senzaVuoti(foto));
     }
 
     @DeleteMapping("/api/eventi/{id}")
@@ -72,6 +82,11 @@ public class EventoController {
     public Pagina<EventoResponse> mieiEventi(@RequestParam(defaultValue = "0") int pagina,
                                              Authentication autenticazione) {
         return eventoService.mieiEventi(chi(autenticazione), pagina);
+    }
+
+    /** I browser mandano una parte vuota quando non si sceglie nessun file: la ignoriamo. */
+    private static List<MultipartFile> senzaVuoti(List<MultipartFile> foto) {
+        return foto == null ? List.of() : foto.stream().filter(f -> !f.isEmpty()).toList();
     }
 
     /** L'id dell'account loggato, oppure null per i visitatori. */
