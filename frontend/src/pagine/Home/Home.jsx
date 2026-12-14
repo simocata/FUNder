@@ -15,7 +15,7 @@ export default function Home() {
       await api.reinviaVerifica()
       setReinvio({ stato: 'ok', messaggio: 'Fatto: ti abbiamo scritto un nuovo link.' })
     } catch (e) {
-      setReinvio({ stato: 'errore', messaggio: e.messaggio ?? 'Non riusciamo a inviarla ora, riprova più tardi.' })
+      setReinvio({ stato: 'errore', messaggio: e.message || 'Non riusciamo a inviarla ora, riprova più tardi.' })
     }
   }
 
