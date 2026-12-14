@@ -1,0 +1,94 @@
+.pagina {
+  padding: 24px 16px;
+  max-width: 960px;
+  margin: 0 auto;
+}
+
+.titolo {
+  margin: 0 0 8px;
+  font-size: 2rem;
+}
+
+.avviso {
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--successo-sfondo);
+  color: var(--successo);
+}
+
+.azioni {
+  margin: 16px 0;
+}
+
+.pubblica {
+  display: inline-block;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: var(--accento);
+  color: var(--su-accento);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.filtri {
+  margin: 16px 0;
+}
+
+.chip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.filtro {
+  font: inherit;
+  padding: 6px 14px;
+  min-height: 36px;
+  border: 1px solid var(--bordo);
+  border-radius: 999px;
+  background: var(--sfondo);
+  color: var(--testo);
+  cursor: pointer;
+}
+
+.filtro[aria-pressed='true'] {
+  background: var(--accento);
+  color: var(--su-accento);
+  border-color: var(--accento);
+}
+
+.selettori {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.selettori select {
+  font: inherit;
+  padding: 8px;
+  min-height: 36px;
+}
+
+.elenco {
+  display: grid;
+  gap: 12px;
+  padding: 0;
+  margin: 16px 0;
+}
+
+.vuoto {
+  color: var(--testo-tenue);
+}
+
+.errore {
+  color: var(--errore);
+}
+
+.pagine {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin: 16px 0;
+}

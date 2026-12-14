@@ -22,3 +22,7 @@ docker-volumes/
 # ── Log ──────────────────────────────────
 *.log
 logs/
+
+# ── Foto caricate dagli utenti ───────────
+# Mai su git: stanno sul disco del server (poi su S3)
+media/
