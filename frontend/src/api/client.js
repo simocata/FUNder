@@ -31,7 +31,9 @@ async function timbroCsrf() {
 
 async function invia(metodo, indirizzo, corpo, giaRiprovato = false) {
   const intestazioni = { Accept: 'application/json' }
-  if (corpo !== undefined) intestazioni['Content-Type'] = 'application/json'
+  // Con FormData (file) il browser scrive da solo il Content-Type, con il "confine" tra le parti
+  const conFile = corpo instanceof FormData
+  if (corpo !== undefined && !conFile) intestazioni['Content-Type'] = 'application/json'
   if (metodo !== 'GET') {
     const timbro = await timbroCsrf()
     if (timbro) intestazioni['X-XSRF-TOKEN'] = timbro
@@ -43,7 +45,7 @@ async function invia(metodo, indirizzo, corpo, giaRiprovato = false) {
       method: metodo,
       credentials: 'same-origin',
       headers: intestazioni,
-      body: corpo === undefined ? undefined : JSON.stringify(corpo),
+      body: corpo === undefined ? undefined : conFile ? corpo : JSON.stringify(corpo),
     })
   } catch {
     throw new ErroreApi(0, 'RETE', 'Non riesco a raggiungere il server. Controlla la connessione e riprova.')

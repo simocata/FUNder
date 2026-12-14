@@ -74,3 +74,25 @@
 .errore {
   color: var(--errore);
 }
+
+.galleria {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  padding: 0;
+  margin: 8px 0 0;
+  list-style: none;
+}
+
+.galleria li:first-child {
+  grid-column: 1 / -1;
+}
+
+.foto {
+  display: block;
+  width: 100%;
+  max-height: 480px;
+  object-fit: cover;
+  border-radius: 12px;
+  background: var(--bordo);
+}

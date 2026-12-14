@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
 import * as api from '../../api/eventi.js'
@@ -6,9 +6,12 @@ import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
 import Campo from '../../componenti/Campo/Campo.jsx'
 import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
 import styles from '../../componenti/Modulo/Modulo.module.css'
+import stiliFoto from './ModuloEvento.module.css'
 import { inputDaIso, isoDaInput } from '../../utilita/date.js'
 
 const MAX_CATEGORIE = 3
+const MAX_FOTO = 3
+const MAX_BYTE_FOTO = 5 * 1024 * 1024
 
 const vuoto = {
   titolo: '',
@@ -48,7 +51,15 @@ export default function ModuloEvento() {
   }
 
   // Il modulo vero e proprio parte già riempito (key: ricomincia da capo se cambia l'evento)
-  return <FormEvento key={id ?? 'nuovo'} id={id} iniziale={esistente ? daEvento(esistente) : vuoto} utente={utente} />
+  return (
+    <FormEvento
+      key={id ?? 'nuovo'}
+      id={id}
+      iniziale={esistente ? daEvento(esistente) : vuoto}
+      fotoIniziali={esistente?.foto ?? []}
+      utente={utente}
+    />
+  )
 }
 
 function daEvento(evento) {
@@ -67,18 +78,27 @@ function daEvento(evento) {
   }
 }
 
-function FormEvento({ id, iniziale, utente }) {
+function FormEvento({ id, iniziale, fotoIniziali, utente }) {
   const modifica = id !== undefined
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [dati, setDati] = useState(iniziale)
   const [errore, setErrore] = useState(null) // { campo, messaggio }
   const [posizione, setPosizione] = useState('')
+  const [fotoTenute, setFotoTenute] = useState(fotoIniziali) // foto già pubblicate (in modifica)
+  const [nuoveFoto, setNuoveFoto] = useState([]) // [{ file, anteprima }]
+  const anteprime = useRef([])
+
+  // Le anteprime sono indirizzi temporanei del browser: li rilasciamo quando si esce dalla pagina
+  useEffect(() => () => anteprime.current.forEach((url) => URL.revokeObjectURL(url)), [])
 
   const { data: categorie } = useQuery({ queryKey: ['categorie'], queryFn: api.categorie, staleTime: 5 * 60_000 })
 
   const invio = useMutation({
-    mutationFn: (corpo) => (modifica ? api.modificaEvento(id, corpo) : api.creaEvento(corpo)),
+    mutationFn: (corpo) =>
+      modifica
+        ? api.modificaEvento(id, corpo, nuoveFoto.map((f) => f.file), fotoTenute.map((f) => f.id))
+        : api.creaEvento(corpo, nuoveFoto.map((f) => f.file)),
     onSuccess: (evento) => {
       queryClient.setQueryData(['evento', String(evento.id)], evento)
       queryClient.invalidateQueries({ queryKey: ['eventi'] })
@@ -100,6 +120,34 @@ function FormEvento({ id, iniziale, utente }) {
     }))
   }
 
+  function aggiungiFoto(evento) {
+    const scelte = Array.from(evento.target.files)
+    evento.target.value = '' // si può riscegliere lo stesso file
+    const posti = MAX_FOTO - fotoTenute.length - nuoveFoto.length
+    const valide = []
+    let messaggio = null
+    for (const file of scelte) {
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+        messaggio = 'Puoi usare solo foto JPEG, PNG o WebP.'
+      } else if (file.size > MAX_BYTE_FOTO) {
+        messaggio = 'Ogni foto può pesare al massimo 5 MB.'
+      } else if (valide.length >= posti) {
+        messaggio = `Puoi mettere al massimo ${MAX_FOTO} foto.`
+      } else {
+        const anteprima = URL.createObjectURL(file)
+        anteprime.current.push(anteprima)
+        valide.push({ file, anteprima })
+      }
+    }
+    setNuoveFoto((attuali) => [...attuali, ...valide])
+    setErrore(messaggio ? { campo: 'foto', messaggio } : null)
+  }
+
+  function togliNuovaFoto(anteprima) {
+    URL.revokeObjectURL(anteprima)
+    setNuoveFoto((attuali) => attuali.filter((f) => f.anteprima !== anteprima))
+  }
+
   function usaLaMiaPosizione() {
     if (!navigator.geolocation) {
       setPosizione('Il tuo browser non sa dirci dove sei.')
@@ -118,6 +166,10 @@ function FormEvento({ id, iniziale, utente }) {
   function invia(evento) {
     evento.preventDefault()
     setErrore(null)
+    if (fotoTenute.length + nuoveFoto.length === 0) {
+      setErrore({ campo: 'foto', messaggio: 'Aggiungi almeno una foto' })
+      return
+    }
     if (dati.categorie.length === 0) {
       setErrore({ campo: 'categorie', messaggio: 'Scegli almeno una categoria' })
       return
@@ -139,7 +191,7 @@ function FormEvento({ id, iniziale, utente }) {
 
   const erroreGenerale = errore && !errore.campo ? errore.messaggio : null
   // Errori su campi che non hanno una casella propria (es. un codice senza campo) li mostriamo in alto
-  const campiConCasella = ['titolo', 'descrizione', 'inizio', 'fine', 'luogo', 'indirizzo', 'latitudine', 'longitudine', 'prezzo', 'linkEsterno', 'categorie']
+  const campiConCasella = ['titolo', 'descrizione', 'inizio', 'fine', 'luogo', 'indirizzo', 'latitudine', 'longitudine', 'prezzo', 'linkEsterno', 'categorie', 'foto']
   const erroreAltrove = errore?.campo && !campiConCasella.includes(errore.campo) ? errore.messaggio : null
 
   return (
@@ -195,6 +247,38 @@ function FormEvento({ id, iniziale, utente }) {
         </p>
         <Campo etichetta="Prezzo in € (0 se è gratis)" tipo="number" step="0.01" min="0" valore={dati.prezzo} onChange={cambia('prezzo')} errore={erroreDi('prezzo')} required />
         <Campo etichetta="Link (facoltativo)" tipo="url" valore={dati.linkEsterno} onChange={cambia('linkEsterno')} errore={erroreDi('linkEsterno')} maxLength={500} aiuto="Es. https://… per biglietti o informazioni" />
+        <fieldset>
+          <legend>
+            Foto (da 1 a {MAX_FOTO}, max 5 MB l’una)
+          </legend>
+          <ul className={stiliFoto.anteprime}>
+            {fotoTenute.map((f) => (
+              <li key={f.id} className={stiliFoto.anteprima}>
+                <img src={f.miniatura} alt="Foto già pubblicata" />
+                <button type="button" onClick={() => setFotoTenute((t) => t.filter((x) => x.id !== f.id))}>
+                  Togli
+                </button>
+              </li>
+            ))}
+            {nuoveFoto.map((f) => (
+              <li key={f.anteprima} className={stiliFoto.anteprima}>
+                <img src={f.anteprima} alt={`Anteprima di ${f.file.name}`} />
+                <button type="button" onClick={() => togliNuovaFoto(f.anteprima)}>
+                  Togli
+                </button>
+              </li>
+            ))}
+          </ul>
+          {fotoTenute.length + nuoveFoto.length < MAX_FOTO && (
+            <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={aggiungiFoto} aria-label="Aggiungi foto" />
+          )}
+          {erroreDi('foto') && (
+            <p role="alert" className={styles.erroreGenerale}>
+              {erroreDi('foto')}
+            </p>
+          )}
+        </fieldset>
+        <p />
         <fieldset>
           <legend>Categorie (da 1 a {MAX_CATEGORIE})</legend>
           {(categorie ?? []).map((c) => {
