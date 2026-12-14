@@ -105,6 +105,11 @@ com.funder.backend
 
 - Al login il backend dà al browser un **gettone** (l'id di sessione) dentro un **cookie `HttpOnly`**: il JavaScript del sito non lo può leggere, quindi uno script malevolo non può rubarlo.
 - Il backend tiene il "registro dei gettoni" **in PostgreSQL** (Spring Session JDBC): se il backend si riavvia, nessuno viene buttato fuori.
+- Nel registro ogni sessione porta come nome l'**id dell'account**: così si possono chiudere tutte le sessioni di una persona (cambio password, sospensione, eliminazione).
+- **Niente sessioni per i visitatori anonimi**: la cache delle richieste di Spring Security è spenta (in un'API non serve e creerebbe una riga nel database, valida 30 giorni, per ogni visitatore).
+- Il cookie di sessione (`SESSION`) è `HttpOnly`. Il timbro CSRF viaggia in un cookie leggibile dal sito (`XSRF-TOKEN`) e va rimandato nell'intestazione `X-XSRF-TOKEN`.
+- `GET /api/me` risponde **401** a chi non ha fatto login: il sito lo interpreta come "nessun utente".
+- **Login:** stesso messaggio per email sconosciuta e password sbagliata, e un confronto di password finto quando l'account non esiste (stessi tempi di risposta). Un account sospeso lo scopre solo chi ha la password giusta. BCrypt legge al massimo **72 byte** (non caratteri): la registrazione e il cambio password rifiutano password più lunghe con un errore chiaro.
 - **Perché non JWT:** con le sessioni, sospensione, eliminazione dell'account e cambio password hanno effetto **subito** (si cancella la sessione). Un JWT invece resta valido fino alla scadenza, e per rimediare servono refresh token e liste nere. Se in futuro serviranno davvero, i JWT si potranno aggiungere.
 - Con i cookie serve la protezione **CSRF** (contro i siti che provano a fare richieste a nome tuo): la attiviamo con Spring Security.
 
@@ -117,13 +122,15 @@ com.funder.backend
 ### Link via email (verifica e password dimenticata)
 
 Stesso meccanismo per entrambi, una **chiave usa e getta**:
-1. Il backend genera un codice casuale lunghissimo e lo salva nella tabella `token_email` con tipo (`VERIFICA` / `RESET_PASSWORD`) e scadenza (**24 ore** per la verifica, **1 ora** per la password).
+1. Il backend genera un codice casuale lunghissimo e salva nella tabella `token_email` **solo la sua impronta** (hash SHA-256, non il codice vero), con tipo (`VERIFICA` / `RESET_PASSWORD`) e scadenza (**24 ore** per la verifica, **1 ora** per la password). Così chi leggesse il database non potrebbe usare i link. Un nuovo link dello stesso tipo cancella il precedente.
 2. Manda un'email con il link.
 3. Al clic controlla che il codice esista, non sia scaduto e non sia già stato usato, fa l'azione e **cancella il codice**.
 
 Regole in più:
 - "Password dimenticata" risponde **sempre** "se l'email esiste, ti abbiamo scritto", così non si può scoprire chi è iscritto.
 - Dopo un cambio password, **tutte le sessioni** di quell'account vengono chiuse.
+- Le email vengono spedite **in sottofondo** e solo **dopo** che il database ha salvato: se il salvataggio fallisce non parte nessuna email, e un server di posta lento non fa aspettare la persona (né rivela se un'email è iscritta).
+- Il link di "password dimenticata" non si "brucia" se la nuova password non è valida; gli account sospesi non ricevono il link.
 - **In sviluppo** le email finiscono in **Mailpit**, una casella di posta finta avviata con `docker-compose`, visibile dal browser. Il servizio vero per l'invio in produzione è un punto aperto.
 
 ### Accesso con Google (OAuth2 / OpenID Connect)
@@ -428,7 +435,7 @@ Cose da decidere più avanti, quando serviranno:
 - **Pulizia degli eventi passati**: se e dopo quanto tempo cancellare eventi finiti e foto, per risparmiare spazio.
 - **Geocoding e mappe a pagamento**, se il traffico crescerà oltre quello che i server gratuiti di OpenStreetMap permettono (il cambio è facile grazie all'interfaccia `Geocoder`).
 - **Testi dell'informativa privacy e dei termini d'uso**: chi li scrive e con quale aiuto.
-- **Test automatici**: come e quanto testare il codice. Da decidere all'inizio dello sviluppo.
+- **Test automatici**: per ora JUnit + MockMvc (e un server vero per i controlli sui cookie) contro il database di sviluppo di `docker-compose`, con pulizia automatica di account e sessioni di prova. Più avanti conviene un database usa e getta per i soli test (Testcontainers).
 - **TypeScript** nel frontend: da valutare più avanti.
 
 ---
@@ -436,3 +443,4 @@ Cose da decidere più avanti, quando serviranno:
 ## Storico delle decisioni
 
 - **v0.1:** prima versione completa dell'architettura (sezioni 1–8), scritta sulla base di `ANALISI.md` v0.5.
+- **v0.2** (dal passo 2, Account): nel database si salva l'impronta dei link via email, non il codice; sessioni con nome = id account e nessuna sessione per gli anonimi; email in sottofondo; regole di login e limite di 72 byte per la password; scelta dei test.

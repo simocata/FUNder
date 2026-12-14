@@ -1,0 +1,30 @@
+.pulsante {
+  font: inherit;
+  font-weight: 600;
+  padding: 12px 20px;
+  min-height: 44px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+
+.pulsante:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.pulsante:focus-visible {
+  outline: 2px solid var(--accento);
+  outline-offset: 2px;
+}
+
+.primario {
+  background: var(--accento);
+  color: var(--su-accento);
+}
+
+.secondario {
+  background: transparent;
+  border-color: var(--bordo);
+  color: var(--testo);
+}

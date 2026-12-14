@@ -1,0 +1,42 @@
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 16px;
+}
+
+.etichetta {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.casella {
+  font: inherit;
+  padding: 12px;
+  border: 1px solid var(--bordo);
+  border-radius: 8px;
+  background: var(--sfondo);
+  color: var(--testo);
+  min-height: 44px; /* comodo da toccare con il dito */
+}
+
+.casella:focus-visible {
+  outline: 2px solid var(--accento);
+  outline-offset: 1px;
+}
+
+.casella[aria-invalid='true'] {
+  border-color: var(--errore);
+}
+
+.errore {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--errore);
+}
+
+.aiuto {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--testo-tenue);
+}
