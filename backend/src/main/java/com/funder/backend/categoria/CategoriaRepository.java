@@ -8,5 +8,7 @@ public interface CategoriaRepository extends JpaRepository<Categoria, Long> {
 
     List<Categoria> findByAttivaTrueOrderByNomeAsc();
 
+    boolean existsByNomeIgnoreCaseOrSlug(String nome, String slug);
+
     List<Categoria> findByIdInAndAttivaTrue(Collection<Long> ids);
 }

@@ -1,0 +1,16 @@
+.avatar {
+  display: inline-block;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+  background: var(--bordo);
+}
+
+.iniziale {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accento);
+  color: var(--su-accento);
+  font-weight: 700;
+}

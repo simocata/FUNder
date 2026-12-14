@@ -56,6 +56,26 @@ public class FotoService {
         return salvate;
     }
 
+    /** Peso massimo della foto profilo. */
+    public static final long MAX_BYTE_PROFILO = 2L * 1024 * 1024;
+
+    /** La foto profilo: una sola versione, al massimo 400 px, in JPEG senza EXIF. Restituisce il percorso. */
+    public String salvaProfilo(MultipartFile file) {
+        if (file.getSize() > MAX_BYTE_PROFILO) {
+            throw ErroreApplicazione.datiNonValidi("FOTO_TROPPO_GRANDE", "La foto profilo può pesare al massimo 2 MB", "foto");
+        }
+        ElaboratoreImmagini.Risultato risultato;
+        try {
+            risultato = elaboratore.elabora(file.getBytes());
+        } catch (IOException e) {
+            throw ErroreApplicazione.datiNonValidi("FOTO_NON_VALIDA", "Non riesco a leggere la foto", "foto");
+        }
+        String percorso = "profili/" + UUID.randomUUID() + ".jpg";
+        archivio.salva(percorso, risultato.miniatura());
+        togliSeLaTransazioneFallisce(List.of(new FotoSalvata(percorso, percorso)));
+        return percorso;
+    }
+
     /** Cancella i file DOPO che il database ha confermato (se la transazione fallisce, restano dove sono). */
     public void cancellaDopoCommit(List<String> percorsi) {
         if (percorsi.isEmpty()) {

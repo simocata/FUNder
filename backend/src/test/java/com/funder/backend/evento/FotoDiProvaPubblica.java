@@ -9,16 +9,16 @@ import java.io.UncheckedIOException;
 import javax.imageio.ImageIO;
 
 /** Immagini finte per i test. */
-final class FotoDiProva {
+public final class FotoDiProvaPubblica {
 
-    private FotoDiProva() {
+    private FotoDiProvaPubblica() {
     }
 
-    static byte[] png(int larghezza, int altezza) {
+    public static byte[] png(int larghezza, int altezza) {
         return scrivi(larghezza, altezza, "png", BufferedImage.TYPE_INT_ARGB);
     }
 
-    static byte[] jpeg(int larghezza, int altezza) {
+    public static byte[] jpeg(int larghezza, int altezza) {
         return scrivi(larghezza, altezza, "jpg", BufferedImage.TYPE_INT_RGB);
     }
 

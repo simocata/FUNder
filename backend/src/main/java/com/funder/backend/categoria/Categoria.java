@@ -25,4 +25,11 @@ public class Categoria {
     private String nome;
     private String slug;
     private boolean attiva = true;
+
+    public static Categoria nuova(String nome, String slug) {
+        Categoria categoria = new Categoria();
+        categoria.nome = nome;
+        categoria.slug = slug;
+        return categoria;
+    }
 }

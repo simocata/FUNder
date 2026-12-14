@@ -4,6 +4,7 @@ import { Link, Navigate } from 'react-router'
 import * as api from '../../api/auth.js'
 import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
 import Campo from '../../componenti/Campo/Campo.jsx'
+import PulsanteGoogle from '../../componenti/PulsanteGoogle/PulsanteGoogle.jsx'
 import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
 import styles from '../../componenti/Modulo/Modulo.module.css'
 import { useRitardo } from '../../utilita/useRitardo.js'
@@ -145,6 +146,7 @@ export default function Registrati() {
           {invioInCorso ? 'Registrazione in corso…' : 'Crea account'}
         </Pulsante>
       </form>
+      <PulsanteGoogle />
       <p className={styles.link}>
         Hai già un account? <Link to="/accedi">Accedi</Link>
       </p>

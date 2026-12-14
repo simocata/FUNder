@@ -115,7 +115,7 @@ class EventoTest {
         MockMultipartHttpServletRequestBuilder b = multipart(metodo, indirizzo)
                 .file(new MockMultipartFile("evento", "", "application/json", json.writeValueAsBytes(corpo)));
         for (int i = 0; i < nFoto; i++) {
-            b.file(new MockMultipartFile("foto", "foto" + i + ".png", "image/png", FotoDiProva.png(800, 600)));
+            b.file(new MockMultipartFile("foto", "foto" + i + ".png", "image/png", FotoDiProvaPubblica.png(800, 600)));
         }
         for (Long id : tieniFoto) {
             b.param("tieniFoto", String.valueOf(id));

@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -37,23 +38,65 @@ public class EventoService {
     /** Quanti eventi non ancora finiti può avere una persona alla volta. */
     static final int MAX_EVENTI_ATTIVI = 20;
     static final int MAX_FOTO = 3;
+    static final double RAGGIO_PREDEFINITO_KM = 25;
+    static final double RAGGIO_MASSIMO_KM = 200;
 
     private final EventoRepository eventoRepository;
     private final AccountRepository accountRepository;
     private final CategoriaRepository categoriaRepository;
     private final Clock orologio;
     private final FotoService fotoService;
+    private final EventoRicercaVicina ricercaVicina;
 
     /** L'elenco pubblico con i filtri: visibili e non ancora finiti, i più vicini nel tempo prima. */
     @Transactional(readOnly = true)
     public Pagina<EventoResponse> cerca(List<String> categorie, BigDecimal prezzoMax, Instant dal, Instant al,
-                                        int pagina) {
+                                        Double lat, Double lng, Double raggioKm, int pagina) {
         if (dal != null && al != null && al.isBefore(dal)) {
             throw ErroreApplicazione.datiNonValidi("INTERVALLO_NON_VALIDO", "La data finale è prima di quella iniziale", "al");
+        }
+        if (lat != null || lng != null) {
+            return cercaVicino(categorie, prezzoMax, dal, al, lat, lng, raggioKm, pagina);
         }
         var filtri = EventoRicerca.visibiliERecenti(categorie, prezzoMax, dal, al, orologio.instant());
         var ordine = PageRequest.of(Math.max(pagina, 0), DIMENSIONE_PAGINA, Sort.by("inizio").ascending().and(Sort.by("id")));
         return Pagina.da(eventoRepository.findAll(filtri, ordine), EventoResponse::da);
+    }
+
+    /** Gli eventi in programma di uno o più organizzatori (per i profili e per "dai profili che segui"), per data. */
+    @Transactional(readOnly = true)
+    public Pagina<EventoResponse> inProgrammaDi(java.util.Collection<Long> organizzatori, int pagina) {
+        int numero = Math.max(pagina, 0);
+        if (organizzatori.isEmpty()) {
+            return new Pagina<>(List.of(), numero, DIMENSIONE_PAGINA, 0, 0);
+        }
+        var ordine = PageRequest.of(numero, DIMENSIONE_PAGINA, Sort.by("inizio").ascending().and(Sort.by("id")));
+        return Pagina.da(eventoRepository.findAll(EventoRicerca.inProgrammaDi(organizzatori, orologio.instant()), ordine),
+                EventoResponse::da);
+    }
+
+    /** Ricerca con la posizione di chi cerca (mai salvata): vicini prima, entro raggioKm (default 25, massimo 200). */
+    private Pagina<EventoResponse> cercaVicino(List<String> categorie, BigDecimal prezzoMax, Instant dal, Instant al,
+                                               Double lat, Double lng, Double raggioKm, int pagina) {
+        if (lat == null || lng == null || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+            throw ErroreApplicazione.datiNonValidi("POSIZIONE_NON_VALIDA", "La posizione non è valida", "lat");
+        }
+        double raggio = raggioKm == null ? RAGGIO_PREDEFINITO_KM : raggioKm;
+        if (!(raggio > 0) || raggio > RAGGIO_MASSIMO_KM) {
+            throw ErroreApplicazione.datiNonValidi("RAGGIO_NON_VALIDO",
+                    "Il raggio deve essere tra 0 e " + RAGGIO_MASSIMO_KM + " km", "raggioKm");
+        }
+        int numeroPagina = Math.max(pagina, 0);
+        var risultato = ricercaVicina.cerca(categorie, prezzoMax, dal, al, orologio.instant(), lat, lng, raggio,
+                numeroPagina, DIMENSIONE_PAGINA);
+        Map<Long, Evento> eventi = eventoRepository.findByIdIn(risultato.trovati().stream().map(t -> t.id()).toList())
+                .stream().collect(Collectors.toMap(Evento::getId, e -> e));
+        List<EventoResponse> contenuto = risultato.trovati().stream()
+                .filter(t -> eventi.containsKey(t.id())) // cancellato nel frattempo
+                .map(t -> EventoResponse.da(eventi.get(t.id()), t.distanzaMetri() / 1000.0))
+                .toList();
+        int totalePagine = (int) Math.ceil(risultato.totale() / (double) DIMENSIONE_PAGINA);
+        return new Pagina<>(contenuto, numeroPagina, DIMENSIONE_PAGINA, risultato.totale(), totalePagine);
     }
 
     /** Il dettaglio. Un evento nascosto lo vedono solo chi lo ha creato e l'admin: per gli altri "non esiste". */
@@ -134,7 +177,31 @@ public class EventoService {
 
     @Transactional
     public void cancella(long id, long accountId) {
-        Evento evento = trovaDelProprietario(id, accountId);
+        elimina(trovaDelProprietario(id, accountId));
+    }
+
+    /** L'admin cancella qualsiasi evento. */
+    @Transactional
+    public void cancellaComeAdmin(long id) {
+        elimina(trova(id));
+    }
+
+    /** L'admin nasconde un evento (sparisce da elenchi e ricerche) o lo rimostra. */
+    @Transactional
+    public EventoResponse impostaVisibilita(long id, boolean visibile) {
+        Evento evento = trova(id);
+        evento.setVisibile(visibile);
+        return EventoResponse.da(evento);
+    }
+
+    /** Tutti gli eventi, anche nascosti e finiti, i più recenti prima (solo per l'admin). */
+    @Transactional(readOnly = true)
+    public Pagina<EventoResponse> tuttiPerAdmin(int pagina) {
+        var richiesta = PageRequest.of(Math.max(pagina, 0), DIMENSIONE_PAGINA, Sort.by("creatoIl").descending().and(Sort.by("id").descending()));
+        return Pagina.da(eventoRepository.findAll(richiesta), EventoResponse::da);
+    }
+
+    private void elimina(Evento evento) {
         List<String> file = evento.getFoto().stream()
                 .flatMap(f -> java.util.stream.Stream.of(f.getPercorso(), f.getPercorsoMiniatura())).toList();
         eventoRepository.delete(evento);

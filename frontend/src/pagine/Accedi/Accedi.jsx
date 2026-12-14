@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router'
 import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
 import Campo from '../../componenti/Campo/Campo.jsx'
+import PulsanteGoogle from '../../componenti/PulsanteGoogle/PulsanteGoogle.jsx'
 import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
 import styles from '../../componenti/Modulo/Modulo.module.css'
 
@@ -58,6 +59,7 @@ export default function Accedi() {
           {invioInCorso ? 'Accesso in corso…' : 'Accedi'}
         </Pulsante>
       </form>
+      <PulsanteGoogle dopo={posizione.state?.da ?? '/'} />
       <p className={styles.link}>
         <Link to="/password-dimenticata">Password dimenticata?</Link>
       </p>
