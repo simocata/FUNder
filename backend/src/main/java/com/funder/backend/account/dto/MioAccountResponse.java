@@ -20,7 +20,7 @@ public record MioAccountResponse(
         boolean registrazioneCompletata) {
 
     public static MioAccountResponse da(Account a) {
-        return new MioAccountResponse(a.getId(), a.getEmail(), a.getUsername(), a.getNome(), a.getFoto(),
+        return new MioAccountResponse(a.getId(), a.getEmail(), a.getUsername(), a.getNome(), a.getFoto() == null ? null : "/media/" + a.getFoto(),
                 a.getBio(), a.getLink(), a.getRuolo(), a.isEmailVerificata(), a.isRegistrazioneCompletata());
     }
 }

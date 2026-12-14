@@ -6,6 +6,7 @@ import com.funder.backend.account.Account;
 public record OrganizzatoreResponse(String username, String nome, String foto) {
 
     public static OrganizzatoreResponse da(Account account) {
-        return new OrganizzatoreResponse(account.getUsername(), account.getNome(), account.getFoto());
+        return new OrganizzatoreResponse(account.getUsername(), account.getNome(),
+                account.getFoto() == null ? null : "/media/" + account.getFoto());
     }
 }

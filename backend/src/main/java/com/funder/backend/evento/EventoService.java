@@ -63,6 +63,18 @@ public class EventoService {
         return Pagina.da(eventoRepository.findAll(filtri, ordine), EventoResponse::da);
     }
 
+    /** Gli eventi in programma di uno o più organizzatori (per i profili e per "dai profili che segui"), per data. */
+    @Transactional(readOnly = true)
+    public Pagina<EventoResponse> inProgrammaDi(java.util.Collection<Long> organizzatori, int pagina) {
+        int numero = Math.max(pagina, 0);
+        if (organizzatori.isEmpty()) {
+            return new Pagina<>(List.of(), numero, DIMENSIONE_PAGINA, 0, 0);
+        }
+        var ordine = PageRequest.of(numero, DIMENSIONE_PAGINA, Sort.by("inizio").ascending().and(Sort.by("id")));
+        return Pagina.da(eventoRepository.findAll(EventoRicerca.inProgrammaDi(organizzatori, orologio.instant()), ordine),
+                EventoResponse::da);
+    }
+
     /** Ricerca con la posizione di chi cerca (mai salvata): vicini prima, entro raggioKm (default 25, massimo 200). */
     private Pagina<EventoResponse> cercaVicino(List<String> categorie, BigDecimal prezzoMax, Instant dal, Instant al,
                                                Double lat, Double lng, Double raggioKm, int pagina) {
