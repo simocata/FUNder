@@ -1,6 +1,7 @@
 package com.funder.backend.sicurezza;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.funder.backend.account.AccountRepository;
 import com.funder.backend.comune.ErroreResponse;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -13,6 +14,7 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfException;
 
@@ -29,7 +31,8 @@ import org.springframework.security.web.csrf.CsrfException;
 public class ConfigurazioneSicurezza {
 
     @Bean
-    SecurityFilterChain catenaDiSicurezza(HttpSecurity http, ObjectMapper json) throws Exception {
+    SecurityFilterChain catenaDiSicurezza(HttpSecurity http, ObjectMapper json, AccountRepository accountRepository,
+                                          GestoreSessione gestoreSessione) throws Exception {
         http
             .authorizeHttpRequests(regole -> regole
                 .requestMatchers("/actuator/health").permitAll()
@@ -41,6 +44,9 @@ public class ConfigurazioneSicurezza {
             .csrf(csrf -> csrf
                 .csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
                 .csrfTokenRequestHandler(new SpaCsrfTokenRequestHandler()))
+
+            // A ogni richiesta rilegge dal database ruolo e sospensione di chi ha la sessione
+            .addFilterAfter(new ControlloSessione(accountRepository, gestoreSessione), AnonymousAuthenticationFilter.class)
 
             // Niente "ricordo la pagina che volevi vedere": in un'API non serve, e creerebbe
             // una sessione (salvata 30 giorni nel database) per ogni visitatore anonimo

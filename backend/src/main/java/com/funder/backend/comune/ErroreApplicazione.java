@@ -31,6 +31,11 @@ public class ErroreApplicazione extends RuntimeException {
         return new ErroreApplicazione(HttpStatus.UNAUTHORIZED, codice, messaggio, null);
     }
 
+    /** 429: troppe richieste ravvicinate. */
+    public static ErroreApplicazione troppeRichieste(String codice, String messaggio) {
+        return new ErroreApplicazione(HttpStatus.TOO_MANY_REQUESTS, codice, messaggio, null);
+    }
+
     /** 404: non esiste. */
     public static ErroreApplicazione nonTrovato(String codice, String messaggio) {
         return new ErroreApplicazione(HttpStatus.NOT_FOUND, codice, messaggio, null);

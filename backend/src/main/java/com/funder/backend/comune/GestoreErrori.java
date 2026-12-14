@@ -5,7 +5,12 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.web.ErrorResponse;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -61,9 +66,31 @@ public class GestoreErrori {
                 .body(new ErroreResponse("METODO_NON_SUPPORTATO", "Operazione non permessa su questo indirizzo"));
     }
 
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    ResponseEntity<ErroreResponse> tipoNonSupportato(HttpMediaTypeNotSupportedException e) {
+        return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
+                .body(new ErroreResponse("TIPO_NON_SUPPORTATO", "La richiesta deve essere in formato JSON"));
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    ResponseEntity<ErroreResponse> tipoParametroSbagliato(MethodArgumentTypeMismatchException e) {
+        return ResponseEntity.badRequest().body(new ErroreResponse(
+                "PARAMETRO_NON_VALIDO", "Il valore di " + e.getName() + " non è valido", e.getName()));
+    }
+
     /** Tutto il resto: un errore che non ci aspettavamo. Lo scriviamo nel log e non mostriamo dettagli. */
     @ExceptionHandler(Exception.class)
-    ResponseEntity<ErroreResponse> imprevisto(Exception e) {
+    ResponseEntity<ErroreResponse> imprevisto(Exception e) throws Exception {
+        // Gli errori di login e permessi non sono affare nostro: li gestisce Spring Security (401 / 403)
+        if (e instanceof AccessDeniedException || e instanceof AuthenticationException) {
+            throw e;
+        }
+        // Gli altri errori standard di Spring MVC (406, 400 vari, ...) portano già il loro codice HTTP:
+        // sono errori di chi chiama, non nostri, quindi niente 500 e niente errore nel log
+        if (e instanceof ErrorResponse erroreSpring) {
+            return ResponseEntity.status(erroreSpring.getStatusCode())
+                    .body(new ErroreResponse("RICHIESTA_NON_VALIDA", "La richiesta non è valida"));
+        }
         log.error("Errore imprevisto", e);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(new ErroreResponse("ERRORE_INTERNO", "Qualcosa è andato storto, riprova più tardi"));

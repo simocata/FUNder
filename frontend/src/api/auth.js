@@ -15,6 +15,7 @@ export const accedi = (identificativo, password) => post('/api/auth/login', { id
 export const esci = () => post('/api/auth/logout')
 export const usernameDisponibile = (username) =>
   get('/api/auth/username-disponibile?username=' + encodeURIComponent(username))
+export const reinviaVerifica = () => post('/api/me/reinvia-verifica')
 export const verificaEmail = (token) => post('/api/auth/verifica-email', { token })
 export const passwordDimenticata = (email) => post('/api/auth/password-dimenticata', { email })
 export const reimpostaPassword = (token, nuovaPassword) =>

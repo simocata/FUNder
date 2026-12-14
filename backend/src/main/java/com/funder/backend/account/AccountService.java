@@ -10,6 +10,7 @@ import com.funder.backend.email.EmailDaInviare;
 import com.funder.backend.sicurezza.GestoreSessione;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.Locale;
 import java.util.Optional;
@@ -21,6 +22,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Lo "chef" degli account: qui stanno tutte le regole dell'analisi sulla registrazione.
@@ -31,6 +34,9 @@ public class AccountService {
 
     /** Età minima per iscriversi da soli in Italia (GDPR). */
     static final int ETA_MINIMA = 14;
+
+    /** Tempo minimo tra due email di verifica richieste dalla stessa persona. */
+    static final Duration PAUSA_TRA_DUE_INVII = Duration.ofMinutes(1);
 
     /** Limite di BCrypt, in byte. */
     static final int PASSWORD_MAX_BYTE = 72;
@@ -69,7 +75,11 @@ public class AccountService {
         boolean passwordCorretta = password.getBytes(StandardCharsets.UTF_8).length <= PASSWORD_MAX_BYTE
                 && passwordEncoder.matches(password, hash);
 
-        if (trovato.isEmpty() || !passwordCorretta) {
+        // Chi entra solo con Google non ha una password: il login classico non gli è permesso,
+        // qualunque cosa si scriva (anche la password finta usata per i tempi di risposta)
+        boolean haPassword = trovato.map(a -> a.getPasswordHash() != null).orElse(false);
+
+        if (!haPassword || !passwordCorretta) {
             throw ErroreApplicazione.nonAutenticato("CREDENZIALI_NON_VALIDE",
                     "Email, username o password non corretti");
         }
@@ -125,6 +135,24 @@ public class AccountService {
         account.setEmailVerificata(true);
     }
 
+    /** "Non mi è arrivata l'email di conferma": ne manda una nuova (al massimo una al minuto). */
+    @Transactional
+    public void reinviaVerifica(long accountId) {
+        Account account = accountRepository.findById(accountId)
+                .orElseThrow(() -> ErroreApplicazione.nonAutenticato("SESSIONE_NON_VALIDA",
+                        "Devi accedere per continuare"));
+        if (account.isEmailVerificata()) {
+            throw ErroreApplicazione.conflitto("EMAIL_GIA_VERIFICATA", "La tua email è già stata confermata", null);
+        }
+        tokenEmailService.ultimoInvio(account, TipoToken.VERIFICA).ifPresent(ultimo -> {
+            if (ultimo.plus(PAUSA_TRA_DUE_INVII).isAfter(orologio.instant())) {
+                throw ErroreApplicazione.troppeRichieste("TROPPO_PRESTO",
+                        "Ti abbiamo appena scritto: aspetta un minuto e riprova");
+            }
+        });
+        mandaEmailDiVerifica(account);
+    }
+
     /**
      * "Password dimenticata". Non dice MAI se l'email è iscritta o no (la risposta è sempre la stessa):
      * così nessuno può scoprire chi ha un account. Gli account sospesi non ricevono il link.
@@ -144,8 +172,16 @@ public class AccountService {
         controllaPassword(richiesta.nuovaPassword());
         Account account = tokenEmailService.usa(richiesta.token(), TipoToken.RESET_PASSWORD);
         account.setPasswordHash(passwordEncoder.encode(richiesta.nuovaPassword()));
-        // Chi aveva rubato la vecchia password non deve restare dentro: tutte le sessioni vengono chiuse
-        gestoreSessione.chiudiTutte(account.getId());
+        // Chi aveva rubato la vecchia password non deve restare dentro: tutte le sessioni vengono chiuse,
+        // ma SOLO dopo che il database ha salvato la nuova password (se il salvataggio fallisse,
+        // nessuno verrebbe disconnesso per niente)
+        long accountId = account.getId();
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                gestoreSessione.chiudiTutte(accountId);
+            }
+        });
     }
 
     private void mandaEmailDiReset(Account account) {

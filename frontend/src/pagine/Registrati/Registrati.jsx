@@ -8,8 +8,8 @@ import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
 import styles from '../../componenti/Modulo/Modulo.module.css'
 import { useRitardo } from '../../utilita/useRitardo.js'
 
-// Data di oggi nel formato "2026-12-14": nessuno può essere nato nel futuro
-const OGGI = new Date().toISOString().slice(0, 10)
+// Data di oggi (del fuso orario di chi usa il sito) nel formato "2026-12-14": nessuno può essere nato nel futuro
+const oggi = () => new Date().toLocaleDateString('sv-SE')
 
 export default function Registrati() {
   const { utente, accedi } = useAutenticazione()
@@ -121,7 +121,7 @@ export default function Registrati() {
           onChange={cambia('dataNascita')}
           errore={erroreDi('dataNascita')}
           aiuto="Non sarà mai visibile agli altri. Serve per l'età minima (14 anni)."
-          max={OGGI}
+          max={oggi()}
           required
         />
         <div className={styles.casellaSpunta}>

@@ -38,16 +38,19 @@ public class GestoreSessione {
         if (richiesta.getSession(false) != null) {
             richiesta.changeSessionId();
         }
+        SecurityContext contesto = SecurityContextHolder.createEmptyContext();
+        contesto.setAuthentication(autenticazione(accountId, ruolo));
+        SecurityContextHolder.setContext(contesto);
+        repository.saveContext(contesto, richiesta, risposta);
+    }
+
+    /** Chi sei (id dell'account) e cosa puoi fare (ruolo), nel formato di Spring Security. */
+    static Authentication autenticazione(long accountId, String ruolo) {
         UserDetails utente = User.withUsername(String.valueOf(accountId))
                 .password("")
                 .authorities("ROLE_" + ruolo)
                 .build();
-        Authentication autenticazione = UsernamePasswordAuthenticationToken.authenticated(
-                utente, null, utente.getAuthorities());
-        SecurityContext contesto = SecurityContextHolder.createEmptyContext();
-        contesto.setAuthentication(autenticazione);
-        SecurityContextHolder.setContext(contesto);
-        repository.saveContext(contesto, richiesta, risposta);
+        return UsernamePasswordAuthenticationToken.authenticated(utente, null, utente.getAuthorities());
     }
 
     /** Logout: la sessione viene cancellata anche dal database. */

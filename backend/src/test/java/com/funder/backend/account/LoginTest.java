@@ -35,7 +35,7 @@ import org.springframework.test.web.servlet.ResultActions;
 @ExtendWith(PuliziaSessioni.class)
 class LoginTest {
 
-    private static final String[] EMAIL_DI_PROVA = {"mario@esempio.it", "google@esempio.it"};
+    private static final String[] EMAIL_DI_PROVA = {"mario@funder.test", "google@funder.test"};
 
     private static final String PASSWORD = "password-giusta-123";
 
@@ -67,7 +67,7 @@ class LoginTest {
     void creaAccount() {
         pulisci(); // se un test precedente è stato interrotto, toglie gli avanzi
         account = accountRepository.saveAndFlush(Account.nuovo(
-                "mario@esempio.it", passwordEncoder.encode(PASSWORD), "mario.rossi", LocalDate.of(1990, 1, 1)));
+                "mario@funder.test", passwordEncoder.encode(PASSWORD), "mario.rossi", LocalDate.of(1990, 1, 1)));
     }
 
     private ResultActions login(String identificativo, String password) throws Exception {
@@ -81,7 +81,7 @@ class LoginTest {
 
     @Test
     void loginConEmailEPoiChiSono() throws Exception {
-        MvcResult risultato = login("mario@esempio.it", PASSWORD)
+        MvcResult risultato = login("mario@funder.test", PASSWORD)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.username").value("mario.rossi"))
                 .andExpect(jsonPath("$.passwordHash").doesNotExist())
@@ -93,14 +93,14 @@ class LoginTest {
 
         mvc.perform(get("/api/me").cookie(cookie))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.email").value("mario@esempio.it"))
+                .andExpect(jsonPath("$.email").value("mario@funder.test"))
                 .andExpect(jsonPath("$.ruolo").value("UTENTE"));
     }
 
     @Test
     void loginConUsernameAncheConMaiuscoleESpazi() throws Exception {
         login("  Mario.Rossi ", PASSWORD).andExpect(status().isOk());
-        login("MARIO@Esempio.IT", PASSWORD).andExpect(status().isOk());
+        login("MARIO@Funder.TEST", PASSWORD).andExpect(status().isOk());
     }
 
     @Test
@@ -126,6 +126,9 @@ class LoginTest {
     void accountSenzaPasswordComeChiEntraConGoogleNonPuoFareLoginClassico() throws Exception {
         accountRepository.saveAndFlush(accountSenzaPassword());
         login("solo.google", "qualsiasi-password").andExpect(status().isUnauthorized());
+        // Nemmeno con la password finta che il backend usa per far durare il login sempre uguale
+        login("solo.google", "password-finta-per-il-tempo-di-risposta").andExpect(status().isUnauthorized());
+        login("google@funder.test", "password-finta-per-il-tempo-di-risposta").andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -166,7 +169,38 @@ class LoginTest {
 
         mvc.perform(get("/api/me").cookie(cookie))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.codice").value("SESSIONE_NON_VALIDA"));
+                .andExpect(jsonPath("$.codice").value("NON_AUTENTICATO"));
+    }
+
+    @Test
+    void unAccountSospesoDopoIlLoginNonPassaNemmenoSuGliAltriIndirizzi() throws Exception {
+        account.setRuolo(Ruolo.ADMIN);
+        accountRepository.saveAndFlush(account);
+        Cookie cookie = sessione(login("mario.rossi", PASSWORD).andExpect(status().isOk()).andReturn());
+        // Da admin la porta è aperta (l'indirizzo non esiste ancora: 404, non 401/403)
+        mvc.perform(get("/api/admin/eventi").cookie(cookie)).andExpect(status().isNotFound());
+
+        account.setSospeso(true);
+        accountRepository.saveAndFlush(account);
+
+        mvc.perform(get("/api/admin/eventi").cookie(cookie))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.codice").value("NON_AUTENTICATO"));
+    }
+
+    @Test
+    void seTolgonoIlRuoloAdminValeSubitoIlRuoloNuovo() throws Exception {
+        account.setRuolo(Ruolo.ADMIN);
+        accountRepository.saveAndFlush(account);
+        Cookie cookie = sessione(login("mario.rossi", PASSWORD).andExpect(status().isOk()).andReturn());
+        mvc.perform(get("/api/admin/eventi").cookie(cookie)).andExpect(status().isNotFound());
+
+        account.setRuolo(Ruolo.UTENTE);
+        accountRepository.saveAndFlush(account);
+
+        mvc.perform(get("/api/admin/eventi").cookie(cookie))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.codice").value("ACCESSO_NEGATO"));
     }
 
     @Test
@@ -186,7 +220,7 @@ class LoginTest {
     }
 
     private Account accountSenzaPassword() {
-        Account googler = Account.nuovo("google@esempio.it", null, "solo.google", LocalDate.of(1995, 5, 5));
+        Account googler = Account.nuovo("google@funder.test", null, "solo.google", LocalDate.of(1995, 5, 5));
         return googler;
     }
 }

@@ -6,8 +6,10 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -44,11 +46,20 @@ class TokenEmailService {
         TokenEmail token = tokenRepository.findByHashTokenAndTipo(impronta(codice), tipo)
                 .orElseThrow(() -> ErroreApplicazione.datiNonValidi("LINK_NON_VALIDO",
                         "Il link non è valido o è già stato usato", null));
-        tokenRepository.delete(token);
+        if (tokenRepository.cancellaPerId(token.getId()) == 0) {
+            throw ErroreApplicazione.datiNonValidi("LINK_NON_VALIDO",
+                    "Il link non è valido o è già stato usato", null);
+        }
         if (token.scaduto(orologio.instant())) {
             throw ErroreApplicazione.datiNonValidi("LINK_SCADUTO", "Il link è scaduto: richiedine uno nuovo", null);
         }
         return token.getAccount();
+    }
+
+    /** Quando è stato mandato l'ultimo link di quel tipo a quell'account (se ce n'è uno ancora valido). */
+    @Transactional(readOnly = true)
+    Optional<Instant> ultimoInvio(Account account, TipoToken tipo) {
+        return tokenRepository.findFirstByAccountAndTipoOrderByCreatoIlDesc(account, tipo).map(TokenEmail::getCreatoIl);
     }
 
     private static String impronta(String codice) {
