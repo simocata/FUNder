@@ -131,13 +131,17 @@ public class ProfiloService {
      * ma solo dopo che il database ha confermato.
      */
     @Transactional
-    public void elimina(long accountId, String password) {
+    public void elimina(long accountId, String password, String conferma) {
         Account account = mio(accountId);
-        boolean giusta = account.getPasswordHash() != null
-                && password.getBytes(StandardCharsets.UTF_8).length <= 72
-                && passwordEncoder.matches(password, account.getPasswordHash());
-        if (!giusta) {
-            throw ErroreApplicazione.datiNonValidi("PASSWORD_ERRATA", "La password non è corretta", "password");
+        if (account.getPasswordHash() != null) {
+            boolean giusta = password != null && password.getBytes(StandardCharsets.UTF_8).length <= 72
+                    && passwordEncoder.matches(password, account.getPasswordHash());
+            if (!giusta) {
+                throw ErroreApplicazione.datiNonValidi("PASSWORD_ERRATA", "La password non è corretta", "password");
+            }
+        } else if (!"ELIMINA".equals(conferma)) {
+            // Chi entra solo con Google non ha una password: deve scrivere la parola ELIMINA
+            throw ErroreApplicazione.datiNonValidi("CONFERMA_ERRATA", "Per confermare scrivi ELIMINA", "conferma");
         }
         List<String> file = new ArrayList<>();
         if (account.getFoto() != null) {

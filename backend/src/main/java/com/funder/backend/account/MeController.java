@@ -30,6 +30,13 @@ public class MeController {
         accountService.reinviaVerifica(Long.parseLong(autenticazione.getName()));
     }
 
+    @PostMapping("/completa-registrazione")
+    public MioAccountResponse completaRegistrazione(@jakarta.validation.Valid @org.springframework.web.bind.annotation.RequestBody
+                                                    com.funder.backend.account.dto.CompletaRegistrazioneRequest richiesta,
+                                                    Authentication autenticazione) {
+        return accountService.completaRegistrazione(Long.parseLong(autenticazione.getName()), richiesta);
+    }
+
     @GetMapping
     public MioAccountResponse io(Authentication autenticazione, HttpServletRequest richiesta,
                                  HttpServletResponse risposta) {
