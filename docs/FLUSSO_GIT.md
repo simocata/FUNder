@@ -101,4 +101,5 @@ Il titolo resta sotto i 70 caratteri circa. Se serve, sotto si aggiunge una desc
 | `main` | Primo commit. Riceverà la `v0.1` dopo il passo 3 |
 | `develop` | Setup iniziale, documenti e **passo 1** (fondamenta: PostGIS, Flyway, Mailpit, Actuator, proxy di Vite, nuove cartelle), unito con la Pull Request #1 |
 | `feature/account` | **Passo 2**: registrazione, verifica email, login/logout, password dimenticata e relative pagine del sito. In attesa di Pull Request verso `develop` |
+| `feature/eventi` | **Passo 3**: categorie ed eventi (pubblica, modifica, cancella, elenco con filtri, dettaglio). Creato da `feature/account`: va unito dopo la PR del passo 2 |
 | `sandbox/tech-test` | Archivio delle prime prove, solo sul computer. Da non unire |

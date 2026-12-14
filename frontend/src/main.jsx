@@ -5,8 +5,12 @@ import { createBrowserRouter, RouterProvider } from 'react-router'
 import './index.css'
 import AutenticazioneProvider from './autenticazione/AutenticazioneProvider.jsx'
 import Layout from './componenti/Layout/Layout.jsx'
+import RichiedeAccesso from './componenti/RichiedeAccesso/RichiedeAccesso.jsx'
 import Accedi from './pagine/Accedi/Accedi.jsx'
+import DettaglioEvento from './pagine/DettaglioEvento/DettaglioEvento.jsx'
 import Home from './pagine/Home/Home.jsx'
+import IMieiEventi from './pagine/IMieiEventi/IMieiEventi.jsx'
+import ModuloEvento from './pagine/ModuloEvento/ModuloEvento.jsx'
 import NonTrovata from './pagine/NonTrovata/NonTrovata.jsx'
 import PasswordDimenticata from './pagine/PasswordDimenticata/PasswordDimenticata.jsx'
 import Privacy from './pagine/Privacy/Privacy.jsx'
@@ -23,6 +27,7 @@ const router = createBrowserRouter([
     element: <Layout />,
     children: [
       { path: '/', element: <Home /> },
+      { path: '/eventi/:id', element: <DettaglioEvento /> },
       { path: '/accedi', element: <Accedi /> },
       { path: '/registrati', element: <Registrati /> },
       { path: '/verifica-email', element: <VerificaEmail /> },
@@ -30,6 +35,15 @@ const router = createBrowserRouter([
       { path: '/reimposta-password', element: <ReimpostaPassword /> },
       { path: '/privacy', element: <Privacy /> },
       { path: '/termini', element: <Termini /> },
+      // Pagine per chi è loggato (i visitatori vengono mandati al login)
+      {
+        element: <RichiedeAccesso />,
+        children: [
+          { path: '/eventi/nuovo', element: <ModuloEvento /> },
+          { path: '/eventi/:id/modifica', element: <ModuloEvento /> },
+          { path: '/i-miei-eventi', element: <IMieiEventi /> },
+        ],
+      },
       { path: '*', element: <NonTrovata /> }, // qualsiasi altro indirizzo
     ],
   },

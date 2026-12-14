@@ -11,16 +11,29 @@ export default function Campo({ etichetta, valore, onChange, errore, aiuto, tipo
       <label htmlFor={id} className={styles.etichetta}>
         {etichetta}
       </label>
-      <input
-        id={id}
-        type={tipo}
-        value={valore}
-        onChange={(e) => onChange(e.target.value)}
-        aria-invalid={errore ? 'true' : undefined}
-        aria-describedby={messaggio ? idMessaggio : undefined}
-        className={styles.casella}
-        {...resto}
-      />
+      {tipo === 'textarea' ? (
+        <textarea
+          id={id}
+          rows={5}
+          value={valore}
+          onChange={(e) => onChange(e.target.value)}
+          aria-invalid={errore ? 'true' : undefined}
+          aria-describedby={messaggio ? idMessaggio : undefined}
+          className={styles.casella}
+          {...resto}
+        />
+      ) : (
+        <input
+          id={id}
+          type={tipo}
+          value={valore}
+          onChange={(e) => onChange(e.target.value)}
+          aria-invalid={errore ? 'true' : undefined}
+          aria-describedby={messaggio ? idMessaggio : undefined}
+          className={styles.casella}
+          {...resto}
+        />
+      )}
       {messaggio && (
         <p id={idMessaggio} role={errore ? 'alert' : undefined} className={errore ? styles.errore : styles.aiuto}>
           {messaggio}

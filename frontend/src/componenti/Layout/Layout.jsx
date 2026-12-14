@@ -16,6 +16,7 @@ export default function Layout() {
         <nav className={styles.menu} aria-label="Account">
           {caricamento ? null : utente ? (
             <>
+              <Link to="/i-miei-eventi">I miei eventi</Link>
               <span className={styles.nome}>@{utente.username}</span>
               <Pulsante variante="secondario" onClick={() => esci()}>
                 Esci

@@ -1,13 +1,36 @@
 import { useState } from 'react'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import * as api from '../../api/auth.js'
+import * as apiEventi from '../../api/eventi.js'
 import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
+import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
+import SchedaEvento from '../../componenti/SchedaEvento/SchedaEvento.jsx'
+import { intervalloQuando } from '../../utilita/date.js'
 import styles from './Home.module.css'
 
-// La home: per ora quasi vuota. Qui arriveranno i filtri e l'elenco degli eventi.
+// La home: filtri + elenco degli eventi in programma.
 export default function Home() {
   const { utente } = useAutenticazione()
   const [reinvio, setReinvio] = useState({ stato: 'fermo', messaggio: '' }) // fermo | invio | ok | errore
+  const [categorieScelte, setCategorieScelte] = useState([])
+  const [prezzo, setPrezzo] = useState('tutti') // tutti | gratis | 10 | 20
+  const [quando, setQuando] = useState('sempre') // sempre | stasera | weekend
+  const [pagina, setPagina] = useState(0)
+
+  const { data: categorie } = useQuery({ queryKey: ['categorie'], queryFn: apiEventi.categorie, staleTime: 5 * 60_000 })
+
+  const { data, isPending, isError, isFetching, refetch } = useQuery({
+    queryKey: ['eventi', { categorieScelte, prezzo, quando, pagina }],
+    queryFn: () =>
+      apiEventi.cercaEventi({
+        categorie: categorieScelte,
+        prezzoMax: prezzo === 'tutti' ? undefined : prezzo === 'gratis' ? 0 : Number(prezzo),
+        ...intervalloQuando(quando),
+        pagina,
+      }),
+    placeholderData: keepPreviousData,
+  })
 
   async function rimandaEmail() {
     setReinvio({ stato: 'invio', messaggio: '' })
@@ -19,10 +42,25 @@ export default function Home() {
     }
   }
 
+  // Ogni volta che cambia un filtro si riparte dalla prima pagina
+  const cambia = (imposta) => (valore) => {
+    imposta(valore)
+    setPagina(0)
+  }
+
+  function alternaCategoria(slug) {
+    cambia(setCategorieScelte)(
+      categorieScelte.includes(slug) ? categorieScelte.filter((c) => c !== slug) : [...categorieScelte, slug],
+    )
+  }
+
+  const eventi = data?.contenuto ?? []
+
   return (
     <main className={styles.pagina}>
       <h1 className={styles.titolo}>FUNder</h1>
-      <p>Cosa facciamo stasera? Presto qui troverai gli eventi in zona.</p>
+      <p>Cosa facciamo stasera? Scopri gli eventi in zona.</p>
+
       {utente && !utente.emailVerificata && (
         <p role="status" className={styles.avviso}>
           Conferma la tua email: ti abbiamo scritto un link a <strong>{utente.email}</strong>. Ti servirà per
@@ -33,10 +71,85 @@ export default function Home() {
           {reinvio.messaggio && <span> {reinvio.messaggio}</span>}
         </p>
       )}
-      {!utente && (
-        <p>
-          <Link to="/registrati">Crea un account</Link> per pubblicare i tuoi eventi.
+
+      <div className={styles.azioni}>
+        {utente ? (
+          <Link to="/eventi/nuovo" className={styles.pubblica}>
+            + Pubblica un evento
+          </Link>
+        ) : (
+          <p>
+            <Link to="/registrati">Crea un account</Link> per pubblicare i tuoi eventi.
+          </p>
+        )}
+      </div>
+
+      <section aria-label="Filtri" className={styles.filtri}>
+        <div role="group" aria-label="Categorie" className={styles.chip}>
+          {(categorie ?? []).map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              aria-pressed={categorieScelte.includes(c.slug)}
+              onClick={() => alternaCategoria(c.slug)}
+              className={styles.filtro}
+            >
+              {c.nome}
+            </button>
+          ))}
+        </div>
+        <div className={styles.selettori}>
+          <label>
+            Quando{' '}
+            <select value={quando} onChange={(e) => cambia(setQuando)(e.target.value)}>
+              <option value="sempre">Quando vuoi</option>
+              <option value="stasera">Stasera</option>
+              <option value="weekend">Questo weekend</option>
+            </select>
+          </label>
+          <label>
+            Prezzo{' '}
+            <select value={prezzo} onChange={(e) => cambia(setPrezzo)(e.target.value)}>
+              <option value="tutti">Tutti</option>
+              <option value="gratis">Gratis</option>
+              <option value="10">Fino a 10 €</option>
+              <option value="20">Fino a 20 €</option>
+            </select>
+          </label>
+        </div>
+      </section>
+
+      {isPending && <p>Carico gli eventi…</p>}
+      {isError && (
+        <p role="alert" className={styles.errore}>
+          Non riesco a caricare gli eventi.{' '}
+          <button type="button" onClick={() => refetch()}>
+            Riprova
+          </button>
         </p>
+      )}
+      {data && eventi.length === 0 && (
+        <p className={styles.vuoto}>Nessun evento trovato. Prova a cambiare i filtri{utente ? ' o pubblica il primo!' : '.'}</p>
+      )}
+      {eventi.length > 0 && (
+        <ul className={styles.elenco} aria-busy={isFetching}>
+          {eventi.map((evento) => (
+            <SchedaEvento key={evento.id} evento={evento} />
+          ))}
+        </ul>
+      )}
+      {data && data.totalePagine > 1 && (
+        <nav className={styles.pagine} aria-label="Pagine">
+          <Pulsante variante="secondario" disabled={pagina === 0} onClick={() => setPagina(pagina - 1)}>
+            ← Prima
+          </Pulsante>
+          <span>
+            Pagina {data.pagina + 1} di {data.totalePagine}
+          </span>
+          <Pulsante variante="secondario" disabled={pagina + 1 >= data.totalePagine} onClick={() => setPagina(pagina + 1)}>
+            Dopo →
+          </Pulsante>
+        </nav>
       )}
     </main>
   )
