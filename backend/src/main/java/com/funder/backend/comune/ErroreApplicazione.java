@@ -36,6 +36,11 @@ public class ErroreApplicazione extends RuntimeException {
         return new ErroreApplicazione(HttpStatus.TOO_MANY_REQUESTS, codice, messaggio, null);
     }
 
+    /** 503: un servizio esterno non risponde. */
+    public static ErroreApplicazione nonDisponibile(String codice, String messaggio) {
+        return new ErroreApplicazione(HttpStatus.SERVICE_UNAVAILABLE, codice, messaggio, null);
+    }
+
     /** 404: non esiste. */
     public static ErroreApplicazione nonTrovato(String codice, String messaggio) {
         return new ErroreApplicazione(HttpStatus.NOT_FOUND, codice, messaggio, null);

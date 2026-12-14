@@ -3,6 +3,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import * as api from '../../api/auth.js'
 import * as apiEventi from '../../api/eventi.js'
+import { cercaLuogo } from '../../api/geocodifica.js'
 import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
 import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
 import SchedaEvento from '../../componenti/SchedaEvento/SchedaEvento.jsx'
@@ -17,16 +18,23 @@ export default function Home() {
   const [prezzo, setPrezzo] = useState('tutti') // tutti | gratis | 10 | 20
   const [quando, setQuando] = useState('sempre') // sempre | stasera | weekend
   const [pagina, setPagina] = useState(0)
+  // "Vicino a me": la posizione di chi cerca resta solo qui nel browser, il backend non la salva
+  const [vicino, setVicino] = useState(null) // { lat, lng, etichetta }
+  const [raggio, setRaggio] = useState('25')
+  const [citta, setCitta] = useState('')
+  const [messaggioPosizione, setMessaggioPosizione] = useState('')
+  const [cercandoCitta, setCercandoCitta] = useState(false)
 
   const { data: categorie } = useQuery({ queryKey: ['categorie'], queryFn: apiEventi.categorie, staleTime: 5 * 60_000 })
 
   const { data, isPending, isError, isFetching, refetch } = useQuery({
-    queryKey: ['eventi', { categorieScelte, prezzo, quando, pagina }],
+    queryKey: ['eventi', { categorieScelte, prezzo, quando, pagina, vicino, raggio }],
     queryFn: () =>
       apiEventi.cercaEventi({
         categorie: categorieScelte,
         prezzoMax: prezzo === 'tutti' ? undefined : prezzo === 'gratis' ? 0 : Number(prezzo),
         ...intervalloQuando(quando),
+        ...(vicino ? { lat: vicino.lat, lng: vicino.lng, raggioKm: Number(raggio) } : {}),
         pagina,
       }),
     placeholderData: keepPreviousData,
@@ -46,6 +54,36 @@ export default function Home() {
   const cambia = (imposta) => (valore) => {
     imposta(valore)
     setPagina(0)
+  }
+
+  function usaLaMiaPosizione() {
+    if (!navigator.geolocation) {
+      setMessaggioPosizione('Il tuo browser non sa dirci dove sei: scrivi una città.')
+      return
+    }
+    setMessaggioPosizione('Cerco la tua posizione…')
+    navigator.geolocation.getCurrentPosition(
+      (p) => {
+        cambia(setVicino)({ lat: p.coords.latitude, lng: p.coords.longitude, etichetta: 'la tua posizione' })
+        setMessaggioPosizione('')
+      },
+      () => setMessaggioPosizione('Non riesco a leggere la tua posizione: scrivi una città qui sotto.'),
+    )
+  }
+
+  async function cercaCitta(evento) {
+    evento.preventDefault()
+    if (citta.trim().length < 3) return
+    setCercandoCitta(true)
+    setMessaggioPosizione('')
+    try {
+      const trovata = await cercaLuogo(citta.trim())
+      cambia(setVicino)({ lat: trovata.latitudine, lng: trovata.longitudine, etichetta: citta.trim() })
+    } catch (e) {
+      setMessaggioPosizione(e.message)
+    } finally {
+      setCercandoCitta(false)
+    }
   }
 
   function alternaCategoria(slug) {
@@ -97,6 +135,48 @@ export default function Home() {
               {c.nome}
             </button>
           ))}
+        </div>
+        <div className={styles.vicino}>
+          {vicino ? (
+            <p>
+              Eventi entro{' '}
+              <select
+                aria-label="Raggio di ricerca"
+                value={raggio}
+                onChange={(e) => cambia(setRaggio)(e.target.value)}
+              >
+                {['5', '10', '25', '50', '100'].map((km) => (
+                  <option key={km} value={km}>
+                    {km} km
+                  </option>
+                ))}
+              </select>{' '}
+              da <strong>{vicino.etichetta}</strong>{' '}
+              <button type="button" onClick={() => cambia(setVicino)(null)}>
+                Togli
+              </button>
+            </p>
+          ) : (
+            <form onSubmit={cercaCitta} className={styles.cittaForm}>
+              <Pulsante type="button" variante="secondario" onClick={usaLaMiaPosizione}>
+                📍 Vicino a me
+              </Pulsante>
+              <label>
+                <span className={styles.nascostoAgliOcchi}>Città</span>
+                <input
+                  type="text"
+                  value={citta}
+                  onChange={(e) => setCitta(e.target.value)}
+                  placeholder="Oppure scrivi una città"
+                  maxLength={100}
+                />
+              </label>
+              <Pulsante type="submit" variante="secondario" disabled={cercandoCitta || citta.trim().length < 3}>
+                {cercandoCitta ? 'Cerco…' : 'Cerca'}
+              </Pulsante>
+            </form>
+          )}
+          {messaggioPosizione && <p role="status">{messaggioPosizione}</p>}
         </div>
         <div className={styles.selettori}>
           <label>

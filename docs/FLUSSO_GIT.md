@@ -101,6 +101,7 @@ Il titolo resta sotto i 70 caratteri circa. Se serve, sotto si aggiunge una desc
 | `main` | **v0.1** (passi 1-3: fondamenta, account, categorie ed eventi) |
 | `develop` | Uguale a `main` finché non si unisce un nuovo passo |
 | `feature/foto` | **Passo 4**: foto degli eventi (da 1 a 3, ridimensionate, senza dati EXIF). In attesa di Pull Request verso `develop` |
+| `feature/ricerca-mappa` | **Passo 5**: ricerca per distanza (PostGIS), geocodifica con Nominatim, mappa con puntina. Creato da `feature/foto`: va unito dopo la PR del passo 4 |
 | `sandbox/tech-test` | Archivio delle prime prove, solo sul computer. Da non unire |
 
 I rami `feature/fondamenta`, `feature/account` e `feature/eventi` sono già stati unificati con le Pull Request #1, #2 e #3 e si possono cancellare.
