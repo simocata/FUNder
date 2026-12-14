@@ -17,7 +17,10 @@ export default function Layout() {
           {caricamento ? null : utente ? (
             <>
               <Link to="/i-miei-eventi">I miei eventi</Link>
-              <span className={styles.nome}>@{utente.username}</span>
+              <Link to="/impostazioni">Impostazioni</Link>
+              <Link to={`/@${utente.username}`} className={styles.nome}>
+                @{utente.username}
+              </Link>
               <Pulsante variante="secondario" onClick={() => esci()}>
                 Esci
               </Pulsante>

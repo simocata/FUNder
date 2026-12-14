@@ -1,0 +1,222 @@
+import { useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { Link, useNavigate } from 'react-router'
+import * as api from '../../api/profili.js'
+import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
+import Avatar from '../../componenti/Avatar/Avatar.jsx'
+import Campo from '../../componenti/Campo/Campo.jsx'
+import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
+import styles from '../../componenti/Modulo/Modulo.module.css'
+
+const MAX_BYTE_FOTO = 2 * 1024 * 1024
+
+// Le impostazioni: foto, profilo pubblico, eliminazione dell'account.
+export default function Impostazioni() {
+  const { utente } = useAutenticazione()
+  // Il modulo parte dai dati attuali; "key" lo ricrea se i dati cambiano da fuori
+  return <ImpostazioniDi key={utente.id} utente={utente} />
+}
+
+function ImpostazioniDi({ utente }) {
+  const { impostaUtente, dimentica } = useAutenticazione()
+  const queryClient = useQueryClient()
+  const navigate = useNavigate()
+
+  const [dati, setDati] = useState({
+    username: utente.username ?? '',
+    nome: utente.nome ?? '',
+    bio: utente.bio ?? '',
+    link: utente.link ?? '',
+  })
+  const [errore, setErrore] = useState(null) // { campo, messaggio }
+  const [salvato, setSalvato] = useState(false)
+  const [invio, setInvio] = useState(false)
+  const [erroreFoto, setErroreFoto] = useState(null)
+  const [fotoInCorso, setFotoInCorso] = useState(false)
+  const campoFoto = useRef(null)
+  const [password, setPassword] = useState('')
+  const [erroreElimina, setErroreElimina] = useState(null)
+  const [eliminando, setEliminando] = useState(false)
+
+  const cambia = (campo) => (valore) => {
+    setDati((d) => ({ ...d, [campo]: valore }))
+    setSalvato(false)
+  }
+  const erroreDi = (campo) => (errore?.campo === campo ? errore.messaggio : undefined)
+
+  function profiloCambiato() {
+    // I profili e gli eventi già in memoria hanno il vecchio nome/foto: si ricaricano
+    queryClient.invalidateQueries({ queryKey: ['profilo'] })
+    queryClient.invalidateQueries({ queryKey: ['eventi'] })
+    queryClient.invalidateQueries({ queryKey: ['eventiProfilo'] })
+    queryClient.invalidateQueries({ queryKey: ['evento'] })
+    queryClient.invalidateQueries({ queryKey: ['mieiEventi'] })
+  }
+
+  async function salva(evento) {
+    evento.preventDefault()
+    setErrore(null)
+    setSalvato(false)
+    setInvio(true)
+    try {
+      impostaUtente(await api.modificaProfilo(dati))
+      profiloCambiato()
+      setSalvato(true)
+    } catch (e) {
+      setErrore({ campo: e.campo, messaggio: e.message })
+    } finally {
+      setInvio(false)
+    }
+  }
+
+  async function scegliFoto(evento) {
+    const file = evento.target.files[0]
+    evento.target.value = ''
+    if (!file) return
+    setErroreFoto(null)
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setErroreFoto('Puoi usare solo foto JPEG, PNG o WebP.')
+      return
+    }
+    if (file.size > MAX_BYTE_FOTO) {
+      setErroreFoto('La foto profilo può pesare al massimo 2 MB.')
+      return
+    }
+    setFotoInCorso(true)
+    try {
+      impostaUtente(await api.cambiaFoto(file))
+      profiloCambiato()
+    } catch (e) {
+      setErroreFoto(e.message)
+    } finally {
+      setFotoInCorso(false)
+    }
+  }
+
+  async function togliFoto() {
+    setErroreFoto(null)
+    setFotoInCorso(true)
+    try {
+      impostaUtente(await api.togliFoto())
+      profiloCambiato()
+    } catch (e) {
+      setErroreFoto(e.message)
+    } finally {
+      setFotoInCorso(false)
+    }
+  }
+
+  async function elimina(evento) {
+    evento.preventDefault()
+    if (!window.confirm('Vuoi eliminare il tuo account? Spariscono profilo, eventi e foto. Non si può annullare.')) return
+    setErroreElimina(null)
+    setEliminando(true)
+    try {
+      await api.eliminaAccount(password)
+      queryClient.clear()
+      dimentica()
+      navigate('/', { replace: true })
+    } catch (e) {
+      setErroreElimina(e.message)
+      setEliminando(false)
+    }
+  }
+
+  return (
+    <main className={styles.pagina}>
+      <h1>Impostazioni</h1>
+      <p>
+        <Link to={`/@${utente.username}`}>Vedi il tuo profilo pubblico</Link>
+      </p>
+
+      <section aria-labelledby="titolo-foto">
+        <h2 id="titolo-foto">Foto profilo</h2>
+        <p>
+          <Avatar foto={utente.foto} nome={utente.nome || utente.username} dimensione={96} />
+        </p>
+        <input
+          ref={campoFoto}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          onChange={scegliFoto}
+          disabled={fotoInCorso}
+          aria-label="Scegli una foto profilo"
+        />{' '}
+        {utente.foto && (
+          <Pulsante type="button" variante="secondario" onClick={togliFoto} disabled={fotoInCorso}>
+            Togli la foto
+          </Pulsante>
+        )}
+        <p>Massimo 2 MB. JPEG, PNG o WebP.</p>
+        {fotoInCorso && <p role="status">Carico…</p>}
+        {erroreFoto && (
+          <p role="alert" className={styles.erroreGenerale}>
+            {erroreFoto}
+          </p>
+        )}
+      </section>
+
+      <section aria-labelledby="titolo-profilo">
+        <h2 id="titolo-profilo">Profilo pubblico</h2>
+        <form onSubmit={salva} className={styles.modulo}>
+          {errore && !errore.campo && (
+            <p role="alert" className={styles.erroreGenerale}>
+              {errore.messaggio}
+            </p>
+          )}
+          <Campo
+            etichetta="Username"
+            valore={dati.username}
+            onChange={cambia('username')}
+            errore={erroreDi('username')}
+            autoCapitalize="none"
+            spellCheck={false}
+            aiuto="Cambiandolo, l’indirizzo del tuo profilo cambia."
+            required
+          />
+          <Campo etichetta="Nome (facoltativo)" valore={dati.nome} onChange={cambia('nome')} errore={erroreDi('nome')} maxLength={100} />
+          <Campo
+            etichetta="Bio (facoltativa)"
+            tipo="textarea"
+            valore={dati.bio}
+            onChange={cambia('bio')}
+            errore={erroreDi('bio')}
+            maxLength={150}
+            aiuto={`${dati.bio.length}/150`}
+          />
+          <Campo etichetta="Link (facoltativo)" tipo="url" valore={dati.link} onChange={cambia('link')} errore={erroreDi('link')} maxLength={500} aiuto="Il tuo sito o il tuo Instagram: https://…" />
+          <Pulsante type="submit" disabled={invio}>
+            {invio ? 'Salvo…' : 'Salva'}
+          </Pulsante>
+          {salvato && (
+            <p role="status" className={styles.successo}>
+              Salvato.
+            </p>
+          )}
+        </form>
+      </section>
+
+      <section aria-labelledby="titolo-elimina">
+        <h2 id="titolo-elimina">Elimina l’account</h2>
+        <details>
+          <summary>Voglio eliminare il mio account</summary>
+          <p>
+            Spariranno per sempre il tuo profilo, i tuoi eventi, le foto e chi ti segue. Per confermare scrivi la tua
+            password.
+          </p>
+          <form onSubmit={elimina} className={styles.modulo}>
+            {erroreElimina && (
+              <p role="alert" className={styles.erroreGenerale}>
+                {erroreElimina}
+              </p>
+            )}
+            <Campo etichetta="Password" tipo="password" valore={password} onChange={setPassword} autoComplete="current-password" required />
+            <Pulsante type="submit" variante="secondario" disabled={eliminando || password === ''}>
+              {eliminando ? 'Elimino…' : 'Elimina il mio account'}
+            </Pulsante>
+          </form>
+        </details>
+      </section>
+    </main>
+  )
+}

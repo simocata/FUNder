@@ -116,7 +116,10 @@ export default function DettaglioEvento() {
         </p>
       )}
       <p className={styles.organizzatore}>
-        Organizzato da <strong>{nomeOrganizzatore}</strong>
+        Organizzato da{' '}
+        <Link to={`/@${evento.organizzatore.username}`}>
+          <strong>{nomeOrganizzatore}</strong>
+        </Link>
       </p>
 
       {mio && (

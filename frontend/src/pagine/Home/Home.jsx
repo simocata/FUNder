@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import * as api from '../../api/auth.js'
 import * as apiEventi from '../../api/eventi.js'
 import { cercaLuogo } from '../../api/geocodifica.js'
+import * as apiProfili from '../../api/profili.js'
 import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
 import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
 import SchedaEvento from '../../componenti/SchedaEvento/SchedaEvento.jsx'
@@ -92,6 +93,13 @@ export default function Home() {
     )
   }
 
+  // "Dai profili che segui": solo per chi è loggato, e solo se c'è qualcosa da mostrare
+  const { data: seguiti } = useQuery({
+    queryKey: ['eventi', 'seguiti'],
+    queryFn: () => apiProfili.eventiSeguiti(0),
+    enabled: Boolean(utente),
+  })
+
   const eventi = data?.contenuto ?? []
 
   return (
@@ -122,6 +130,18 @@ export default function Home() {
         )}
       </div>
 
+      {seguiti && seguiti.contenuto.length > 0 && (
+        <section aria-labelledby="titolo-seguiti">
+          <h2 id="titolo-seguiti">Dai profili che segui</h2>
+          <ul className={styles.elenco}>
+            {seguiti.contenuto.slice(0, 3).map((evento) => (
+              <SchedaEvento key={evento.id} evento={evento} />
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <h2>Tutti gli eventi</h2>
       <section aria-label="Filtri" className={styles.filtri}>
         <div role="group" aria-label="Categorie" className={styles.chip}>
           {(categorie ?? []).map((c) => (
