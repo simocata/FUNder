@@ -1,0 +1,49 @@
+/* Stili condivisi dalle pagine con un modulo (accedi, registrati, password...) */
+.pagina {
+  padding: 24px 16px;
+  max-width: 440px;
+  margin: 0 auto;
+}
+
+.modulo {
+  margin-top: 16px;
+}
+
+.modulo button[type='submit'] {
+  width: 100%;
+}
+
+.erroreGenerale {
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--errore-sfondo);
+  color: var(--errore);
+  margin: 0 0 16px;
+}
+
+.successo {
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--successo-sfondo);
+  color: var(--successo);
+  margin: 16px 0;
+}
+
+.link {
+  text-align: center;
+  margin: 12px 0;
+}
+
+.casellaSpunta {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-bottom: 16px;
+}
+
+.casellaSpunta input {
+  width: 22px;
+  height: 22px;
+  margin-top: 2px;
+  flex-shrink: 0;
+}

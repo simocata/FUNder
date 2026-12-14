@@ -8,3 +8,10 @@
   margin: 0 0 8px;
   font-size: 2rem;
 }
+
+.avviso {
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--successo-sfondo);
+  color: var(--successo);
+}

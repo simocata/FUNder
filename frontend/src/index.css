@@ -3,8 +3,15 @@
 
 :root {
   --testo: #1f1d24;
+  --testo-tenue: #5d5967;
   --sfondo: #ffffff;
-  --accento: #aa3bff;
+  --bordo: #d9d7de;
+  --accento: #7a1fd1;
+  --su-accento: #ffffff;
+  --errore: #b3261e;
+  --errore-sfondo: #fde8e6;
+  --successo: #17622f;
+  --successo-sfondo: #e3f5e9;
 
   font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
   line-height: 1.5;
@@ -17,8 +24,15 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --testo: #f3f4f6;
+    --testo-tenue: #a8a5b3;
     --sfondo: #16171d;
+    --bordo: #3a3c48;
     --accento: #c084fc;
+    --su-accento: #16171d;
+    --errore: #ff8a80;
+    --errore-sfondo: #3a1d1b;
+    --successo: #7fe0a1;
+    --successo-sfondo: #1b3324;
   }
 }
 
@@ -35,4 +49,9 @@ body {
 
 a {
   color: var(--accento);
+}
+
+h1 {
+  margin: 0 0 8px;
+  font-size: 1.8rem;
 }
