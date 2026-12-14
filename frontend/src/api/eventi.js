@@ -16,6 +16,16 @@ export function cercaEventi({ categorie: scelte = [], prezzoMax, dal, al, pagina
 
 export const dettaglioEvento = (id) => get(`/api/eventi/${id}`)
 export const mieiEventi = (pagina = 0) => get(`/api/me/eventi?pagina=${pagina}`)
-export const creaEvento = (dati) => post('/api/eventi', dati)
-export const modificaEvento = (id, dati) => put(`/api/eventi/${id}`, dati)
+// Pubblicare e modificare mandano una richiesta "multipart": una parte "evento" (JSON) e le foto (file).
+function formEvento(dati, nuoveFoto, tieniFoto = []) {
+  const form = new FormData()
+  form.append('evento', new Blob([JSON.stringify(dati)], { type: 'application/json' }))
+  nuoveFoto.forEach((file) => form.append('foto', file))
+  tieniFoto.forEach((id) => form.append('tieniFoto', String(id)))
+  return form
+}
+
+export const creaEvento = (dati, nuoveFoto) => post('/api/eventi', formEvento(dati, nuoveFoto))
+export const modificaEvento = (id, dati, nuoveFoto, tieniFoto) =>
+  put(`/api/eventi/${id}`, formEvento(dati, nuoveFoto, tieniFoto))
 export const cancellaEvento = (id) => del(`/api/eventi/${id}`)

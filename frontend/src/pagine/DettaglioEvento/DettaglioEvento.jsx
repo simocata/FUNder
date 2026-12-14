@@ -64,6 +64,17 @@ export default function DettaglioEvento() {
           Questo evento è nascosto: lo vedi solo tu.
         </p>
       )}
+      {evento.foto.length > 0 && (
+        <ul className={styles.galleria} aria-label="Foto dell'evento">
+          {evento.foto.map((f, i) => (
+            <li key={f.id}>
+              <a href={f.url} target="_blank" rel="noopener noreferrer">
+                <img src={i === 0 ? f.url : f.miniatura} alt={`Foto ${i + 1} di ${evento.titolo}`} className={styles.foto} />
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
       <p className={styles.quando}>
         {formattaDataOra(evento.inizio)}
         {evento.fine && <> → {formattaDataOra(evento.fine)}</>}

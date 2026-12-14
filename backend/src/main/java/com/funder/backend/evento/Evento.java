@@ -2,6 +2,8 @@ package com.funder.backend.evento;
 
 import com.funder.backend.account.Account;
 import com.funder.backend.categoria.Categoria;
+import com.funder.backend.foto.Foto;
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -12,10 +14,14 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -62,6 +68,12 @@ public class Evento {
 
     @Column(nullable = false)
     private Instant modificatoIl = Instant.now();
+
+    // OrderBy: la prima foto (posizione 0) è quella di copertina
+    @OneToMany(mappedBy = "evento", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("posizione")
+    @BatchSize(size = 50)
+    private List<Foto> foto = new ArrayList<>();
 
     @ManyToMany
     @JoinTable(name = "evento_categoria",

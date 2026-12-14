@@ -7,6 +7,16 @@ export default function SchedaEvento({ evento, mostraStato = false }) {
   return (
     <li className={styles.scheda}>
       <Link to={`/eventi/${evento.id}`} className={styles.link}>
+        {evento.foto[0] && (
+          <img
+            src={evento.foto[0].miniatura}
+            alt=""
+            width="400"
+            height="225"
+            loading="lazy"
+            className={styles.copertina}
+          />
+        )}
         <p className={styles.quando}>{formattaDataOra(evento.inizio)}</p>
         <h3 className={styles.titolo}>{evento.titolo}</h3>
         <p className={styles.luogo}>

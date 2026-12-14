@@ -6,7 +6,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -30,14 +30,17 @@ import com.funder.backend.PuliziaSessioni;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Categorie ed eventi: pubblicare, modificare, cancellare, elenco con filtri, dettaglio. */
-@SpringBootTest
+@SpringBootTest(properties = "funder.media.cartella=target/media-test")
 @AutoConfigureMockMvc
 @ExtendWith(PuliziaSessioni.class) // il login finto dei test apre sessioni vere: le cancella a fine test
 @Transactional // ogni test lavora in una "bozza" del database che poi si butta via
@@ -101,14 +104,35 @@ class EventoTest {
     }
 
     private ResultActions pubblica(Account chi, Map<String, Object> corpo) throws Exception {
-        return mvc.perform(post("/api/eventi").with(user(String.valueOf(chi.getId())).roles("UTENTE")).with(csrf())
-                .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(corpo)));
+        return mvc.perform(multipartEvento(HttpMethod.POST, "/api/eventi", corpo, 1)
+                .with(user(String.valueOf(chi.getId())).roles("UTENTE")).with(csrf()));
+    }
+
+    /** Una richiesta multipart come la manda il sito: parte "evento" (JSON) + n foto (+ "tieniFoto" in modifica). */
+    private MockMultipartHttpServletRequestBuilder multipartEvento(HttpMethod metodo, String indirizzo,
+                                                                   Map<String, Object> corpo, int nFoto,
+                                                                   Long... tieniFoto) throws Exception {
+        MockMultipartHttpServletRequestBuilder b = multipart(metodo, indirizzo)
+                .file(new MockMultipartFile("evento", "", "application/json", json.writeValueAsBytes(corpo)));
+        for (int i = 0; i < nFoto; i++) {
+            b.file(new MockMultipartFile("foto", "foto" + i + ".png", "image/png", FotoDiProva.png(800, 600)));
+        }
+        for (Long id : tieniFoto) {
+            b.param("tieniFoto", String.valueOf(id));
+        }
+        return b;
     }
 
     private long pubblicaOk(Account chi, Map<String, Object> corpo) throws Exception {
         String risposta = pubblica(chi, corpo).andExpect(status().isCreated()).andReturn().getResponse()
                 .getContentAsString();
         return json.readTree(risposta).get("id").asLong();
+    }
+
+    /** Gli id delle foto di un evento (per dire "tienile" in modifica). */
+    private Long[] fotoDi(long id) throws Exception {
+        String testo = mvc.perform(get("/api/eventi/" + id)).andReturn().getResponse().getContentAsString();
+        return json.readTree(testo).get("foto").findValues("id").stream().map(JsonNode::asLong).toArray(Long[]::new);
     }
 
     private JsonNode elenco(String query) throws Exception {
@@ -322,19 +346,16 @@ class EventoTest {
         long id = pubblicaOk(mario, evento("Prima"));
         Map<String, Object> nuovo = evento("Dopo", tra(5), sport);
 
-        mvc.perform(put("/api/eventi/" + id).with(user(String.valueOf(mario.getId())).roles("UTENTE")).with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(nuovo)))
+        mvc.perform(multipartEvento(HttpMethod.PUT, "/api/eventi/" + id, nuovo, 1, fotoDi(id)).with(user(String.valueOf(mario.getId())).roles("UTENTE")).with(csrf()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.titolo").value("Dopo"))
                 .andExpect(jsonPath("$.categorie.length()").value(1))
                 .andExpect(jsonPath("$.categorie[0].slug").value("sport"));
 
-        mvc.perform(put("/api/eventi/" + id).with(user(String.valueOf(lucia.getId())).roles("UTENTE")).with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(nuovo)))
+        mvc.perform(multipartEvento(HttpMethod.PUT, "/api/eventi/" + id, nuovo, 1, fotoDi(id)).with(user(String.valueOf(lucia.getId())).roles("UTENTE")).with(csrf()))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.codice").value("NON_TUO"));
 
-        mvc.perform(put("/api/eventi/999999999").with(user(String.valueOf(mario.getId())).roles("UTENTE")).with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(nuovo)))
+        mvc.perform(multipartEvento(HttpMethod.PUT, "/api/eventi/999999999", nuovo, 1).with(user(String.valueOf(mario.getId())).roles("UTENTE")).with(csrf()))
                 .andExpect(status().isNotFound());
     }
 
@@ -342,8 +363,7 @@ class EventoTest {
     void modificandoNonSiPuoSpostareLInizioNelPassato() throws Exception {
         long id = pubblicaOk(mario, evento("Prima"));
         Map<String, Object> nuovo = evento("Prima", Instant.now().minus(1, ChronoUnit.DAYS), musica);
-        mvc.perform(put("/api/eventi/" + id).with(user(String.valueOf(mario.getId())).roles("UTENTE")).with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(nuovo)))
+        mvc.perform(multipartEvento(HttpMethod.PUT, "/api/eventi/" + id, nuovo, 1, fotoDi(id)).with(user(String.valueOf(mario.getId())).roles("UTENTE")).with(csrf()))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.codice").value("DATA_NEL_PASSATO"));
     }
 
