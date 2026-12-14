@@ -2,10 +2,12 @@ package com.funder.backend.account;
 
 import com.funder.backend.account.dto.MioAccountResponse;
 import com.funder.backend.account.dto.RegistrazioneRequest;
+import com.funder.backend.account.dto.ReimpostaPasswordRequest;
 import com.funder.backend.account.dto.UsernameDisponibileResponse;
 import com.funder.backend.account.dto.VerificaEmailRequest;
 import com.funder.backend.comune.ErroreApplicazione;
 import com.funder.backend.email.EmailDaInviare;
+import com.funder.backend.sicurezza.GestoreSessione;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -38,6 +40,7 @@ public class AccountService {
     private final Clock orologio;
     private final TokenEmailService tokenEmailService;
     private final ApplicationEventPublisher eventi;
+    private final GestoreSessione gestoreSessione;
 
     @Value("${funder.sito.indirizzo}")
     private String indirizzoSito;
@@ -120,6 +123,44 @@ public class AccountService {
     public void verificaEmail(VerificaEmailRequest richiesta) {
         Account account = tokenEmailService.usa(richiesta.token(), TipoToken.VERIFICA);
         account.setEmailVerificata(true);
+    }
+
+    /**
+     * "Password dimenticata". Non dice MAI se l'email è iscritta o no (la risposta è sempre la stessa):
+     * così nessuno può scoprire chi ha un account. Gli account sospesi non ricevono il link.
+     */
+    @Transactional
+    public void passwordDimenticata(String emailScritta) {
+        String email = emailScritta.strip().toLowerCase(Locale.ROOT);
+        accountRepository.findByEmail(email)
+                .filter(account -> !account.isSospeso())
+                .ifPresent(this::mandaEmailDiReset);
+    }
+
+    /** Il clic sul link dell'email "password dimenticata", con la nuova password scelta. */
+    @Transactional(noRollbackFor = ErroreApplicazione.class)
+    public void reimpostaPassword(ReimpostaPasswordRequest richiesta) {
+        // Prima la password, poi il link: se la password non va bene, il link non si "brucia"
+        controllaPassword(richiesta.nuovaPassword());
+        Account account = tokenEmailService.usa(richiesta.token(), TipoToken.RESET_PASSWORD);
+        account.setPasswordHash(passwordEncoder.encode(richiesta.nuovaPassword()));
+        // Chi aveva rubato la vecchia password non deve restare dentro: tutte le sessioni vengono chiuse
+        gestoreSessione.chiudiTutte(account.getId());
+    }
+
+    private void mandaEmailDiReset(Account account) {
+        String codice = tokenEmailService.crea(account, TipoToken.RESET_PASSWORD);
+        String link = indirizzoSito + "/reimposta-password?token=" + codice;
+        eventi.publishEvent(new EmailDaInviare(account.getEmail(), "Nuova password per FUNder", """
+                Ciao @%s,
+
+                hai chiesto di scegliere una nuova password per FUNder. Apri questo link:
+
+                %s
+
+                Il link vale 1 ora e si può usare una volta sola.
+                Se non sei stato tu, ignora questa email: la tua password non cambia.
+                """.formatted(account.getUsername() != null ? account.getUsername() : "", link)));
     }
 
     private void mandaEmailDiVerifica(Account account) {

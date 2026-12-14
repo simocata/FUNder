@@ -3,6 +3,7 @@ package com.funder.backend.sicurezza;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
+import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
@@ -11,6 +12,8 @@ import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.session.FindByIndexNameSessionRepository;
+import org.springframework.session.Session;
 import org.springframework.stereotype.Component;
 
 /**
@@ -21,7 +24,11 @@ import org.springframework.stereotype.Component;
  * nella tabella spring_session.
  */
 @Component
+@RequiredArgsConstructor
 public class GestoreSessione {
+
+    /** Il registro dei gettoni nel database (Spring Session JDBC), consultabile per nome utente. */
+    private final FindByIndexNameSessionRepository<? extends Session> registro;
 
     private final SecurityContextRepository repository = new HttpSessionSecurityContextRepository();
 
@@ -50,5 +57,13 @@ public class GestoreSessione {
         if (sessione != null) {
             sessione.invalidate();
         }
+    }
+
+    /**
+     * Chiude TUTTE le sessioni di un account, su qualsiasi dispositivo
+     * (cambio password, sospensione, eliminazione dell'account).
+     */
+    public void chiudiTutte(long accountId) {
+        registro.findByPrincipalName(String.valueOf(accountId)).keySet().forEach(registro::deleteById);
     }
 }

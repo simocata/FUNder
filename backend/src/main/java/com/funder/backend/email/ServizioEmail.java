@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.MailException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -21,6 +22,7 @@ public class ServizioEmail {
     @Value("${funder.email.mittente}")
     private String mittente;
 
+    @Async // in sottofondo: chi si registra non aspetta il server di posta
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void invia(EmailDaInviare email) {
         SimpleMailMessage messaggio = new SimpleMailMessage();

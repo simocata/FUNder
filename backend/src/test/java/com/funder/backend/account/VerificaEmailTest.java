@@ -1,6 +1,7 @@
 package com.funder.backend.account;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -62,7 +63,7 @@ class VerificaEmailTest {
 
         // L'email è partita, verso la persona giusta, con il link dentro
         ArgumentCaptor<SimpleMailMessage> email = ArgumentCaptor.forClass(SimpleMailMessage.class);
-        verify(mailSender).send(email.capture());
+        verify(mailSender, timeout(3000)).send(email.capture());
         assertThat(email.getValue().getTo()).containsExactly(EMAIL);
         Matcher link = Pattern.compile("/verifica-email\\?token=([A-Za-z0-9_-]+)").matcher(email.getValue().getText());
         assertThat(link.find()).isTrue();

@@ -1,7 +1,10 @@
 package com.funder.backend.account;
 
 import com.funder.backend.account.dto.LoginRequest;
+import com.funder.backend.account.dto.MessaggioResponse;
 import com.funder.backend.account.dto.MioAccountResponse;
+import com.funder.backend.account.dto.PasswordDimenticataRequest;
+import com.funder.backend.account.dto.ReimpostaPasswordRequest;
 import com.funder.backend.account.dto.RegistrazioneRequest;
 import com.funder.backend.account.dto.UsernameDisponibileResponse;
 import com.funder.backend.account.dto.VerificaEmailRequest;
@@ -55,6 +58,20 @@ public class AuthController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void verificaEmail(@Valid @RequestBody VerificaEmailRequest richiesta) {
         accountService.verificaEmail(richiesta);
+    }
+
+    @PostMapping("/password-dimenticata")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public MessaggioResponse passwordDimenticata(@Valid @RequestBody PasswordDimenticataRequest richiesta) {
+        accountService.passwordDimenticata(richiesta.email());
+        // Sempre lo stesso messaggio, che l'email esista o no
+        return new MessaggioResponse("Se l'email è iscritta a FUNder, ti abbiamo scritto un link per scegliere una nuova password");
+    }
+
+    @PostMapping("/reimposta-password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void reimpostaPassword(@Valid @RequestBody ReimpostaPasswordRequest richiesta) {
+        accountService.reimpostaPassword(richiesta);
     }
 
     @GetMapping("/username-disponibile")
