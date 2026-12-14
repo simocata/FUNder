@@ -37,6 +37,8 @@ export default function AutenticazioneProvider({ children }) {
     esci: () => esci.mutateAsync(),
     // Dopo la verifica dell'email o un cambio di dati: richiede di nuovo "chi sono?"
     aggiorna: () => queryClient.invalidateQueries({ queryKey: CHIAVE }),
+    // Dopo aver modificato il proprio profilo il backend rimanda i dati nuovi: li mettiamo subito al posto dei vecchi
+    impostaUtente: (utente) => queryClient.setQueryData(CHIAVE, utente),
     // Dopo il cambio password le sessioni sono state chiuse dal backend
     dimentica: () => queryClient.setQueryData(CHIAVE, null),
   }

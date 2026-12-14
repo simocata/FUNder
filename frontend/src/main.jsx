@@ -10,9 +10,11 @@ import Accedi from './pagine/Accedi/Accedi.jsx'
 import DettaglioEvento from './pagine/DettaglioEvento/DettaglioEvento.jsx'
 import Home from './pagine/Home/Home.jsx'
 import IMieiEventi from './pagine/IMieiEventi/IMieiEventi.jsx'
+import Impostazioni from './pagine/Impostazioni/Impostazioni.jsx'
 import ModuloEvento from './pagine/ModuloEvento/ModuloEvento.jsx'
 import NonTrovata from './pagine/NonTrovata/NonTrovata.jsx'
 import PasswordDimenticata from './pagine/PasswordDimenticata/PasswordDimenticata.jsx'
+import Profilo from './pagine/Profilo/Profilo.jsx'
 import Privacy from './pagine/Privacy/Privacy.jsx'
 import Registrati from './pagine/Registrati/Registrati.jsx'
 import ReimpostaPassword from './pagine/ReimpostaPassword/ReimpostaPassword.jsx'
@@ -42,8 +44,10 @@ const router = createBrowserRouter([
           { path: '/eventi/nuovo', element: <ModuloEvento /> },
           { path: '/eventi/:id/modifica', element: <ModuloEvento /> },
           { path: '/i-miei-eventi', element: <IMieiEventi /> },
+          { path: '/impostazioni', element: <Impostazioni /> },
         ],
       },
+      { path: '/:handle', element: <Profilo /> }, // /@username (gli indirizzi senza @ finiscono in NonTrovata)
       { path: '*', element: <NonTrovata /> }, // qualsiasi altro indirizzo
     ],
   },

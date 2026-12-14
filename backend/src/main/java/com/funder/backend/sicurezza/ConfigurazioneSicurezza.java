@@ -38,8 +38,11 @@ public class ConfigurazioneSicurezza {
             .authorizeHttpRequests(regole -> regole
                 .requestMatchers("/actuator/health").permitAll()
                 .requestMatchers("/api/auth/**").permitAll()
+                // "Dai profili che segui" è personale: va prima della regola pubblica qui sotto
+                .requestMatchers(HttpMethod.GET, "/api/eventi/seguiti").authenticated()
                 // Elenco e dettaglio degli eventi e delle categorie: pubblici (leggere non serve il login)
-                .requestMatchers(HttpMethod.GET, "/api/categorie", "/api/eventi", "/api/eventi/{id}", "/api/geocodifica", "/media/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/categorie", "/api/eventi", "/api/eventi/{id}", "/api/geocodifica", "/api/profili/{username}", "/api/profili/{username}/eventi",
+                        "/media/**").permitAll()
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .anyRequest().authenticated())
 

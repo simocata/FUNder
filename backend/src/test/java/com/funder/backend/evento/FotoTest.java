@@ -122,8 +122,8 @@ class FotoTest {
 
     @Test
     void leFotoVengonoRidimensionateRinominateESenzaDatiNascosti() throws Exception {
-        JsonNode evento = pubblica(foto("IMG_1234 mia casa.PNG", "image/png", FotoDiProva.png(3200, 2400)),
-                foto("b.jpg", "image/jpeg", FotoDiProva.jpeg(500, 300)));
+        JsonNode evento = pubblica(foto("IMG_1234 mia casa.PNG", "image/png", FotoDiProvaPubblica.png(3200, 2400)),
+                foto("b.jpg", "image/jpeg", FotoDiProvaPubblica.jpeg(500, 300)));
 
         JsonNode fotoRisposta = evento.get("foto");
         assertThat(fotoRisposta).hasSize(2);
@@ -147,7 +147,7 @@ class FotoTest {
 
     @Test
     void leFotoSiVedonoDaTuttiSenzaLogin() throws Exception {
-        JsonNode evento = pubblica(foto("a.png", "image/png", FotoDiProva.png(300, 300)));
+        JsonNode evento = pubblica(foto("a.png", "image/png", FotoDiProvaPubblica.png(300, 300)));
         String url = evento.get("foto").get(0).get("url").asText();
         mvc.perform(get(url)).andExpect(status().isOk());
         mvc.perform(get("/media/eventi/non-esiste.jpg")).andExpect(status().isNotFound());
@@ -167,7 +167,7 @@ class FotoTest {
         mvc.perform(richiesta(HttpMethod.POST, "/api/eventi", foto("finta.jpg", "image/jpeg", testo)))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.codice").value("FOTO_NON_VALIDA"));
         // Un PNG troncato (intestazione giusta, resto rotto)
-        byte[] png = FotoDiProva.png(100, 100);
+        byte[] png = FotoDiProvaPubblica.png(100, 100);
         byte[] rotto = java.util.Arrays.copyOf(png, 40);
         mvc.perform(richiesta(HttpMethod.POST, "/api/eventi", foto("rotta.png", "image/png", rotto)))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.codice").value("FOTO_NON_VALIDA"));
@@ -180,7 +180,7 @@ class FotoTest {
     void daUnaATreFoto() throws Exception {
         mvc.perform(richiesta(HttpMethod.POST, "/api/eventi"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.codice").value("FOTO_MANCANTI"));
-        MockMultipartFile f = foto("a.png", "image/png", FotoDiProva.png(100, 100));
+        MockMultipartFile f = foto("a.png", "image/png", FotoDiProvaPubblica.png(100, 100));
         mvc.perform(richiesta(HttpMethod.POST, "/api/eventi", f, f, f, f))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.codice").value("TROPPE_FOTO"));
         pubblica(f, f, f); // tre vanno bene
@@ -195,8 +195,8 @@ class FotoTest {
 
     @Test
     void inModificaSiTengonoSiTolgonoESiAggiungonoLeFoto() throws Exception {
-        JsonNode evento = pubblica(foto("a.png", "image/png", FotoDiProva.png(300, 300)),
-                foto("b.png", "image/png", FotoDiProva.png(310, 300)));
+        JsonNode evento = pubblica(foto("a.png", "image/png", FotoDiProvaPubblica.png(300, 300)),
+                foto("b.png", "image/png", FotoDiProvaPubblica.png(310, 300)));
         long id = evento.get("id").asLong();
         long prima = evento.get("foto").get(0).get("id").asLong();
         Path fileDellaSeconda = file(evento.get("foto").get(1).get("url").asText());
@@ -205,7 +205,7 @@ class FotoTest {
 
         // Tengo la prima, tolgo la seconda, ne aggiungo una nuova
         JsonNode dopo = json.readTree(mvc.perform(
-                        richiesta(HttpMethod.PUT, "/api/eventi/" + id, foto("c.png", "image/png", FotoDiProva.png(320, 300)))
+                        richiesta(HttpMethod.PUT, "/api/eventi/" + id, foto("c.png", "image/png", FotoDiProvaPubblica.png(320, 300)))
                                 .param("tieniFoto", String.valueOf(prima)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
         assertThat(dopo.get("foto")).hasSize(2);
@@ -225,7 +225,7 @@ class FotoTest {
 
     @Test
     void cancellandoLEventoSiCancellanoIFile() throws Exception {
-        JsonNode evento = pubblica(foto("a.png", "image/png", FotoDiProva.png(300, 300)));
+        JsonNode evento = pubblica(foto("a.png", "image/png", FotoDiProvaPubblica.png(300, 300)));
         Path grande = file(evento.get("foto").get(0).get("url").asText());
         Path mini = file(evento.get("foto").get(0).get("miniatura").asText());
         assertThat(grande).exists();
@@ -247,7 +247,7 @@ class FotoTest {
         male.put("categorie", List.of(999_999));
         mvc.perform(multipart("/api/eventi")
                         .file(new MockMultipartFile("evento", "", "application/json", json.writeValueAsBytes(male)))
-                        .file(foto("a.png", "image/png", FotoDiProva.png(200, 200)))
+                        .file(foto("a.png", "image/png", FotoDiProvaPubblica.png(200, 200)))
                         .with(user(String.valueOf(mario.getId())).roles("UTENTE")).with(csrf()))
                 .andExpect(status().isBadRequest());
         assertThat(contaFile()).isEqualTo(prima);

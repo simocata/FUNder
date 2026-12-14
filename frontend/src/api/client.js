@@ -80,4 +80,5 @@ async function invia(metodo, indirizzo, corpo, giaRiprovato = false) {
 export const get = (indirizzo) => invia('GET', indirizzo)
 export const post = (indirizzo, corpo) => invia('POST', indirizzo, corpo ?? {})
 export const put = (indirizzo, corpo) => invia('PUT', indirizzo, corpo ?? {})
-export const del = (indirizzo) => invia('DELETE', indirizzo)
+export const patch = (indirizzo, corpo) => invia('PATCH', indirizzo, corpo ?? {})
+export const del = (indirizzo, corpo) => invia('DELETE', indirizzo, corpo)

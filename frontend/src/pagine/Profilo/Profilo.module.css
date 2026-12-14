@@ -1,0 +1,39 @@
+.pagina {
+  padding: 24px 16px;
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.intestazione {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.dati {
+  min-width: 0;
+}
+
+.nome {
+  margin: 0;
+  font-size: 1.6rem;
+  overflow-wrap: anywhere;
+}
+
+.username {
+  margin: 0;
+  color: var(--testo-tenue);
+}
+
+.conteggi {
+  margin: 8px 0 0;
+}
+
+.bio {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.azioni {
+  margin: 16px 0;
+}

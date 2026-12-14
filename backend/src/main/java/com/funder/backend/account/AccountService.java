@@ -228,15 +228,7 @@ public class AccountService {
     }
 
     private void controllaUsername(String username) {
-        if (!RegoleUsername.formatoValido(username)) {
-            throw ErroreApplicazione.datiNonValidi("USERNAME_NON_VALIDO",
-                    "Lo username deve avere da 3 a 30 caratteri: lettere, numeri, punto e trattino basso",
-                    "username");
-        }
-        if (RegoleUsername.riservato(username)) {
-            throw ErroreApplicazione.datiNonValidi("USERNAME_RISERVATO",
-                    "Questo username non si può usare", "username");
-        }
+        RegoleUsername.controlla(username);
     }
 
     /** BCrypt legge al massimo 72 BYTE (non caratteri): una emoji ne pesa 4, una lettera accentata 2. */
