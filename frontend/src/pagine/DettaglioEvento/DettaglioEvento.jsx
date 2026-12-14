@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ErroreApi } from '../../api/client.js'
@@ -7,6 +7,9 @@ import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
 import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
 import { formattaDataOra, formattaPrezzo } from '../../utilita/date.js'
 import styles from './DettaglioEvento.module.css'
+
+// La mappa (e la libreria Leaflet) si scarica solo quando serve
+const Mappa = lazy(() => import('../../componenti/Mappa/Mappa.jsx'))
 
 export default function DettaglioEvento() {
   const { id } = useParams()
@@ -101,6 +104,9 @@ export default function DettaglioEvento() {
           Vedi sulla mappa
         </a>
       </p>
+      <Suspense fallback={<p>Carico la mappa…</p>}>
+        <Mappa latitudine={evento.latitudine} longitudine={evento.longitudine} descrizione={`Mappa: ${evento.luogo}`} />
+      </Suspense>
       {evento.descrizione && <p className={styles.descrizione}>{evento.descrizione}</p>}
       {evento.linkEsterno && (
         <p>

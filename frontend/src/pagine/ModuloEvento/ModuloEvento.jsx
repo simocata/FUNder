@@ -1,13 +1,17 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
 import * as api from '../../api/eventi.js'
+import { cercaLuogo } from '../../api/geocodifica.js'
 import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
 import Campo from '../../componenti/Campo/Campo.jsx'
 import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
 import styles from '../../componenti/Modulo/Modulo.module.css'
 import stiliFoto from './ModuloEvento.module.css'
 import { inputDaIso, isoDaInput } from '../../utilita/date.js'
+
+// La mappa (e la libreria Leaflet) si scarica solo quando serve
+const Mappa = lazy(() => import('../../componenti/Mappa/Mappa.jsx'))
 
 const MAX_CATEGORIE = 3
 const MAX_FOTO = 3
@@ -85,6 +89,7 @@ function FormEvento({ id, iniziale, fotoIniziali, utente }) {
   const [dati, setDati] = useState(iniziale)
   const [errore, setErrore] = useState(null) // { campo, messaggio }
   const [posizione, setPosizione] = useState('')
+  const [cercando, setCercando] = useState(false)
   const [fotoTenute, setFotoTenute] = useState(fotoIniziali) // foto già pubblicate (in modifica)
   const [nuoveFoto, setNuoveFoto] = useState([]) // [{ file, anteprima }]
   const anteprime = useRef([])
@@ -148,6 +153,34 @@ function FormEvento({ id, iniziale, fotoIniziali, utente }) {
     setNuoveFoto((attuali) => attuali.filter((f) => f.anteprima !== anteprima))
   }
 
+  const coordinata = (testo) => (testo === '' || Number.isNaN(Number(testo)) ? null : Number(testo))
+
+  function scegliPosizione(lat, lng) {
+    setDati((d) => ({ ...d, latitudine: lat.toFixed(6), longitudine: lng.toFixed(6) }))
+    setPosizione('')
+  }
+
+  // "Trova sulla mappa": il backend chiede a Nominatim (OpenStreetMap) dove sta l'indirizzo
+  async function trovaSullaMappa() {
+    const testo = [dati.indirizzo, dati.luogo].filter(Boolean).join(', ').trim()
+    if (testo.length < 3) {
+      setPosizione('Scrivi prima l’indirizzo.')
+      return
+    }
+    setCercando(true)
+    setPosizione('')
+    try {
+      // Prima l'indirizzo da solo (più preciso); se non si trova, indirizzo e nome del luogo insieme
+      const trovato = await cercaLuogo(dati.indirizzo.trim().length >= 3 ? dati.indirizzo.trim() : testo)
+      scegliPosizione(trovato.latitudine, trovato.longitudine)
+      setPosizione('Trovato! Se la puntina non è nel punto giusto, trascinala.')
+    } catch (e) {
+      setPosizione(e.message)
+    } finally {
+      setCercando(false)
+    }
+  }
+
   function usaLaMiaPosizione() {
     if (!navigator.geolocation) {
       setPosizione('Il tuo browser non sa dirci dove sei.')
@@ -156,10 +189,10 @@ function FormEvento({ id, iniziale, fotoIniziali, utente }) {
     setPosizione('Cerco la tua posizione…')
     navigator.geolocation.getCurrentPosition(
       (p) => {
-        setDati((d) => ({ ...d, latitudine: p.coords.latitude.toFixed(6), longitudine: p.coords.longitude.toFixed(6) }))
+        scegliPosizione(p.coords.latitude, p.coords.longitude)
         setPosizione('Posizione impostata.')
       },
-      () => setPosizione('Non riesco a leggere la posizione: scrivila a mano.'),
+      () => setPosizione('Non riesco a leggere la posizione: usa «Trova sulla mappa» o tocca la mappa.'),
     )
   }
 
@@ -168,6 +201,10 @@ function FormEvento({ id, iniziale, fotoIniziali, utente }) {
     setErrore(null)
     if (fotoTenute.length + nuoveFoto.length === 0) {
       setErrore({ campo: 'foto', messaggio: 'Aggiungi almeno una foto' })
+      return
+    }
+    if (coordinata(dati.latitudine) === null || coordinata(dati.longitudine) === null) {
+      setErrore({ campo: 'latitudine', messaggio: 'Scegli il luogo sulla mappa: premi «Trova sulla mappa» o tocca la mappa' })
       return
     }
     if (dati.categorie.length === 0) {
@@ -228,23 +265,31 @@ function FormEvento({ id, iniziale, fotoIniziali, utente }) {
         />
         <Campo etichetta="Nome del luogo" valore={dati.luogo} onChange={cambia('luogo')} errore={erroreDi('luogo')} maxLength={100} aiuto="Es. Pub Da Mario" required />
         <Campo etichetta="Indirizzo" valore={dati.indirizzo} onChange={cambia('indirizzo')} errore={erroreDi('indirizzo')} maxLength={200} aiuto="Es. Via Roma 12, Milano" required />
-        <Campo
-          etichetta="Latitudine"
-          tipo="number"
-          step="any"
-          valore={dati.latitudine}
-          onChange={cambia('latitudine')}
-          errore={erroreDi('latitudine')}
-          aiuto="Per ora la posizione si scrive a mano o si prende da qui sotto: la puntina sulla mappa arriva presto."
-          required
-        />
-        <Campo etichetta="Longitudine" tipo="number" step="any" valore={dati.longitudine} onChange={cambia('longitudine')} errore={erroreDi('longitudine')} required />
-        <p className={styles.link}>
-          <Pulsante type="button" variante="secondario" onClick={usaLaMiaPosizione}>
-            Usa la mia posizione
-          </Pulsante>
-          {posizione && <span role="status"> {posizione}</span>}
-        </p>
+        <section aria-label="Posizione sulla mappa">
+          <p className={styles.link}>
+            <Pulsante type="button" variante="secondario" onClick={trovaSullaMappa} disabled={cercando}>
+              {cercando ? 'Cerco…' : 'Trova sulla mappa'}
+            </Pulsante>{' '}
+            <Pulsante type="button" variante="secondario" onClick={usaLaMiaPosizione}>
+              Usa la mia posizione
+            </Pulsante>
+          </p>
+          {posizione && <p role="status">{posizione}</p>}
+          <Suspense fallback={<p>Carico la mappa…</p>}>
+            <Mappa
+              latitudine={coordinata(dati.latitudine)}
+              longitudine={coordinata(dati.longitudine)}
+              onScegli={scegliPosizione}
+              descrizione="Mappa per scegliere il luogo dell'evento"
+            />
+          </Suspense>
+          <p className={styles.link}>Trascina la puntina (o tocca la mappa) per mettere il luogo nel punto esatto.</p>
+          {(erroreDi('latitudine') || erroreDi('longitudine')) && (
+            <p role="alert" className={styles.erroreGenerale}>
+              {erroreDi('latitudine') || erroreDi('longitudine')}
+            </p>
+          )}
+        </section>
         <Campo etichetta="Prezzo in € (0 se è gratis)" tipo="number" step="0.01" min="0" valore={dati.prezzo} onChange={cambia('prezzo')} errore={erroreDi('prezzo')} required />
         <Campo etichetta="Link (facoltativo)" tipo="url" valore={dati.linkEsterno} onChange={cambia('linkEsterno')} errore={erroreDi('linkEsterno')} maxLength={500} aiuto="Es. https://… per biglietti o informazioni" />
         <fieldset>

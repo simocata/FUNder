@@ -24,6 +24,7 @@ export default function SchedaEvento({ evento, mostraStato = false }) {
         </p>
         <p className={styles.riga}>
           <span className={styles.prezzo}>{formattaPrezzo(evento.prezzo)}</span>
+          {evento.distanzaKm != null && <span>a {evento.distanzaKm.toLocaleString('it-IT')} km</span>}
           {evento.categorie.map((c) => (
             <span key={c.id} className={styles.categoria}>
               {c.nome}
