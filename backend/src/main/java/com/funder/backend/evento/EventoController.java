@@ -33,15 +33,18 @@ public class EventoController {
 
     private final EventoService eventoService;
 
-    /** Ricerca pubblica: GET /api/eventi?categorie=musica,bere&prezzoMax=15&dal=...&al=...&pagina=0 */
+    /** Ricerca pubblica: GET /api/eventi?categorie=musica,bere&prezzoMax=15&dal=...&al=...&lat=45.4&lng=9.2&raggioKm=10&pagina=0 */
     @GetMapping("/api/eventi")
     public Pagina<EventoResponse> cerca(
             @RequestParam(required = false) List<String> categorie,
             @RequestParam(required = false) BigDecimal prezzoMax,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant dal,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant al,
+            @RequestParam(required = false) Double lat,
+            @RequestParam(required = false) Double lng,
+            @RequestParam(required = false) Double raggioKm,
             @RequestParam(defaultValue = "0") int pagina) {
-        return eventoService.cerca(categorie, prezzoMax, dal, al, pagina);
+        return eventoService.cerca(categorie, prezzoMax, dal, al, lat, lng, raggioKm, pagina);
     }
 
     @GetMapping("/api/eventi/{id}")

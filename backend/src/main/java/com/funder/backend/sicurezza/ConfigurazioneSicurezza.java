@@ -39,7 +39,7 @@ public class ConfigurazioneSicurezza {
                 .requestMatchers("/actuator/health").permitAll()
                 .requestMatchers("/api/auth/**").permitAll()
                 // Elenco e dettaglio degli eventi e delle categorie: pubblici (leggere non serve il login)
-                .requestMatchers(HttpMethod.GET, "/api/categorie", "/api/eventi", "/api/eventi/{id}", "/media/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/categorie", "/api/eventi", "/api/eventi/{id}", "/api/geocodifica", "/media/**").permitAll()
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .anyRequest().authenticated())
 
