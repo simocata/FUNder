@@ -177,7 +177,31 @@ public class EventoService {
 
     @Transactional
     public void cancella(long id, long accountId) {
-        Evento evento = trovaDelProprietario(id, accountId);
+        elimina(trovaDelProprietario(id, accountId));
+    }
+
+    /** L'admin cancella qualsiasi evento. */
+    @Transactional
+    public void cancellaComeAdmin(long id) {
+        elimina(trova(id));
+    }
+
+    /** L'admin nasconde un evento (sparisce da elenchi e ricerche) o lo rimostra. */
+    @Transactional
+    public EventoResponse impostaVisibilita(long id, boolean visibile) {
+        Evento evento = trova(id);
+        evento.setVisibile(visibile);
+        return EventoResponse.da(evento);
+    }
+
+    /** Tutti gli eventi, anche nascosti e finiti, i più recenti prima (solo per l'admin). */
+    @Transactional(readOnly = true)
+    public Pagina<EventoResponse> tuttiPerAdmin(int pagina) {
+        var richiesta = PageRequest.of(Math.max(pagina, 0), DIMENSIONE_PAGINA, Sort.by("creatoIl").descending().and(Sort.by("id").descending()));
+        return Pagina.da(eventoRepository.findAll(richiesta), EventoResponse::da);
+    }
+
+    private void elimina(Evento evento) {
         List<String> file = evento.getFoto().stream()
                 .flatMap(f -> java.util.stream.Stream.of(f.getPercorso(), f.getPercorsoMiniatura())).toList();
         eventoRepository.delete(evento);

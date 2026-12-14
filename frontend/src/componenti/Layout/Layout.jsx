@@ -17,6 +17,7 @@ export default function Layout() {
           {caricamento ? null : utente ? (
             <>
               <Link to="/i-miei-eventi">I miei eventi</Link>
+              {utente.ruolo === 'ADMIN' && <Link to="/admin">Admin</Link>}
               <Link to="/impostazioni">Impostazioni</Link>
               <Link to={`/@${utente.username}`} className={styles.nome}>
                 @{utente.username}

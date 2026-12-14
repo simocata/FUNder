@@ -1,0 +1,72 @@
+.pagina {
+  padding: 24px 16px;
+  max-width: 820px;
+  margin: 0 auto;
+}
+
+.schede {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.righe {
+  list-style: none;
+  padding: 0;
+  margin: 16px 0;
+  display: grid;
+  gap: 8px;
+}
+
+.riga {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--bordo);
+  border-radius: 8px;
+}
+
+.testo {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.dettaglio {
+  color: var(--testo-tenue);
+  font-size: 0.9rem;
+}
+
+.etichetta {
+  margin-left: 8px;
+  padding: 2px 8px;
+  border: 1px solid var(--bordo);
+  border-radius: 999px;
+  font-size: 0.75rem;
+}
+
+.cerca {
+  display: flex;
+  gap: 8px;
+}
+
+.cerca input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--bordo);
+  border-radius: 8px;
+  font: inherit;
+}
+
+.errore {
+  color: var(--errore);
+}
+
+.pagine {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
