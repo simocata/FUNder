@@ -444,3 +444,4 @@ Cose da decidere più avanti, quando serviranno:
 
 - **v0.1:** prima versione completa dell'architettura (sezioni 1–8), scritta sulla base di `ANALISI.md` v0.5.
 - **v0.2** (dal passo 2, Account): nel database si salva l'impronta dei link via email, non il codice; sessioni con nome = id account e nessuna sessione per gli anonimi; email in sottofondo; regole di login e limite di 72 byte per la password; scelta dei test.
+- **v0.3** (dal passo 3, Eventi): le coordinate di un evento per ora si scrivono a mano o si prendono dalla posizione del dispositivo (puntina sulla mappa e ricerca per distanza arrivano col passo 5); "finito" = ora di fine passata, oppure, senza ora di fine, 6 ore dopo l'inizio; massimo 20 eventi in programma per persona; link esterno solo http/https.

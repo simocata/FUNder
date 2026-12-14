@@ -1,0 +1,76 @@
+.pagina {
+  padding: 24px 16px;
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.quando {
+  margin: 16px 0 0;
+  color: var(--accento);
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.titolo {
+  margin: 4px 0 12px;
+  font-size: 1.8rem;
+}
+
+.chip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.prezzo {
+  font-weight: 700;
+}
+
+.categoria {
+  padding: 2px 10px;
+  border: 1px solid var(--bordo);
+  border-radius: 999px;
+  font-size: 0.85rem;
+}
+
+.luogo {
+  line-height: 1.6;
+}
+
+.descrizione {
+  white-space: pre-line; /* mantiene gli a capo scritti da chi pubblica */
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.organizzatore {
+  color: var(--testo-tenue);
+}
+
+.azioni {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-top: 24px;
+}
+
+.modifica {
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: var(--accento);
+  color: var(--su-accento);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.nascosto {
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--errore-sfondo);
+  color: var(--errore);
+}
+
+.errore {
+  color: var(--errore);
+}

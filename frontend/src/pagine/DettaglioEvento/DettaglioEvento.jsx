@@ -1,0 +1,122 @@
+import { useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link, useNavigate, useParams } from 'react-router'
+import { ErroreApi } from '../../api/client.js'
+import * as api from '../../api/eventi.js'
+import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
+import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
+import { formattaDataOra, formattaPrezzo } from '../../utilita/date.js'
+import styles from './DettaglioEvento.module.css'
+
+export default function DettaglioEvento() {
+  const { id } = useParams()
+  const { utente } = useAutenticazione()
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const [errore, setErrore] = useState(null)
+
+  const { data: evento, isPending, error } = useQuery({
+    queryKey: ['evento', id],
+    queryFn: () => api.dettaglioEvento(id),
+    retry: (tentativi, e) => !(e instanceof ErroreApi && e.stato < 500) && tentativi < 2,
+  })
+
+  const cancella = useMutation({
+    mutationFn: () => api.cancellaEvento(id),
+    onSuccess: () => {
+      queryClient.removeQueries({ queryKey: ['evento', id] })
+      queryClient.invalidateQueries({ queryKey: ['eventi'] })
+      queryClient.invalidateQueries({ queryKey: ['mieiEventi'] })
+      navigate('/i-miei-eventi', { replace: true })
+    },
+    onError: (e) => setErrore(e.message),
+  })
+
+  if (isPending) return <main className={styles.pagina}>Carico l’evento…</main>
+  if (error) {
+    const nonEsiste = error instanceof ErroreApi && error.stato === 404
+    return (
+      <main className={styles.pagina}>
+        <h1>{nonEsiste ? 'Evento non trovato' : 'Qualcosa è andato storto'}</h1>
+        <p>{nonEsiste ? 'Questo evento non esiste, o è stato cancellato.' : error.message}</p>
+        <Link to="/">← Torna agli eventi</Link>
+      </main>
+    )
+  }
+
+  const mio = utente && utente.username === evento.organizzatore.username
+  const nomeOrganizzatore = evento.organizzatore.nome || `@${evento.organizzatore.username}`
+
+  function conferma() {
+    if (window.confirm('Vuoi cancellare questo evento? Non si può annullare.')) {
+      setErrore(null)
+      cancella.mutate()
+    }
+  }
+
+  return (
+    <main className={styles.pagina}>
+      <p>
+        <Link to="/">← Tutti gli eventi</Link>
+      </p>
+      {!evento.visibile && (
+        <p role="status" className={styles.nascosto}>
+          Questo evento è nascosto: lo vedi solo tu.
+        </p>
+      )}
+      <p className={styles.quando}>
+        {formattaDataOra(evento.inizio)}
+        {evento.fine && <> → {formattaDataOra(evento.fine)}</>}
+      </p>
+      <h1 className={styles.titolo}>{evento.titolo}</h1>
+      <p className={styles.chip}>
+        <span className={styles.prezzo}>{formattaPrezzo(evento.prezzo)}</span>
+        {evento.categorie.map((c) => (
+          <span key={c.id} className={styles.categoria}>
+            {c.nome}
+          </span>
+        ))}
+      </p>
+      <p className={styles.luogo}>
+        <strong>{evento.luogo}</strong>
+        <br />
+        {evento.indirizzo}
+        <br />
+        <a
+          href={`https://www.openstreetmap.org/?mlat=${evento.latitudine}&mlon=${evento.longitudine}#map=16/${evento.latitudine}/${evento.longitudine}`}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Vedi sulla mappa
+        </a>
+      </p>
+      {evento.descrizione && <p className={styles.descrizione}>{evento.descrizione}</p>}
+      {evento.linkEsterno && (
+        <p>
+          <a href={evento.linkEsterno} target="_blank" rel="noopener noreferrer nofollow">
+            Maggiori informazioni ↗
+          </a>
+        </p>
+      )}
+      <p className={styles.organizzatore}>
+        Organizzato da <strong>{nomeOrganizzatore}</strong>
+      </p>
+
+      {mio && (
+        <div className={styles.azioni}>
+          <Link to={`/eventi/${evento.id}/modifica`} className={styles.modifica}>
+            Modifica
+          </Link>
+          <Pulsante variante="secondario" onClick={conferma} disabled={cancella.isPending}>
+            {cancella.isPending ? 'Cancello…' : 'Cancella'}
+          </Pulsante>
+        </div>
+      )}
+      {errore && (
+        <p role="alert" className={styles.errore}>
+          {errore}
+        </p>
+      )}
+    </main>
+  )
+}

@@ -1,0 +1,84 @@
+package com.funder.backend.evento;
+
+import com.funder.backend.comune.Pagina;
+import com.funder.backend.evento.dto.EventoRequest;
+import com.funder.backend.evento.dto.EventoResponse;
+import jakarta.validation.Valid;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.util.UriComponentsBuilder;
+
+@RestController
+@RequiredArgsConstructor
+public class EventoController {
+
+    private final EventoService eventoService;
+
+    /** Ricerca pubblica: GET /api/eventi?categorie=musica,bere&prezzoMax=15&dal=...&al=...&pagina=0 */
+    @GetMapping("/api/eventi")
+    public Pagina<EventoResponse> cerca(
+            @RequestParam(required = false) List<String> categorie,
+            @RequestParam(required = false) BigDecimal prezzoMax,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant dal,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant al,
+            @RequestParam(defaultValue = "0") int pagina) {
+        return eventoService.cerca(categorie, prezzoMax, dal, al, pagina);
+    }
+
+    @GetMapping("/api/eventi/{id}")
+    public EventoResponse dettaglio(@PathVariable long id, Authentication autenticazione) {
+        boolean admin = chi(autenticazione) != null && autenticazione.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
+        return eventoService.dettaglio(id, chi(autenticazione), admin);
+    }
+
+    @PostMapping("/api/eventi")
+    public ResponseEntity<EventoResponse> crea(@Valid @RequestBody EventoRequest richiesta,
+                                               Authentication autenticazione, UriComponentsBuilder uri) {
+        EventoResponse creato = eventoService.crea(chi(autenticazione), richiesta);
+        return ResponseEntity.created(uri.path("/api/eventi/{id}").build(creato.id())).body(creato);
+    }
+
+    @PutMapping("/api/eventi/{id}")
+    public EventoResponse modifica(@PathVariable long id, @Valid @RequestBody EventoRequest richiesta,
+                                   Authentication autenticazione) {
+        return eventoService.modifica(id, chi(autenticazione), richiesta);
+    }
+
+    @DeleteMapping("/api/eventi/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void cancella(@PathVariable long id, Authentication autenticazione) {
+        eventoService.cancella(id, chi(autenticazione));
+    }
+
+    @GetMapping("/api/me/eventi")
+    public Pagina<EventoResponse> mieiEventi(@RequestParam(defaultValue = "0") int pagina,
+                                             Authentication autenticazione) {
+        return eventoService.mieiEventi(chi(autenticazione), pagina);
+    }
+
+    /** L'id dell'account loggato, oppure null per i visitatori. */
+    private static Long chi(Authentication autenticazione) {
+        if (autenticazione == null || autenticazione instanceof AnonymousAuthenticationToken) {
+            return null;
+        }
+        return Long.parseLong(autenticazione.getName());
+    }
+}

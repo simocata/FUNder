@@ -1,0 +1,76 @@
+package com.funder.backend.evento;
+
+import com.funder.backend.account.Account;
+import com.funder.backend.categoria.Categoria;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToMany;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.LinkedHashSet;
+import java.util.Set;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+import org.hibernate.annotations.BatchSize;
+
+/**
+ * Un evento (tabella "evento", V4__categorie_ed_eventi.sql). Come per Account,
+ * la classe non esce dal backend: verso il sito si usano i DTO.
+ */
+@Entity
+@Table(name = "evento")
+@Getter
+@Setter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class Evento {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "organizzatore_id", updatable = false)
+    private Account organizzatore;
+
+    private String titolo;
+    private String descrizione;
+    private Instant inizio;
+    private Instant fine;
+    private String luogo;
+    private String indirizzo;
+    private double latitudine;
+    private double longitudine;
+
+    @Column(nullable = false)
+    private BigDecimal prezzo = BigDecimal.ZERO;
+
+    private String linkEsterno;
+    private boolean visibile = true;
+
+    @Column(nullable = false, updatable = false)
+    private Instant creatoIl = Instant.now();
+
+    @Column(nullable = false)
+    private Instant modificatoIl = Instant.now();
+
+    @ManyToMany
+    @JoinTable(name = "evento_categoria",
+            joinColumns = @JoinColumn(name = "evento_id"),
+            inverseJoinColumns = @JoinColumn(name = "categoria_id"))
+    @BatchSize(size = 50)
+    private Set<Categoria> categorie = new LinkedHashSet<>();
+
+    public Evento(Account organizzatore) {
+        this.organizzatore = organizzatore;
+    }
+}

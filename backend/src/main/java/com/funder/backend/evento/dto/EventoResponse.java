@@ -1,0 +1,39 @@
+package com.funder.backend.evento.dto;
+
+import com.funder.backend.categoria.Categoria;
+import com.funder.backend.categoria.dto.CategoriaResponse;
+import com.funder.backend.evento.Evento;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.Comparator;
+import java.util.List;
+
+/** L'evento come lo vede il sito: l'entità non esce mai dal backend. */
+public record EventoResponse(
+        Long id,
+        String titolo,
+        String descrizione,
+        Instant inizio,
+        Instant fine,
+        String luogo,
+        String indirizzo,
+        double latitudine,
+        double longitudine,
+        BigDecimal prezzo,
+        String linkEsterno,
+        boolean visibile,
+        List<CategoriaResponse> categorie,
+        OrganizzatoreResponse organizzatore,
+        Instant creatoIl) {
+
+    public static EventoResponse da(Evento evento) {
+        List<CategoriaResponse> categorie = evento.getCategorie().stream()
+                .sorted(Comparator.comparing(Categoria::getNome))
+                .map(CategoriaResponse::da)
+                .toList();
+        return new EventoResponse(evento.getId(), evento.getTitolo(), evento.getDescrizione(), evento.getInizio(),
+                evento.getFine(), evento.getLuogo(), evento.getIndirizzo(), evento.getLatitudine(),
+                evento.getLongitudine(), evento.getPrezzo(), evento.getLinkEsterno(), evento.isVisibile(),
+                categorie, OrganizzatoreResponse.da(evento.getOrganizzatore()), evento.getCreatoIl());
+    }
+}
