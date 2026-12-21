@@ -1,9 +1,11 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ErroreApi } from '../../api/client.js'
 import * as api from '../../api/eventi.js'
 import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
+import Cuore from '../../componenti/Cuore/Cuore.jsx'
+import Statistiche from '../../componenti/Cuore/Statistiche.jsx'
 import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
 import { formattaDataOra, formattaPrezzo } from '../../utilita/date.js'
 import styles from './DettaglioEvento.module.css'
@@ -23,6 +25,11 @@ export default function DettaglioEvento() {
     queryFn: () => api.dettaglioEvento(id),
     retry: (tentativi, e) => !(e instanceof ErroreApi && e.stato < 500) && tentativi < 2,
   })
+
+  // Una visita in più (il backend ne conta al massimo una ogni mezz'ora; se non riesce, pazienza)
+  useEffect(() => {
+    api.contaVisita(id).catch(() => {})
+  }, [id])
 
   const cancella = useMutation({
     mutationFn: () => api.cancellaEvento(id),
@@ -122,6 +129,10 @@ export default function DettaglioEvento() {
           </p>
           <div className={styles.strappo} />
           <p className={styles.prezzo}>{formattaPrezzo(evento.prezzo)}</p>
+          <div className={styles.cuoreRiga}>
+            <Cuore evento={evento} />
+            <Statistiche evento={evento} />
+          </div>
           <p className={styles.organizzatore}>
             Organizzato da{' '}
             <Link to={`/@${evento.organizzatore.username}`}>

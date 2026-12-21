@@ -58,10 +58,13 @@ public record EventoRequest(
 
         @NotEmpty(message = "Scegli almeno una categoria")
         @Size(max = 3, message = "Puoi scegliere al massimo 3 categorie")
-        List<@NotNull(message = "Categoria non valida") Long> categorie) {
+        List<@NotNull(message = "Categoria non valida") Long> categorie,
+
+        Boolean postiLimitati) { // non scritto = aperto a tutti
 
     /** Toglie gli spazi ai lati dei testi; un campo facoltativo vuoto vale "non scritto". */
     public EventoRequest {
+        postiLimitati = Boolean.TRUE.equals(postiLimitati);
         titolo = titolo == null ? null : titolo.strip();
         luogo = luogo == null ? null : luogo.strip();
         indirizzo = indirizzo == null ? null : indirizzo.strip();

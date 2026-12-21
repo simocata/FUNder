@@ -211,6 +211,44 @@ public class EventoService {
         return Pagina.da(eventoRepository.findAll(richiesta), EventoResponse::da);
     }
 
+    @Transactional
+    public void mettiCuore(long id, long accountId) {
+        Evento evento = trova(id);
+        boolean pubblico = evento.isVisibile() && !evento.getOrganizzatore().isSospeso();
+        if (!pubblico && !èDi(evento, accountId)) {
+            throw nonTrovato();
+        }
+        eventoRepository.metti(accountId, id);
+    }
+
+    @Transactional
+    public void togliCuore(long id, long accountId) {
+        eventoRepository.togli(accountId, id);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Long> idPreferiti(long accountId) {
+        return eventoRepository.preferitiDi(accountId);
+    }
+
+    @Transactional(readOnly = true)
+    public Pagina<EventoResponse> preferiti(long accountId, int pagina) {
+        int numero = Pagina.numero(pagina);
+        List<Long> ids = eventoRepository.preferitiDi(accountId);
+        if (ids.isEmpty()) {
+            return new Pagina<>(List.of(), numero, DIMENSIONE_PAGINA, 0, 0);
+        }
+        return Pagina.da(eventoRepository.visibiliTra(ids, PageRequest.of(numero, DIMENSIONE_PAGINA)), EventoResponse::da);
+    }
+
+    /** Una visita in più alla pagina dell'evento. Chi lo organizza non si conta. */
+    @Transactional
+    public void visita(long id, Long chiGuarda) {
+        if (!èDi(trova(id), chiGuarda)) {
+            eventoRepository.contaVisita(id);
+        }
+    }
+
     private void elimina(Evento evento) {
         List<String> file = evento.getFoto().stream()
                 .flatMap(f -> java.util.stream.Stream.of(f.getPercorso(), f.getPercorsoMiniatura())).toList();
@@ -334,6 +372,7 @@ public class EventoService {
         evento.setLongitudine(richiesta.longitudine());
         evento.setPrezzo(richiesta.prezzo());
         evento.setLinkEsterno(richiesta.linkEsterno());
+        evento.setPostiLimitati(richiesta.postiLimitati());
         evento.getCategorie().clear();
         evento.getCategorie().addAll(categorie);
     }

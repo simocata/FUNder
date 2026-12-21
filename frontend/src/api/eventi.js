@@ -34,3 +34,9 @@ export const creaEvento = (dati, nuoveFoto) => post('/api/eventi', formEvento(da
 export const modificaEvento = (id, dati, nuoveFoto, tieniFoto) =>
   put(`/api/eventi/${id}`, formEvento(dati, nuoveFoto, tieniFoto))
 export const cancellaEvento = (id) => del(`/api/eventi/${id}`)
+
+export const idPreferiti = () => get('/api/me/preferiti/id')
+export const preferiti = (pagina = 0) => get(`/api/me/preferiti?pagina=${pagina}`)
+export const mettiCuore = (id) => put(`/api/eventi/${id}/preferito`)
+export const togliCuore = (id) => del(`/api/eventi/${id}/preferito`)
+export const contaVisita = (id) => post(`/api/eventi/${id}/visita`)

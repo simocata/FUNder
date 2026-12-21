@@ -3,6 +3,8 @@ package com.funder.backend.evento;
 import com.funder.backend.comune.Pagina;
 import com.funder.backend.evento.dto.EventoRequest;
 import com.funder.backend.evento.dto.EventoResponse;
+import com.funder.backend.sicurezza.Limitatore;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -32,6 +34,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 public class EventoController {
 
     private final EventoService eventoService;
+    private final Limitatore limitatore;
 
     /** Ricerca pubblica: GET /api/eventi?categorie=musica,bere&prezzoMax=15&dal=...&al=...&lat=45.4&lng=9.2&raggioKm=10&pagina=0 */
     @GetMapping("/api/eventi")
@@ -85,6 +88,38 @@ public class EventoController {
     public Pagina<EventoResponse> mieiEventi(@RequestParam(defaultValue = "0") int pagina,
                                              Authentication autenticazione) {
         return eventoService.mieiEventi(chi(autenticazione), pagina);
+    }
+
+    @PutMapping("/api/eventi/{id}/preferito")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void mettiCuore(@PathVariable long id, Authentication autenticazione) {
+        eventoService.mettiCuore(id, chi(autenticazione));
+    }
+
+    @DeleteMapping("/api/eventi/{id}/preferito")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void togliCuore(@PathVariable long id, Authentication autenticazione) {
+        eventoService.togliCuore(id, chi(autenticazione));
+    }
+
+    @GetMapping("/api/me/preferiti")
+    public Pagina<EventoResponse> preferiti(@RequestParam(defaultValue = "0") int pagina, Authentication autenticazione) {
+        return eventoService.preferiti(chi(autenticazione), pagina);
+    }
+
+    /** Solo gli id, per colorare i cuori nelle carte. */
+    @GetMapping("/api/me/preferiti/id")
+    public List<Long> idPreferiti(Authentication autenticazione) {
+        return eventoService.idPreferiti(chi(autenticazione));
+    }
+
+    /** Conta una visita: dallo stesso indirizzo, sullo stesso evento, una ogni mezz'ora. */
+    @PostMapping("/api/eventi/{id}/visita")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void visita(@PathVariable long id, Authentication autenticazione, HttpServletRequest richiesta) {
+        // (la chiave comprende chi guarda: la visita di chi organizza non "brucia" quella di un altro sullo stesso computer)
+        limitatore.consuma(Limitatore.Regola.VISITA_EVENTO, richiesta.getRemoteAddr() + ":" + id + ":" + chi(autenticazione));
+        eventoService.visita(id, chi(autenticazione));
     }
 
     /** I browser mandano una parte vuota quando non si sceglie nessun file: la ignoriamo. */

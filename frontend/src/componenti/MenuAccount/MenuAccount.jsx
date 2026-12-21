@@ -61,6 +61,9 @@ export default function MenuAccount({ utente, onEsci }) {
         <Link to="/i-miei-eventi" onClick={chiudi}>
           I miei eventi
         </Link>
+        <Link to="/preferiti" onClick={chiudi}>
+          Preferiti
+        </Link>
         {utente.ruolo === 'ADMIN' && (
           <Link to="/admin" onClick={chiudi}>
             Dashboard admin

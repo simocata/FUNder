@@ -19,6 +19,7 @@ import ModuloEvento from './pagine/ModuloEvento/ModuloEvento.jsx'
 import NonTrovata from './pagine/NonTrovata/NonTrovata.jsx'
 import PasswordDimenticata from './pagine/PasswordDimenticata/PasswordDimenticata.jsx'
 import Profilo from './pagine/Profilo/Profilo.jsx'
+import Preferiti from './pagine/Preferiti/Preferiti.jsx'
 import Privacy from './pagine/Privacy/Privacy.jsx'
 import Sezione from './pagine/Sezione/Sezione.jsx'
 import Registrati from './pagine/Registrati/Registrati.jsx'
@@ -50,6 +51,7 @@ const router = createBrowserRouter([
           { path: '/eventi/nuovo', element: <ModuloEvento /> },
           { path: '/eventi/:id/modifica', element: <ModuloEvento /> },
           { path: '/i-miei-eventi', element: <IMieiEventi /> },
+          { path: '/preferiti', element: <Preferiti /> },
           { path: '/impostazioni', element: <Impostazioni /> },
           { path: '/admin', element: <Admin /> },
         ],

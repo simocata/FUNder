@@ -23,6 +23,9 @@ public record EventoResponse(
         BigDecimal prezzo,
         String linkEsterno,
         boolean visibile,
+        boolean postiLimitati,
+        long cuori,
+        long visite,
         List<CategoriaResponse> categorie,
         List<FotoResponse> foto,
         OrganizzatoreResponse organizzatore,
@@ -41,6 +44,7 @@ public record EventoResponse(
         return new EventoResponse(evento.getId(), evento.getTitolo(), evento.getDescrizione(), evento.getInizio(),
                 evento.getFine(), evento.getLuogo(), evento.getIndirizzo(), evento.getLatitudine(),
                 evento.getLongitudine(), evento.getPrezzo(), evento.getLinkEsterno(), evento.isVisibile(),
+                evento.isPostiLimitati(), evento.getCuori(), evento.getVisite(),
                 categorie, evento.getFoto().stream().map(FotoResponse::da).toList(), OrganizzatoreResponse.da(evento.getOrganizzatore()), evento.getCreatoIl(),
                 distanzaKm == null ? null : Math.round(distanzaKm * 10) / 10.0);
     }

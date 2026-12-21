@@ -1,5 +1,7 @@
 import { Link } from 'react-router'
 import { formattaDataOra, formattaPrezzo, giornoEMese } from '../../utilita/date.js'
+import Cuore from '../Cuore/Cuore.jsx'
+import Statistiche from '../Cuore/Statistiche.jsx'
 import styles from './SchedaEvento.module.css'
 
 // Un evento nell'elenco: una "scheda" cliccabile.
@@ -36,8 +38,16 @@ export default function SchedaEvento({ evento, mostraStato = false }) {
             ))}
             {mostraStato && !evento.visibile && <span className={styles.nascosto}>Nascosto</span>}
           </p>
+          <div className={styles.fondo}>
+            <Statistiche evento={evento} />
+            <span className={styles.freccia} aria-hidden="true">
+              →
+            </span>
+          </div>
         </div>
       </Link>
+      {/* Fuori dal link: un pulsante dentro un link non si può usare bene */}
+      <Cuore evento={evento} className={styles.cuore} />
     </li>
   )
 }
