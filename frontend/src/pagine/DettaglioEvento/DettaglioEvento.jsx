@@ -60,78 +60,86 @@ export default function DettaglioEvento() {
   return (
     <main className={styles.pagina}>
       <p>
-        <Link to="/">← Tutti gli eventi</Link>
+        <Link to="/">Tutti gli eventi</Link>
       </p>
       {!evento.visibile && (
         <p role="status" className={styles.nascosto}>
           Questo evento è nascosto: lo vedi solo tu.
         </p>
       )}
-      {evento.foto.length > 0 && (
-        <ul className={styles.galleria} aria-label="Foto dell'evento">
-          {evento.foto.map((f, i) => (
-            <li key={f.id}>
-              <a href={f.url} target="_blank" rel="noopener noreferrer">
-                <img src={i === 0 ? f.url : f.miniatura} alt={`Foto ${i + 1} di ${evento.titolo}`} className={styles.foto} />
+      <div className={styles.colonne}>
+        <div className={styles.principale}>
+          {evento.foto.length > 0 && (
+            <ul className={styles.galleria} aria-label="Foto dell'evento">
+              {evento.foto.map((f, i) => (
+                <li key={f.id}>
+                  <a href={f.url} target="_blank" rel="noopener noreferrer">
+                    <img src={i === 0 ? f.url : f.miniatura} alt={`Foto ${i + 1} di ${evento.titolo}`} className={styles.foto} />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+          <h1 className={styles.titolo}>{evento.titolo}</h1>
+          <p className={styles.chip}>
+            {evento.categorie.map((c) => (
+              <span key={c.id} className={styles.categoria}>
+                {c.nome}
+              </span>
+            ))}
+          </p>
+          {evento.descrizione && <p className={styles.descrizione}>{evento.descrizione}</p>}
+          {evento.linkEsterno && (
+            <p>
+              <a href={evento.linkEsterno} target="_blank" rel="noopener noreferrer nofollow">
+                Maggiori informazioni
               </a>
-            </li>
-          ))}
-        </ul>
-      )}
-      <p className={styles.quando}>
-        {formattaDataOra(evento.inizio)}
-        {evento.fine && <> → {formattaDataOra(evento.fine)}</>}
-      </p>
-      <h1 className={styles.titolo}>{evento.titolo}</h1>
-      <p className={styles.chip}>
-        <span className={styles.prezzo}>{formattaPrezzo(evento.prezzo)}</span>
-        {evento.categorie.map((c) => (
-          <span key={c.id} className={styles.categoria}>
-            {c.nome}
-          </span>
-        ))}
-      </p>
-      <p className={styles.luogo}>
-        <strong>{evento.luogo}</strong>
-        <br />
-        {evento.indirizzo}
-        <br />
-        <a
-          href={`https://www.openstreetmap.org/?mlat=${evento.latitudine}&mlon=${evento.longitudine}#map=16/${evento.latitudine}/${evento.longitudine}`}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Vedi sulla mappa
-        </a>
-      </p>
-      <Suspense fallback={<p>Carico la mappa…</p>}>
-        <Mappa latitudine={evento.latitudine} longitudine={evento.longitudine} descrizione={`Mappa: ${evento.luogo}`} />
-      </Suspense>
-      {evento.descrizione && <p className={styles.descrizione}>{evento.descrizione}</p>}
-      {evento.linkEsterno && (
-        <p>
-          <a href={evento.linkEsterno} target="_blank" rel="noopener noreferrer nofollow">
-            Maggiori informazioni ↗
-          </a>
-        </p>
-      )}
-      <p className={styles.organizzatore}>
-        Organizzato da{' '}
-        <Link to={`/@${evento.organizzatore.username}`}>
-          <strong>{nomeOrganizzatore}</strong>
-        </Link>
-      </p>
-
-      {mio && (
-        <div className={styles.azioni}>
-          <Link to={`/eventi/${evento.id}/modifica`} className={styles.modifica}>
-            Modifica
-          </Link>
-          <Pulsante variante="secondario" onClick={conferma} disabled={cancella.isPending}>
-            {cancella.isPending ? 'Cancello…' : 'Cancella'}
-          </Pulsante>
+            </p>
+          )}
+          <Suspense fallback={<p>Carico la mappa…</p>}>
+            <Mappa latitudine={evento.latitudine} longitudine={evento.longitudine} descrizione={`Mappa: ${evento.luogo}`} />
+          </Suspense>
         </div>
-      )}
+
+        {/* Il "biglietto": quando, dove, quanto */}
+        <aside className={styles.biglietto} aria-label="Informazioni sull'evento">
+          <p className={styles.quando}>
+            {formattaDataOra(evento.inizio)}
+            {evento.fine && <span>fino a {formattaDataOra(evento.fine)}</span>}
+          </p>
+          <p className={styles.luogo}>
+            <strong>{evento.luogo}</strong>
+            <br />
+            {evento.indirizzo}
+            <br />
+            <a
+              href={`https://www.openstreetmap.org/?mlat=${evento.latitudine}&mlon=${evento.longitudine}#map=16/${evento.latitudine}/${evento.longitudine}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Vedi sulla mappa
+            </a>
+          </p>
+          <div className={styles.strappo} />
+          <p className={styles.prezzo}>{formattaPrezzo(evento.prezzo)}</p>
+          <p className={styles.organizzatore}>
+            Organizzato da{' '}
+            <Link to={`/@${evento.organizzatore.username}`}>
+              <strong>{nomeOrganizzatore}</strong>
+            </Link>
+          </p>
+          {mio && (
+            <div className={styles.azioni}>
+              <Link to={`/eventi/${evento.id}/modifica`} className={styles.modifica}>
+                Modifica
+              </Link>
+              <Pulsante variante="secondario" onClick={conferma} disabled={cancella.isPending}>
+                {cancella.isPending ? 'Cancello…' : 'Cancella'}
+              </Pulsante>
+            </div>
+          )}
+        </aside>
+      </div>
       {errore && (
         <p role="alert" className={styles.errore}>
           {errore}

@@ -1,6 +1,6 @@
 .pagina {
   padding: 24px 16px;
-  max-width: 820px;
+  max-width: 900px;
   margin: 0 auto;
 }
 
@@ -24,7 +24,8 @@
   gap: 8px;
   padding: 10px 12px;
   border: 1px solid var(--bordo);
-  border-radius: 8px;
+  border-radius: var(--raggio);
+  background: var(--superficie);
 }
 
 .testo {

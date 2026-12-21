@@ -19,7 +19,7 @@ export default function IMieiEventi() {
       <h1>I miei eventi</h1>
       <p>
         <Link to="/eventi/nuovo" className={styles.pubblica}>
-          + Pubblica un evento
+          Pubblica un evento
         </Link>
       </p>
       {isPending && <p>Carico i tuoi eventi…</p>}
