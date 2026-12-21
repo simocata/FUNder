@@ -7,17 +7,18 @@ import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
 import NonTrovata from '../NonTrovata/NonTrovata.jsx'
 import { formattaDataOra } from '../../utilita/date.js'
 import Messaggi from './Messaggi.jsx'
-import Riepilogo from './Riepilogo.jsx'
+import Panoramica from './Panoramica.jsx'
 import Segnalazioni from './Segnalazioni.jsx'
 import styles from './Admin.module.css'
 
+// Chiave, nome, disegnino (24×24) e, se serve, il numero da mostrare nel pallino
 const SEZIONI = [
-  ['riepilogo', 'Riepilogo'],
-  ['segnalazioni', 'Segnalazioni', 'segnalazioniAperte'],
-  ['messaggi', 'Messaggi', 'messaggiDaLeggere'],
-  ['eventi', 'Eventi'],
-  ['utenti', 'Utenti'],
-  ['categorie', 'Categorie'],
+  ['panoramica', 'Panoramica', 'M4 20V10M10 20V4M16 20v-7M22 20H2'],
+  ['segnalazioni', 'Segnalazioni', 'M5 21V4h11l-2 4 2 4H5', 'segnalazioniAperte'],
+  ['messaggi', 'Messaggi', 'M3 6h18v12H3zM3 7l9 6 9-6', 'messaggiDaLeggere'],
+  ['eventi', 'Eventi', 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4'],
+  ['utenti', 'Utenti', 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6'],
+  ['categorie', 'Categorie', 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z'],
 ]
 
 // Il pannello dell'amministratore. Per gli altri la pagina "non esiste"
@@ -28,7 +29,7 @@ export default function Admin() {
 }
 
 function Dashboard() {
-  const [sezione, setSezione] = useState('riepilogo')
+  const [sezione, setSezione] = useState('panoramica')
   // I pallini con i numeri accanto a Segnalazioni e Messaggi
   const { data: numeri } = useQuery({ queryKey: ['admin', 'riepilogo'], queryFn: api.riepilogo })
   const titolo = SEZIONI.find(([chiave]) => chiave === sezione)[1]
@@ -36,16 +37,22 @@ function Dashboard() {
   return (
     <main className={styles.pagina}>
       <nav className={styles.schede} aria-label="Dashboard">
-        {SEZIONI.map(([chiave, nome, conto]) => (
+        <p className={styles.marchio}>Dashboard</p>
+        {SEZIONI.map(([chiave, nome, disegno, conto]) => (
           <button key={chiave} type="button" className={styles.voce} aria-current={sezione === chiave} onClick={() => setSezione(chiave)}>
-            {nome}
+            <span className={styles.nomeVoce}>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d={disegno} />
+              </svg>
+              {nome}
+            </span>
             {numeri?.[conto] > 0 && <span className={styles.conto}>{numeri[conto]}</span>}
           </button>
         ))}
       </nav>
       <div>
         <h1>{titolo}</h1>
-        {sezione === 'riepilogo' && <Riepilogo vai={setSezione} />}
+        {sezione === 'panoramica' && <Panoramica vai={setSezione} />}
         {sezione === 'segnalazioni' && <Segnalazioni />}
         {sezione === 'messaggi' && <Messaggi />}
         {sezione === 'eventi' && <Eventi />}

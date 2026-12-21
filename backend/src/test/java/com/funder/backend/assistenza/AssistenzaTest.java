@@ -55,6 +55,8 @@ class AssistenzaTest {
             mvc.perform(post("/api/admin/messaggi/" + id + "/risposta").with(user(String.valueOf(capo.getId())).roles("ADMIN")).with(csrf())
                     .contentType(MediaType.APPLICATION_JSON).content(risposta)).andExpect(status().is(atteso));
         }
+        mvc.perform(get("/api/admin/statistiche?giorni=7").with(user(String.valueOf(capo.getId())).roles("ADMIN")))
+                .andExpect(jsonPath("$.serie.length()").value(7)).andExpect(jsonPath("$.precedente.utenti").isNumber());
         mvc.perform(get("/api/admin/riepilogo").with(user(String.valueOf(capo.getId())).roles("ADMIN"))).andExpect(jsonPath("$.utenti").isNumber());
     }
 

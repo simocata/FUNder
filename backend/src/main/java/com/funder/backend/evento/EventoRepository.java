@@ -64,5 +64,14 @@ public interface EventoRepository extends JpaRepository<Evento, Long>, JpaSpecif
 
     @Modifying
     @Query("update Evento e set e.visite = e.visite + 1 where e.id = :id and e.visibile = true")
-    void contaVisita(long id);
+    int contaVisita(long id);
+
+    /** La stessa visita nel conto del giorno (ora italiana), per i grafici dell'admin. */
+    @Modifying
+    @Query(value = """
+            insert into visita_giorno (evento_id, giorno, conteggio)
+            values (:eventoId, (now() at time zone 'Europe/Rome')::date, 1)
+            on conflict (evento_id, giorno) do update set conteggio = visita_giorno.conteggio + 1
+            """, nativeQuery = true)
+    void contaVisitaDiOggi(long eventoId);
 }

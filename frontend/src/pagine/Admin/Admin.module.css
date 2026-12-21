@@ -4,7 +4,7 @@
   grid-template-columns: 220px minmax(0, 1fr);
   gap: 24px;
   align-items: start;
-  max-width: 1150px;
+  max-width: 1250px;
   margin: 0 auto;
   padding: 24px 16px;
 }
@@ -13,7 +13,21 @@
   margin-top: 0;
 }
 
+.marchio {
+  margin: 4px 14px 8px;
+  font-family: var(--titoli);
+  font-weight: 700;
+}
+
+.nomeVoce {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
 .schede {
+  position: sticky;
+  top: 140px;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -62,45 +76,6 @@
 .voce[aria-current='true'] .conto {
   background: var(--su-accento);
   color: var(--accento);
-}
-
-.numeri {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 12px;
-  padding: 0;
-  list-style: none;
-}
-
-.numero {
-  display: grid;
-  gap: 4px;
-  width: 100%;
-  height: 100%;
-  padding: 18px;
-  text-align: left;
-  background: var(--superficie);
-  border: 1px solid var(--bordo);
-  border-radius: var(--raggio-grande);
-  color: var(--testo);
-  font: inherit;
-}
-
-button.numero {
-  cursor: pointer;
-}
-
-button.numero:hover {
-  border-color: var(--accento);
-}
-
-.numero strong {
-  font-family: var(--titoli);
-  font-size: 2rem;
-}
-
-.numero span {
-  color: var(--testo-tenue);
 }
 
 .citazione {
@@ -251,8 +226,13 @@ button.numero:hover {
   }
 
   .schede {
+    position: static;
     flex-direction: row;
     overflow-x: auto;
+  }
+
+  .marchio {
+    display: none;
   }
 
   .riga {

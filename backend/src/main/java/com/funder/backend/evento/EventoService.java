@@ -244,8 +244,8 @@ public class EventoService {
     /** Una visita in più alla pagina dell'evento. Chi lo organizza non si conta. */
     @Transactional
     public void visita(long id, Long chiGuarda) {
-        if (!èDi(trova(id), chiGuarda)) {
-            eventoRepository.contaVisita(id);
+        if (!èDi(trova(id), chiGuarda) && eventoRepository.contaVisita(id) > 0) {
+            eventoRepository.contaVisitaDiOggi(id);
         }
     }
 
