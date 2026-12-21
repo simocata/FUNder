@@ -1,0 +1,34 @@
+.segnala {
+  margin-top: 16px;
+  font-size: 0.93rem;
+}
+
+.segnala summary {
+  min-height: 44px;
+  align-content: center;
+  color: var(--testo-tenue);
+  cursor: pointer;
+}
+
+.segnala form {
+  display: grid;
+  gap: 10px;
+}
+
+.segnala label {
+  display: grid;
+  gap: 4px;
+  font-weight: 600;
+}
+
+.segnala select,
+.segnala textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--bordo);
+  border-radius: 8px;
+  background: var(--superficie);
+  color: var(--testo);
+  font: inherit;
+}

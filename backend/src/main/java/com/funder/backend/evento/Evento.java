@@ -28,6 +28,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.BatchSize;
+import org.hibernate.annotations.Formula;
 
 /**
  * Un evento (tabella "evento", V4__categorie_ed_eventi.sql). Come per Account,
@@ -62,6 +63,15 @@ public class Evento {
 
     private String linkEsterno;
     private boolean visibile = true;
+    private boolean postiLimitati;
+
+    // Le visite le aumenta solo il database (vedi EventoRepository.contaVisita): salvando l'evento non si toccano
+    @Column(insertable = false, updatable = false)
+    private long visite;
+
+    // Quante persone hanno messo il cuore: si conta mentre si legge l'evento
+    @Formula("(select count(*) from preferito p where p.evento_id = id)")
+    private long cuori;
 
     @Column(nullable = false, updatable = false)
     private Instant creatoIl = Instant.now();

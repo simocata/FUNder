@@ -11,3 +11,10 @@ export const sospendi = (id, sospeso) => patch(`/api/admin/utenti/${id}/sospensi
 export const categorie = () => get('/api/admin/categorie')
 export const creaCategoria = (nome) => post('/api/admin/categorie', { nome })
 export const attivaCategoria = (id, attiva) => patch(`/api/admin/categorie/${id}`, { attiva })
+
+export const riepilogo = () => get('/api/admin/riepilogo')
+export const segnalazioni = () => get('/api/admin/segnalazioni')
+export const risolviSegnalazione = (id) => post(`/api/admin/segnalazioni/${id}/risolta`)
+export const messaggi = () => get('/api/admin/messaggi')
+export const rispondi = (id, testo) => post(`/api/admin/messaggi/${id}/risposta`, { testo })
+export const statistiche = (giorni) => get(`/api/admin/statistiche?giorni=${giorni}`)

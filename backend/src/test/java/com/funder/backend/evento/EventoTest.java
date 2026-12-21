@@ -47,6 +47,7 @@ import org.springframework.transaction.annotation.Transactional;
 class EventoTest {
 
     @Autowired MockMvc mvc;
+    @Autowired jakarta.persistence.EntityManager em;
     @Autowired ObjectMapper json;
     @Autowired AccountRepository accountRepository;
     @Autowired CategoriaRepository categoriaRepository;
@@ -402,5 +403,33 @@ class EventoTest {
         // La regola sta nel database (ON DELETE CASCADE): la proviamo con una cancellazione diretta
         jdbc.update("delete from account where id = ?", mario.getId());
         assertThat(jdbc.queryForObject("select count(*) from evento where id = ?", Integer.class, id)).isZero();
+    }
+
+    @Test
+    void cuoreVisiteEPostiLimitati() throws Exception {
+        Map<String, Object> corpo = evento("Con pochi posti");
+        corpo.put("postiLimitati", true);
+        long id = pubblicaOk(mario, corpo);
+        var comeLucia = user(String.valueOf(lucia.getId())).roles("UTENTE");
+
+        // Due clic sul cuore contano uno; senza accesso non si può
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/eventi/" + id + "/preferito")
+                    .with(comeLucia).with(csrf())).andExpect(status().isNoContent());
+        }
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/eventi/" + id + "/preferito")
+                .with(csrf())).andExpect(status().isUnauthorized());
+        // Anche un visitatore fa contare la visita (il limite di una ogni mezz'ora nei test è spento)
+        mvc.perform(post("/api/eventi/" + id + "/visita").with(csrf())).andExpect(status().isNoContent());
+        em.flush();
+        em.clear();
+
+        mvc.perform(get("/api/eventi/" + id)).andExpect(jsonPath("$.postiLimitati").value(true))
+                .andExpect(jsonPath("$.cuori").value(1)).andExpect(jsonPath("$.visite").value(1));
+        mvc.perform(get("/api/me/preferiti").with(comeLucia)).andExpect(jsonPath("$.contenuto[0].id").value(id));
+        mvc.perform(get("/api/me/preferiti/id").with(comeLucia)).andExpect(jsonPath("$[0]").value(id));
+
+        mvc.perform(delete("/api/eventi/" + id + "/preferito").with(comeLucia).with(csrf())).andExpect(status().isNoContent());
+        mvc.perform(get("/api/me/preferiti").with(comeLucia)).andExpect(jsonPath("$.totaleElementi").value(0));
     }
 }

@@ -13,13 +13,16 @@ import DettaglioEvento from './pagine/DettaglioEvento/DettaglioEvento.jsx'
 import Home from './pagine/Home/Home.jsx'
 import IMieiEventi from './pagine/IMieiEventi/IMieiEventi.jsx'
 import Admin from './pagine/Admin/Admin.jsx'
+import Assistenza from './pagine/Assistenza/Assistenza.jsx'
 import CompletaRegistrazione from './pagine/CompletaRegistrazione/CompletaRegistrazione.jsx'
 import Impostazioni from './pagine/Impostazioni/Impostazioni.jsx'
 import ModuloEvento from './pagine/ModuloEvento/ModuloEvento.jsx'
 import NonTrovata from './pagine/NonTrovata/NonTrovata.jsx'
 import PasswordDimenticata from './pagine/PasswordDimenticata/PasswordDimenticata.jsx'
 import Profilo from './pagine/Profilo/Profilo.jsx'
+import Preferiti from './pagine/Preferiti/Preferiti.jsx'
 import Privacy from './pagine/Privacy/Privacy.jsx'
+import Sezione from './pagine/Sezione/Sezione.jsx'
 import Registrati from './pagine/Registrati/Registrati.jsx'
 import ReimpostaPassword from './pagine/ReimpostaPassword/ReimpostaPassword.jsx'
 import Termini from './pagine/Termini/Termini.jsx'
@@ -34,11 +37,13 @@ const router = createBrowserRouter([
     children: [
       { path: '/', element: <Home /> },
       { path: '/eventi/:id', element: <DettaglioEvento /> },
+      { path: '/sezione/:nome', element: <Sezione /> },
       { path: '/accedi', element: <Accedi /> },
       { path: '/registrati', element: <Registrati /> },
       { path: '/verifica-email', element: <VerificaEmail /> },
       { path: '/password-dimenticata', element: <PasswordDimenticata /> },
       { path: '/reimposta-password', element: <ReimpostaPassword /> },
+      { path: '/assistenza', element: <Assistenza /> },
       { path: '/privacy', element: <Privacy /> },
       { path: '/termini', element: <Termini /> },
       // Pagine per chi è loggato (i visitatori vengono mandati al login)
@@ -48,6 +53,7 @@ const router = createBrowserRouter([
           { path: '/eventi/nuovo', element: <ModuloEvento /> },
           { path: '/eventi/:id/modifica', element: <ModuloEvento /> },
           { path: '/i-miei-eventi', element: <IMieiEventi /> },
+          { path: '/preferiti', element: <Preferiti /> },
           { path: '/impostazioni', element: <Impostazioni /> },
           { path: '/admin', element: <Admin /> },
         ],
