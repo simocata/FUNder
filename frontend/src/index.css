@@ -1,7 +1,7 @@
 /* Stile di base: colori, caratteri e controlli comuni. Il resto sta nei file .module.css. */
 
 :root {
-  /* Tema unico, scuro: viola notte con il corallo per tutto ciò che si tocca */
+  /* Tema di partenza, scuro: viola notte con il corallo per tutto ciò che si tocca */
   --inchiostro: #140a1f;
   --testo: #f7f1ff;
   --testo-tenue: #b9a9cc;
@@ -31,6 +31,26 @@
   background: var(--sfondo);
   color-scheme: dark;
   -webkit-font-smoothing: antialiased;
+}
+
+/* Tema chiaro, scelto con l'interruttore in alto. Il corallo è più scuro perché si legga sul bianco. */
+:root[data-tema='chiaro'] {
+  --inchiostro: #1f1030;
+  --testo: #1f1030;
+  --testo-tenue: #5f4f73;
+  --sfondo: #faf7fd;
+  --superficie: #ffffff;
+  --bordo: #e4daef;
+  --accento: #cc1f47;
+  --accento-forte: #a8153a;
+  --accento-tenue: #ffe8ed;
+  --su-accento: #ffffff;
+  --errore: #b3261e;
+  --errore-sfondo: #fde8e6;
+  --successo: #17622f;
+  --successo-sfondo: #e3f5e9;
+  --ombra: 0 24px 48px -28px rgb(31 16 48 / 35%);
+  color-scheme: light;
 }
 
 *,
