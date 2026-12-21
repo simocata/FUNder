@@ -20,6 +20,16 @@ export function giornoEMese(iso) {
   }
 }
 
+// "stasera", "domani", altrimenti il giorno: per l'evento in primo piano
+export function quandoInBreve(iso, adesso = new Date()) {
+  const data = new Date(iso)
+  const domani = new Date(adesso)
+  domani.setDate(adesso.getDate() + 1)
+  if (data.toDateString() === adesso.toDateString()) return data.getHours() >= 17 ? 'stasera' : 'oggi'
+  if (data.toDateString() === domani.toDateString()) return 'domani'
+  return new Intl.DateTimeFormat('it-IT', { weekday: 'long', day: 'numeric', month: 'long' }).format(data)
+}
+
 export function formattaPrezzo(prezzo) {
   const numero = Number(prezzo)
   if (numero === 0) return 'Gratis'

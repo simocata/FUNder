@@ -4,31 +4,9 @@
   padding: 24px 16px 0;
 }
 
-/* La fascia notturna in cima alla home: occupa tutta la larghezza */
-.fascia {
-  background: radial-gradient(120% 140% at 85% 0%, #5b2be0 0%, transparent 55%), var(--inchiostro);
-  color: #fff;
-  padding: 56px max(16px, (100% - 1120px) / 2) 48px;
-}
-
-.fascia h1 {
-  max-width: 14ch;
-  margin: 0 0 12px;
-  font-size: clamp(2.4rem, 6.5vw, 4.25rem);
-  font-weight: 800;
-  letter-spacing: -0.035em;
-  line-height: 1.02;
-}
-
-.fascia p {
-  max-width: 46ch;
-  margin: 0 0 24px;
-  color: #d9d4f5;
-  font-size: 1.1rem;
-}
-
-.fascia .vicino p {
+.vicino p {
   margin: 0;
+  color: #fff;
 }
 
 .titolo {
@@ -185,7 +163,7 @@
   opacity: 1;
 }
 
-.fascia :focus-visible {
+.vicino :focus-visible {
   outline-color: var(--lampadina);
 }
 
@@ -197,12 +175,6 @@
   clip-path: inset(50%);
 }
 
-@media (max-width: 600px) {
-  .fascia {
-    padding-top: 32px;
-    padding-bottom: 28px;
-  }
-}
 
 @media (min-width: 900px) {
   .chip {

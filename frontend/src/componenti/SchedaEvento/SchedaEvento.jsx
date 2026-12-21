@@ -10,7 +10,9 @@ export default function SchedaEvento({ evento, mostraStato = false }) {
       <Link to={`/eventi/${evento.id}`} className={styles.link}>
         <div className={styles.media}>
           {evento.foto[0] && (
-            <img src={evento.foto[0].miniatura} alt="" width="400" height="267" loading="lazy" className={styles.copertina} />
+            <div className={styles.ritaglio}>
+              <img src={evento.foto[0].miniatura} alt="" width="400" height="267" loading="lazy" className={styles.copertina} />
+            </div>
           )}
           {/* Ripete la data scritta sotto: per chi usa un lettore di schermo è nascosta */}
           <div className={styles.data} aria-hidden="true">

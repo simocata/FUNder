@@ -5,12 +5,16 @@
   border: 1px solid var(--bordo);
   border-radius: var(--raggio-grande);
   overflow: hidden;
-  transition: box-shadow 0.15s, border-color 0.15s;
+  transition:
+    box-shadow 0.25s ease-out,
+    border-color 0.25s,
+    transform 0.25s ease-out;
 }
 
 .scheda:hover {
   border-color: var(--accento);
-  box-shadow: var(--ombra);
+  box-shadow: 0 24px 40px -18px rgb(91 43 224 / 45%);
+  transform: translateY(-6px);
 }
 
 .link {
@@ -37,6 +41,18 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
+  transition: transform 0.4s ease-out;
+}
+
+/* Il ritaglio tiene l'ingrandimento dentro la foto, lasciando uscire il calendario */
+.ritaglio {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.scheda:hover .copertina {
+  transform: scale(1.07);
 }
 
 /* Il foglietto di calendario: il giorno si legge a colpo d'occhio */

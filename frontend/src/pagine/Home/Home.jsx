@@ -8,6 +8,7 @@ import * as apiProfili from '../../api/profili.js'
 import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
 import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
 import SchedaEvento from '../../componenti/SchedaEvento/SchedaEvento.jsx'
+import Vetrina from '../../componenti/Vetrina/Vetrina.jsx'
 import { intervalloQuando } from '../../utilita/date.js'
 import styles from './Home.module.css'
 
@@ -104,9 +105,7 @@ export default function Home() {
 
   return (
     <main>
-      <div className={styles.fascia}>
-        <h1>Cosa facciamo stasera?</h1>
-        <p>Concerti, mercatini, aperitivi: scopri cosa succede vicino a te.</p>
+      <Vetrina>
         <div className={styles.vicino}>
           {vicino ? (
             <p>
@@ -149,7 +148,7 @@ export default function Home() {
           )}
           {messaggioPosizione && <p role="status">{messaggioPosizione}</p>}
         </div>
-      </div>
+      </Vetrina>
       <div className={styles.pagina}>
       {utente && !utente.emailVerificata && (
         <p role="status" className={styles.avviso}>
