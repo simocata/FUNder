@@ -3,7 +3,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import * as api from '../../api/auth.js'
 import * as apiEventi from '../../api/eventi.js'
-import { cercaLuogo } from '../../api/geocodifica.js'
+import { cercaLuogo, cittaDi } from '../../api/geocodifica.js'
 import * as apiProfili from '../../api/profili.js'
 import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
 import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
@@ -30,7 +30,7 @@ export default function Home() {
   const { data: categorie } = useQuery({ queryKey: ['categorie'], queryFn: apiEventi.categorie, staleTime: 5 * 60_000 })
 
   const { data, isPending, isError, isFetching, refetch } = useQuery({
-    queryKey: ['eventi', { categorieScelte, prezzo, quando, pagina, vicino, raggio }],
+    queryKey: ['eventi', { categorieScelte, prezzo, quando, pagina, lat: vicino?.lat, lng: vicino?.lng, raggio }],
     queryFn: () =>
       apiEventi.cercaEventi({
         categorie: categorieScelte,
@@ -66,8 +66,13 @@ export default function Home() {
     setMessaggioPosizione('Cerco la tua posizione…')
     navigator.geolocation.getCurrentPosition(
       (p) => {
-        cambia(setVicino)({ lat: p.coords.latitude, lng: p.coords.longitude, etichetta: 'la tua posizione' })
+        const { latitude: lat, longitude: lng } = p.coords
+        cambia(setVicino)({ lat, lng, etichetta: 'la tua posizione' })
         setMessaggioPosizione('')
+        // Appena si sa il nome della città prende il posto di "la tua posizione"; se non si sa, pazienza
+        cittaDi(lat, lng)
+          .then(({ nome }) => setVicino((v) => (v?.lat === lat && v?.lng === lng ? { ...v, etichetta: nome } : v)))
+          .catch(() => {})
       },
       () => setMessaggioPosizione('Non riesco a leggere la tua posizione: scrivi una città qui sotto.'),
     )

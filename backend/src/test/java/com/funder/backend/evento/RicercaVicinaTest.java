@@ -49,6 +49,14 @@ class RicercaVicinaTest {
     @MockitoBean com.funder.backend.geocodifica.Suggeritore suggeritore;
 
     @Test
+    void dallaPosizioneAllaCitta() throws Exception {
+        when(geocoder.citta(45.46, 9.19)).thenReturn(Optional.of("Milano"));
+        mvc.perform(get("/api/geocodifica/citta?lat=45.46&lng=9.19")).andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.nome").value("Milano"));
+        mvc.perform(get("/api/geocodifica/citta?lat=120&lng=9.19")).andExpect(status().isBadRequest());
+    }
+
+    @Test
     void iSuggerimentiSonoSoloPerChiECollegato() throws Exception {
         mvc.perform(get("/api/geocodifica/suggerimenti?q=Duomo")).andExpect(status().isUnauthorized());
     }

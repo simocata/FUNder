@@ -41,4 +41,19 @@ public class GeocodificaController {
         limitatore.consuma(Limitatore.Regola.SUGGERIMENTI_LUOGHI, richiesta.getRemoteAddr());
         return suggeritore.suggerisci(pulito);
     }
+
+    /** "In che città sono?", per la frase "Eventi entro 25 km da Milano". Pubblico come la ricerca. */
+    @GetMapping("/citta")
+    public Citta citta(@RequestParam("lat") double latitudine, @RequestParam("lng") double longitudine,
+                       HttpServletRequest richiesta) {
+        if (!(Math.abs(latitudine) <= 90 && Math.abs(longitudine) <= 180)) {
+            throw ErroreApplicazione.datiNonValidi("POSIZIONE_NON_VALIDA", "Posizione non valida", "lat");
+        }
+        limitatore.consuma(Limitatore.Regola.RICERCA_LUOGHI, richiesta.getRemoteAddr());
+        return geocoder.citta(latitudine, longitudine).map(Citta::new).orElseThrow(() ->
+                ErroreApplicazione.nonTrovato("LUOGO_NON_TROVATO", "Non so in che città sei"));
+    }
+
+    public record Citta(String nome) {
+    }
 }
