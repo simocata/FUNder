@@ -6,9 +6,15 @@ import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
 import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
 import NonTrovata from '../NonTrovata/NonTrovata.jsx'
 import { formattaDataOra } from '../../utilita/date.js'
+import Messaggi from './Messaggi.jsx'
+import Riepilogo from './Riepilogo.jsx'
+import Segnalazioni from './Segnalazioni.jsx'
 import styles from './Admin.module.css'
 
 const SEZIONI = [
+  ['riepilogo', 'Riepilogo'],
+  ['segnalazioni', 'Segnalazioni', 'segnalazioniAperte'],
+  ['messaggi', 'Messaggi', 'messaggiDaLeggere'],
   ['eventi', 'Eventi'],
   ['utenti', 'Utenti'],
   ['categorie', 'Categorie'],
@@ -18,26 +24,34 @@ const SEZIONI = [
 // (il vero blocco però è nel backend: qui è solo cortesia).
 export default function Admin() {
   const { utente } = useAutenticazione()
-  const [sezione, setSezione] = useState('eventi')
-  if (utente?.ruolo !== 'ADMIN') return <NonTrovata />
+  return utente?.ruolo === 'ADMIN' ? <Dashboard /> : <NonTrovata />
+}
+
+function Dashboard() {
+  const [sezione, setSezione] = useState('riepilogo')
+  // I pallini con i numeri accanto a Segnalazioni e Messaggi
+  const { data: numeri } = useQuery({ queryKey: ['admin', 'riepilogo'], queryFn: api.riepilogo })
+  const titolo = SEZIONI.find(([chiave]) => chiave === sezione)[1]
+
   return (
     <main className={styles.pagina}>
-      <h1>Amministrazione</h1>
-      <nav className={styles.schede} aria-label="Sezioni">
-        {SEZIONI.map(([chiave, nome]) => (
-          <Pulsante
-            key={chiave}
-            variante={sezione === chiave ? 'primario' : 'secondario'}
-            aria-pressed={sezione === chiave}
-            onClick={() => setSezione(chiave)}
-          >
+      <nav className={styles.schede} aria-label="Dashboard">
+        {SEZIONI.map(([chiave, nome, conto]) => (
+          <button key={chiave} type="button" className={styles.voce} aria-current={sezione === chiave} onClick={() => setSezione(chiave)}>
             {nome}
-          </Pulsante>
+            {numeri?.[conto] > 0 && <span className={styles.conto}>{numeri[conto]}</span>}
+          </button>
         ))}
       </nav>
-      {sezione === 'eventi' && <Eventi />}
-      {sezione === 'utenti' && <Utenti />}
-      {sezione === 'categorie' && <Categorie />}
+      <div>
+        <h1>{titolo}</h1>
+        {sezione === 'riepilogo' && <Riepilogo vai={setSezione} />}
+        {sezione === 'segnalazioni' && <Segnalazioni />}
+        {sezione === 'messaggi' && <Messaggi />}
+        {sezione === 'eventi' && <Eventi />}
+        {sezione === 'utenti' && <Utenti />}
+        {sezione === 'categorie' && <Categorie />}
+      </div>
     </main>
   )
 }

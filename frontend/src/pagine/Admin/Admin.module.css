@@ -1,13 +1,185 @@
+/* Dashboard: menu a sinistra, contenuto a destra */
 .pagina {
-  padding: 24px 16px;
-  max-width: 900px;
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+  max-width: 1150px;
   margin: 0 auto;
+  padding: 24px 16px;
+}
+
+.pagina h1 {
+  margin-top: 0;
 }
 
 .schede {
   display: flex;
-  gap: 8px;
-  margin-bottom: 16px;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px;
+  background: var(--superficie);
+  border: 1px solid var(--bordo);
+  border-radius: var(--raggio-grande);
+}
+
+.voce {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--raggio);
+  background: none;
+  color: var(--testo);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.voce:hover {
+  background: var(--accento-tenue);
+}
+
+.voce[aria-current='true'] {
+  background: var(--accento);
+  color: var(--su-accento);
+}
+
+.conto {
+  min-width: 24px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--accento);
+  color: var(--su-accento);
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+.voce[aria-current='true'] .conto {
+  background: var(--su-accento);
+  color: var(--accento);
+}
+
+.numeri {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.numero {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  padding: 18px;
+  text-align: left;
+  background: var(--superficie);
+  border: 1px solid var(--bordo);
+  border-radius: var(--raggio-grande);
+  color: var(--testo);
+  font: inherit;
+}
+
+button.numero {
+  cursor: pointer;
+}
+
+button.numero:hover {
+  border-color: var(--accento);
+}
+
+.numero strong {
+  font-family: var(--titoli);
+  font-size: 2rem;
+}
+
+.numero span {
+  color: var(--testo-tenue);
+}
+
+.citazione {
+  margin: 6px 0;
+  white-space: pre-wrap;
+}
+
+.posta {
+  display: grid;
+  grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.elencoPosta {
+  display: grid;
+  gap: 6px;
+  max-height: 70vh;
+  padding: 0;
+  margin: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.mail {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  padding: 10px 12px;
+  text-align: left;
+  background: var(--superficie);
+  border: 1px solid var(--bordo);
+  border-radius: var(--raggio);
+  color: var(--testo);
+  font: inherit;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.mail span {
+  font-size: 0.85rem;
+  color: var(--testo-tenue);
+}
+
+.mail[aria-current='true'] {
+  border-color: var(--accento);
+  background: var(--accento-tenue);
+}
+
+.lettura {
+  padding: 18px;
+  background: var(--superficie);
+  border: 1px solid var(--bordo);
+  border-radius: var(--raggio-grande);
+  overflow-wrap: anywhere;
+}
+
+.lettura h2 {
+  margin-top: 0;
+}
+
+.corpoMail {
+  white-space: pre-wrap;
+}
+
+.lettura form {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+
+.lettura textarea {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid var(--bordo);
+  border-radius: 8px;
+  background: var(--superficie);
+  color: var(--testo);
+  font: inherit;
 }
 
 .righe {
@@ -70,4 +242,24 @@
   align-items: center;
   justify-content: center;
   gap: 12px;
+}
+
+@media (max-width: 800px) {
+  .pagina,
+  .posta {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .schede {
+    flex-direction: row;
+    overflow-x: auto;
+  }
+
+  .riga {
+    flex-wrap: wrap;
+  }
+
+  .testo {
+    flex-basis: 100%;
+  }
 }

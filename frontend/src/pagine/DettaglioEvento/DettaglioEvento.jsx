@@ -6,6 +6,7 @@ import * as api from '../../api/eventi.js'
 import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
 import Cuore from '../../componenti/Cuore/Cuore.jsx'
 import Statistiche from '../../componenti/Cuore/Statistiche.jsx'
+import Segnala from '../../componenti/Segnala/Segnala.jsx'
 import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
 import { formattaDataOra, formattaPrezzo } from '../../utilita/date.js'
 import styles from './DettaglioEvento.module.css'
@@ -149,6 +150,7 @@ export default function DettaglioEvento() {
               </Pulsante>
             </div>
           )}
+          {!mio && <Segnala idEvento={evento.id} />}
         </aside>
       </div>
       {errore && (

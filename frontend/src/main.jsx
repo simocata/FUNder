@@ -13,6 +13,7 @@ import DettaglioEvento from './pagine/DettaglioEvento/DettaglioEvento.jsx'
 import Home from './pagine/Home/Home.jsx'
 import IMieiEventi from './pagine/IMieiEventi/IMieiEventi.jsx'
 import Admin from './pagine/Admin/Admin.jsx'
+import Assistenza from './pagine/Assistenza/Assistenza.jsx'
 import CompletaRegistrazione from './pagine/CompletaRegistrazione/CompletaRegistrazione.jsx'
 import Impostazioni from './pagine/Impostazioni/Impostazioni.jsx'
 import ModuloEvento from './pagine/ModuloEvento/ModuloEvento.jsx'
@@ -42,6 +43,7 @@ const router = createBrowserRouter([
       { path: '/verifica-email', element: <VerificaEmail /> },
       { path: '/password-dimenticata', element: <PasswordDimenticata /> },
       { path: '/reimposta-password', element: <ReimpostaPassword /> },
+      { path: '/assistenza', element: <Assistenza /> },
       { path: '/privacy', element: <Privacy /> },
       { path: '/termini', element: <Termini /> },
       // Pagine per chi è loggato (i visitatori vengono mandati al login)
