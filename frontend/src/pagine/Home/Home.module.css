@@ -6,7 +6,7 @@
 
 .vicino p {
   margin: 0;
-  color: #fff;
+  color: var(--testo);
 }
 
 .titolo {
@@ -137,8 +137,9 @@
   font: inherit;
   padding: 6px 14px;
   border-radius: var(--raggio);
-  background: rgb(255 255 255 / 16%);
-  color: #fff;
+  border: 1px solid var(--bordo);
+  background: var(--superficie);
+  color: var(--testo);
   cursor: pointer;
 }
 
@@ -163,8 +164,13 @@
   opacity: 1;
 }
 
+/* Sulla fascia chiara la casella bianca ha bisogno di un contorno */
+:root[data-tema='chiaro'] .cittaForm input {
+  border-color: var(--bordo);
+}
+
 .vicino :focus-visible {
-  outline-color: var(--lampadina);
+  outline-color: var(--accento);
 }
 
 .nascostoAgliOcchi {

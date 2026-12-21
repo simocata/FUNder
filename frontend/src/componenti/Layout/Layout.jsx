@@ -1,5 +1,6 @@
 import { Link, Navigate, Outlet, useLocation, ScrollRestoration } from 'react-router'
 import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
+import InterruttoreTema from '../InterruttoreTema/InterruttoreTema.jsx'
 import Piede from '../Piede/Piede.jsx'
 import Pulsante from '../Pulsante/Pulsante.jsx'
 import styles from './Layout.module.css'
@@ -45,6 +46,7 @@ export default function Layout() {
               </Link>
             </>
           )}
+          <InterruttoreTema />
         </nav>
       </header>
       <Outlet />
