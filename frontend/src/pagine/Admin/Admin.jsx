@@ -144,7 +144,11 @@ function Utenti() {
     onSuccess: () => {
       setErrore(null)
       queryClient.invalidateQueries({ queryKey: ['admin', 'utenti'] })
+      // Gli eventi di un sospeso spariscono dagli elenchi: si ricaricano
       queryClient.invalidateQueries({ queryKey: ['profilo'] })
+      queryClient.invalidateQueries({ queryKey: ['eventi'] })
+      queryClient.invalidateQueries({ queryKey: ['eventiProfilo'] })
+      queryClient.invalidateQueries({ queryKey: ['evento'] })
     },
     onError: (e) => setErrore(e.message),
   })
@@ -188,7 +192,7 @@ function Utenti() {
                 variante="secondario"
                 disabled={sospendi.isPending}
                 onClick={() => {
-                  if (u.sospeso || window.confirm(`Sospendere @${u.username}? Verrà disconnesso e non potrà più accedere.`))
+                  if (u.sospeso || window.confirm(`Sospendere ${u.username ? '@' + u.username : u.email}? Verrà disconnesso e non potrà più accedere.`))
                     sospendi.mutate({ id: u.id, sospeso: !u.sospeso })
                 }}
               >

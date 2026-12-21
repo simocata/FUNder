@@ -38,9 +38,10 @@ export function intervalloQuando(scelta, adesso = new Date()) {
     return d
   }
   if (scelta === 'stasera') {
-    const domani = new Date(adesso)
-    domani.setDate(domani.getDate() + 1)
-    return { dal: adesso, al: alle(domani, 4) }
+    const fine = new Date(adesso)
+    // Prima delle 4 la "serata" è ancora quella di ieri: finisce alle 4 di stamattina
+    if (adesso.getHours() >= 4) fine.setDate(fine.getDate() + 1)
+    return { dal: adesso, al: alle(fine, 4) }
   }
   if (scelta === 'weekend') {
     const giorno = adesso.getDay() // 0 = domenica ... 6 = sabato

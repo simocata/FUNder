@@ -6,6 +6,8 @@
 //  - aggiunge il timbro CSRF (copiato dal cookie XSRF-TOKEN) alle richieste che cambiano qualcosa;
 //  - trasforma gli errori del backend ({codice, messaggio, campo}) in un ErroreApi leggibile.
 
+export const SESSIONE_FINITA = 'funder:sessione-finita'
+
 export class ErroreApi extends Error {
   constructor(stato, codice, messaggio, campo = null) {
     super(messaggio)
@@ -66,6 +68,10 @@ async function invia(metodo, indirizzo, corpo, giaRiprovato = false) {
     if (dati?.codice === 'CSRF_NON_VALIDO' && !giaRiprovato) {
       document.cookie = 'XSRF-TOKEN=; Max-Age=0; path=/'
       return invia(metodo, indirizzo, corpo, true)
+    }
+    // La sessione è finita (scaduta, account sospeso...): il sito deve smettere di mostrarti come loggato
+    if (dati?.codice === 'NON_AUTENTICATO' || dati?.codice === 'SESSIONE_NON_VALIDA') {
+      window.dispatchEvent(new Event(SESSIONE_FINITA))
     }
     throw new ErroreApi(
       risposta.status,
