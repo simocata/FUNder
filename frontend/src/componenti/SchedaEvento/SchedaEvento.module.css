@@ -13,7 +13,7 @@
 
 .scheda:hover {
   border-color: var(--accento);
-  box-shadow: 0 24px 40px -18px rgb(91 43 224 / 45%);
+  box-shadow: 0 24px 40px -18px rgb(255 77 109 / 35%);
   transform: translateY(-6px);
 }
 
@@ -65,8 +65,8 @@
   display: grid;
   justify-items: center;
   line-height: 1;
-  background: var(--lampadina);
-  color: #17123a;
+  background: var(--accento);
+  color: var(--su-accento);
   border-radius: var(--raggio);
   font-family: var(--titoli);
 }
@@ -135,4 +135,27 @@
   background: var(--errore-sfondo);
   color: var(--errore);
   font-size: 0.8rem;
+}
+
+.scheda:active {
+  transform: scale(0.99);
+}
+
+/* Le schede entrano mentre scorri (dove il browser lo sa fare) */
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .scheda {
+      animation: entra-scorrendo linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 60%;
+    }
+  }
+}
+
+@keyframes entra-scorrendo {
+  from {
+    opacity: 0.15;
+    scale: 0.9;
+    translate: 0 50px;
+  }
 }

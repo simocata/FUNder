@@ -61,18 +61,10 @@
   font-weight: 600;
 }
 
-.piede {
-  display: flex;
-  justify-content: center;
-  gap: 24px;
-  margin-top: 56px;
-  padding: 24px 16px;
-  border-top: 1px solid var(--bordo);
-  font-size: 0.9rem;
-}
-
-.piede a {
-  color: var(--testo-tenue);
+/* Passandoci sopra la scritta resta leggibile (senza questa regola prendeva il colore dello sfondo) */
+.menu .registrati:hover {
+  background: var(--accento-forte);
+  color: var(--su-accento);
 }
 
 /* Telefono: le voci di chi è collegato stanno su una riga sotto il logo */
@@ -84,6 +76,14 @@
 
   .menu button {
     padding: 4px 10px;
-    min-height: 36px;
+    min-height: 44px;
   }
+}
+
+/* Zone da toccare comode: almeno 44px di altezza */
+.logo,
+.menu a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
 }

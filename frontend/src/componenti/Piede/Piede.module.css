@@ -1,0 +1,145 @@
+.piede {
+  --margine: max(16px, (100% - 1120px) / 2);
+  margin-top: 64px;
+}
+
+/* La fascia gialla con l'invito */
+.invito {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 56px var(--margine);
+  background: var(--lampadina);
+  color: #17123a;
+}
+
+.invito h2 {
+  margin: 0 0 8px;
+  font-size: clamp(1.9rem, 4.5vw, 2.8rem);
+  font-weight: 800;
+}
+
+.invito p {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.azione {
+  display: inline-flex;
+  align-items: center;
+  min-height: 56px;
+  padding: 0 32px;
+  border-radius: var(--raggio);
+  background: #17123a;
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 0 14px 24px -14px #17123a;
+}
+
+.azione:hover {
+  background: #2a2260;
+}
+
+.invito :focus-visible {
+  outline-color: #17123a;
+}
+
+/* Il fondo blu notte */
+.fondo {
+  padding: 56px var(--margine) 24px;
+  background: #120e2e;
+  color: #b6b1d0;
+}
+
+.fondo :focus-visible {
+  outline-color: var(--lampadina);
+}
+
+.colonne {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr;
+  gap: 32px 48px;
+}
+
+.colonne p {
+  max-width: 34ch;
+  margin: 0;
+}
+
+.colonne .marchio {
+  margin-bottom: 16px;
+  font-family: var(--titoli);
+  font-size: 1.8rem;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  color: #fff;
+}
+
+.marchio::after {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-left: 3px;
+  border-radius: 50%;
+  background: var(--lampadina);
+}
+
+.colonne nav {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.colonne h2 {
+  margin: 0 0 8px;
+  font-size: 1.1rem;
+  color: #fff;
+}
+
+.piede a:not(.azione) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #b6b1d0;
+  text-decoration: none;
+}
+
+.piede a:not(.azione):hover {
+  color: #fff;
+  text-decoration: underline;
+}
+
+.legale {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin-top: 40px;
+  padding-top: 16px;
+  border-top: 1px solid rgb(255 255 255 / 12%);
+  font-size: 0.9rem;
+}
+
+.note {
+  display: flex;
+  gap: 24px;
+}
+
+@media (max-width: 700px) {
+  .invito {
+    padding-block: 40px;
+  }
+
+  .colonne {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .colonne > div {
+    grid-column: 1 / -1;
+  }
+}
