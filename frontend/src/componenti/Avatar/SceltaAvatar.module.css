@@ -1,0 +1,60 @@
+.scelta {
+  margin-bottom: 8px;
+}
+
+.scelta summary {
+  min-height: 44px;
+  align-content: center;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.omini {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 72px));
+  gap: 12px;
+  padding: 0;
+  margin: 8px 0 16px;
+  list-style: none;
+}
+
+.omino {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 3px;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+
+.omino:hover:not(:disabled),
+.omino:focus-visible {
+  border-color: var(--accento);
+}
+
+.omino:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.omino img {
+  display: block;
+  width: 100%;
+  border-radius: 50%;
+}
+
+.iniziali {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.iniziali input {
+  width: 72px;
+  margin-left: 6px;
+  text-align: center;
+  font-weight: 700;
+}
