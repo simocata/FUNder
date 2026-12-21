@@ -1,29 +1,64 @@
 .pagina {
-  padding: 24px 16px;
-  max-width: 960px;
+  max-width: 1152px;
   margin: 0 auto;
+  padding: 24px 16px 0;
+}
+
+/* La fascia notturna in cima alla home: occupa tutta la larghezza */
+.fascia {
+  background: radial-gradient(120% 140% at 85% 0%, #5b2be0 0%, transparent 55%), var(--inchiostro);
+  color: #fff;
+  padding: 56px max(16px, (100% - 1120px) / 2) 48px;
+}
+
+.fascia h1 {
+  max-width: 14ch;
+  margin: 0 0 12px;
+  font-size: clamp(2.4rem, 6.5vw, 4.25rem);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.02;
+}
+
+.fascia p {
+  max-width: 46ch;
+  margin: 0 0 24px;
+  color: #d9d4f5;
+  font-size: 1.1rem;
+}
+
+.fascia .vicino p {
+  margin: 0;
 }
 
 .titolo {
-  margin: 0 0 8px;
-  font-size: 2rem;
+  margin: 0 0 16px;
 }
 
 .avviso {
-  padding: 12px;
-  border-radius: 8px;
+  padding: 12px 16px;
+  border-radius: var(--raggio);
   background: var(--successo-sfondo);
   color: var(--successo);
 }
 
-.azioni {
-  margin: 16px 0;
+.testata {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.testata h2 {
+  margin: 0;
 }
 
 .pubblica {
   display: inline-block;
-  padding: 10px 16px;
-  border-radius: 8px;
+  padding: 10px 18px;
+  border-radius: var(--raggio);
   background: var(--accento);
   color: var(--su-accento);
   text-decoration: none;
@@ -31,25 +66,33 @@
 }
 
 .filtri {
-  margin: 16px 0;
+  margin: 8px 0 0;
 }
 
 .chip {
   display: flex;
-  flex-wrap: wrap;
   gap: 8px;
-  margin-bottom: 12px;
+  overflow-x: auto;
+  padding: 8px 2px 12px;
+  scrollbar-width: none;
+  mask-image: linear-gradient(90deg, #000 92%, transparent);
 }
 
 .filtro {
+  flex-shrink: 0;
   font: inherit;
-  padding: 6px 14px;
-  min-height: 36px;
+  font-weight: 500;
+  padding: 7px 16px;
+  min-height: 40px;
   border: 1px solid var(--bordo);
   border-radius: 999px;
-  background: var(--sfondo);
+  background: var(--superficie);
   color: var(--testo);
   cursor: pointer;
+}
+
+.filtro:hover {
+  border-color: var(--accento);
 }
 
 .filtro[aria-pressed='true'] {
@@ -62,23 +105,28 @@
   display: flex;
   flex-wrap: wrap;
   gap: 16px;
+  font-weight: 600;
 }
 
 .selettori select {
-  font: inherit;
-  padding: 8px;
-  min-height: 36px;
+  margin-left: 6px;
+  font-weight: 400;
 }
 
 .elenco {
   display: grid;
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  gap: 20px;
   padding: 0;
-  margin: 16px 0;
+  margin: 20px 0;
 }
 
 .vuoto {
   color: var(--testo-tenue);
+  padding: 40px 16px;
+  text-align: center;
+  border: 1px dashed var(--bordo);
+  border-radius: var(--raggio-grande);
 }
 
 .errore {
@@ -90,28 +138,55 @@
   align-items: center;
   justify-content: center;
   gap: 16px;
-  margin: 16px 0;
+  margin: 24px 0;
 }
 
 .vicino {
-  margin-bottom: 12px;
+  max-width: 640px;
+}
+
+.vicino select,
+.vicino input {
+  background: #fff;
+  color: #17123a;
+}
+
+.vicino button {
+  border-color: transparent;
+}
+
+.vicino p button {
+  font: inherit;
+  padding: 6px 14px;
+  border-radius: var(--raggio);
+  background: rgb(255 255 255 / 16%);
+  color: #fff;
+  cursor: pointer;
 }
 
 .cittaForm {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  align-items: center;
+}
+
+.cittaForm label {
+  flex: 1 1 220px;
 }
 
 .cittaForm input {
-  font: inherit;
-  padding: 8px 12px;
-  min-height: 36px;
-  border: 1px solid var(--bordo);
-  border-radius: 8px;
-  background: var(--sfondo);
-  color: var(--testo);
+  width: 100%;
+  border-color: transparent;
+}
+
+.cittaForm button[type='submit'] {
+  background: var(--lampadina);
+  color: #17123a;
+  opacity: 1;
+}
+
+.fascia :focus-visible {
+  outline-color: var(--lampadina);
 }
 
 .nascostoAgliOcchi {
@@ -120,4 +195,18 @@
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
+}
+
+@media (max-width: 600px) {
+  .fascia {
+    padding-top: 32px;
+    padding-bottom: 28px;
+  }
+}
+
+@media (min-width: 900px) {
+  .chip {
+    flex-wrap: wrap;
+    mask-image: none;
+  }
 }

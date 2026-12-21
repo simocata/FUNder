@@ -103,59 +103,10 @@ export default function Home() {
   const eventi = data?.contenuto ?? []
 
   return (
-    <main className={styles.pagina}>
-      <h1 className={styles.titolo}>FUNder</h1>
-      <p>Cosa facciamo stasera? Scopri gli eventi in zona.</p>
-
-      {utente && !utente.emailVerificata && (
-        <p role="status" className={styles.avviso}>
-          Conferma la tua email: ti abbiamo scritto un link a <strong>{utente.email}</strong>. Ti servirà per
-          pubblicare eventi.{' '}
-          <button type="button" onClick={rimandaEmail} disabled={reinvio.stato === 'invio'}>
-            Rimandami l’email
-          </button>
-          {reinvio.messaggio && <span> {reinvio.messaggio}</span>}
-        </p>
-      )}
-
-      <div className={styles.azioni}>
-        {utente ? (
-          <Link to="/eventi/nuovo" className={styles.pubblica}>
-            + Pubblica un evento
-          </Link>
-        ) : (
-          <p>
-            <Link to="/registrati">Crea un account</Link> per pubblicare i tuoi eventi.
-          </p>
-        )}
-      </div>
-
-      {seguiti && seguiti.contenuto.length > 0 && (
-        <section aria-labelledby="titolo-seguiti">
-          <h2 id="titolo-seguiti">Dai profili che segui</h2>
-          <ul className={styles.elenco}>
-            {seguiti.contenuto.slice(0, 3).map((evento) => (
-              <SchedaEvento key={evento.id} evento={evento} />
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <h2>Tutti gli eventi</h2>
-      <section aria-label="Filtri" className={styles.filtri}>
-        <div role="group" aria-label="Categorie" className={styles.chip}>
-          {(categorie ?? []).map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              aria-pressed={categorieScelte.includes(c.slug)}
-              onClick={() => alternaCategoria(c.slug)}
-              className={styles.filtro}
-            >
-              {c.nome}
-            </button>
-          ))}
-        </div>
+    <main>
+      <div className={styles.fascia}>
+        <h1>Cosa facciamo stasera?</h1>
+        <p>Concerti, mercatini, aperitivi: scopri cosa succede vicino a te.</p>
         <div className={styles.vicino}>
           {vicino ? (
             <p>
@@ -179,7 +130,7 @@ export default function Home() {
           ) : (
             <form onSubmit={cercaCitta} className={styles.cittaForm}>
               <Pulsante type="button" variante="secondario" onClick={usaLaMiaPosizione}>
-                📍 Vicino a me
+                Vicino a me
               </Pulsante>
               <label>
                 <span className={styles.nascostoAgliOcchi}>Città</span>
@@ -197,6 +148,56 @@ export default function Home() {
             </form>
           )}
           {messaggioPosizione && <p role="status">{messaggioPosizione}</p>}
+        </div>
+      </div>
+      <div className={styles.pagina}>
+      {utente && !utente.emailVerificata && (
+        <p role="status" className={styles.avviso}>
+          Conferma la tua email: ti abbiamo scritto un link a <strong>{utente.email}</strong>. Ti servirà per
+          pubblicare eventi.{' '}
+          <button type="button" onClick={rimandaEmail} disabled={reinvio.stato === 'invio'}>
+            Rimandami l’email
+          </button>
+          {reinvio.messaggio && <span> {reinvio.messaggio}</span>}
+        </p>
+      )}
+
+      {seguiti && seguiti.contenuto.length > 0 && (
+        <section aria-labelledby="titolo-seguiti">
+          <h2 id="titolo-seguiti">Dai profili che segui</h2>
+          <ul className={styles.elenco}>
+            {seguiti.contenuto.slice(0, 3).map((evento) => (
+              <SchedaEvento key={evento.id} evento={evento} />
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <div className={styles.testata}>
+        <h2>Tutti gli eventi</h2>
+        {utente ? (
+          <Link to="/eventi/nuovo" className={styles.pubblica}>
+            Pubblica un evento
+          </Link>
+        ) : (
+          <span>
+            <Link to="/registrati">Crea un account</Link> per pubblicare i tuoi.
+          </span>
+        )}
+      </div>
+      <section aria-label="Filtri" className={styles.filtri}>
+        <div role="group" aria-label="Categorie" className={styles.chip}>
+          {(categorie ?? []).map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              aria-pressed={categorieScelte.includes(c.slug)}
+              onClick={() => alternaCategoria(c.slug)}
+              className={styles.filtro}
+            >
+              {c.nome}
+            </button>
+          ))}
         </div>
         <div className={styles.selettori}>
           <label>
@@ -251,6 +252,7 @@ export default function Home() {
           </Pulsante>
         </nav>
       )}
+      </div>
     </main>
   )
 }

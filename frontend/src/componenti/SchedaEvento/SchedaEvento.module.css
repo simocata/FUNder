@@ -1,58 +1,116 @@
 .scheda {
   list-style: none;
+  display: flex;
+  background: var(--superficie);
   border: 1px solid var(--bordo);
-  border-radius: 12px;
+  border-radius: var(--raggio-grande);
+  overflow: hidden;
+  transition: box-shadow 0.15s, border-color 0.15s;
+}
+
+.scheda:hover {
+  border-color: var(--accento);
+  box-shadow: var(--ombra);
 }
 
 .link {
-  display: block;
-  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
   text-decoration: none;
   color: inherit;
 }
 
-.link:hover,
 .link:focus-visible {
-  background: var(--successo-sfondo);
-  border-radius: 12px;
+  outline-offset: -3px;
+  border-radius: var(--raggio-grande);
 }
 
-.quando {
-  margin: 0;
+.media {
+  position: relative;
+  aspect-ratio: 3 / 2;
+  background: var(--accento-tenue);
+}
+
+.copertina {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Il foglietto di calendario: il giorno si legge a colpo d'occhio */
+.data {
+  position: absolute;
+  left: 12px;
+  bottom: -22px;
+  width: 56px;
+  padding: 6px 0;
+  display: grid;
+  justify-items: center;
+  line-height: 1;
+  background: var(--lampadina);
+  color: #17123a;
+  border-radius: var(--raggio);
+  font-family: var(--titoli);
+}
+
+.data strong {
+  font-size: 1.5rem;
+  font-weight: 800;
+}
+
+.data span {
+  margin-top: 2px;
   font-size: 0.85rem;
-  color: var(--accento);
-  font-weight: 600;
-  text-transform: capitalize;
+  font-weight: 700;
+}
+
+.corpo {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  padding: 32px 16px 16px;
 }
 
 .titolo {
-  margin: 4px 0;
-  font-size: 1.15rem;
+  margin: 0 0 6px;
+  font-size: 1.25rem;
 }
 
+.quando,
 .luogo {
-  margin: 0 0 8px;
+  margin: 0;
   color: var(--testo-tenue);
-  font-size: 0.9rem;
+  font-size: 0.93rem;
+}
+
+.quando::first-letter {
+  text-transform: uppercase;
 }
 
 .riga {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin: 0;
   align-items: center;
+  margin: auto 0 0;
+  padding-top: 14px;
 }
 
 .prezzo {
+  margin-right: auto;
+  font-family: var(--titoli);
+  font-size: 1.15rem;
   font-weight: 700;
 }
 
 .categoria {
   padding: 2px 10px;
-  border: 1px solid var(--bordo);
   border-radius: 999px;
+  background: var(--accento-tenue);
   font-size: 0.8rem;
+  font-weight: 600;
 }
 
 .nascosto {
@@ -61,14 +119,4 @@
   background: var(--errore-sfondo);
   color: var(--errore);
   font-size: 0.8rem;
-}
-
-.copertina {
-  display: block;
-  width: 100%;
-  height: 200px;
-  object-fit: cover;
-  border-radius: 8px;
-  margin-bottom: 10px;
-  background: var(--bordo);
 }

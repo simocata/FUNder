@@ -1,4 +1,4 @@
-import { Link, Navigate, Outlet, useLocation } from 'react-router'
+import { Link, Navigate, Outlet, useLocation, ScrollRestoration } from 'react-router'
 import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
 import Pulsante from '../Pulsante/Pulsante.jsx'
 import styles from './Layout.module.css'
@@ -47,6 +47,8 @@ export default function Layout() {
         </nav>
       </header>
       <Outlet />
+      {/* Cambiando pagina si riparte dall’alto; tornando indietro si ritrova il punto di prima */}
+      <ScrollRestoration />
       <footer className={styles.piede}>
         <Link to="/privacy">Privacy</Link>
         <Link to="/termini">Termini d&apos;uso</Link>

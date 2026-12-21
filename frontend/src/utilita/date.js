@@ -11,6 +11,15 @@ export function formattaDataOra(iso) {
   }).format(new Date(iso))
 }
 
+// Per il foglietto di calendario sulle schede: { giorno: '27', mese: 'dic' }
+export function giornoEMese(iso) {
+  const data = new Date(iso)
+  return {
+    giorno: String(data.getDate()),
+    mese: new Intl.DateTimeFormat('it-IT', { month: 'short' }).format(data),
+  }
+}
+
 export function formattaPrezzo(prezzo) {
   const numero = Number(prezzo)
   if (numero === 0) return 'Gratis'

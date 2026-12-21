@@ -1,86 +1,22 @@
 .pagina {
-  padding: 24px 16px;
-  max-width: 720px;
+  max-width: 1152px;
   margin: 0 auto;
+  padding: 16px 16px 0;
 }
 
-.quando {
-  margin: 16px 0 0;
-  color: var(--accento);
-  font-weight: 600;
-  text-transform: capitalize;
-}
-
-.titolo {
-  margin: 4px 0 12px;
-  font-size: 1.8rem;
-}
-
-.chip {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-}
-
-.prezzo {
-  font-weight: 700;
-}
-
-.categoria {
-  padding: 2px 10px;
-  border: 1px solid var(--bordo);
-  border-radius: 999px;
-  font-size: 0.85rem;
-}
-
-.luogo {
-  line-height: 1.6;
-}
-
-.descrizione {
-  white-space: pre-line; /* mantiene gli a capo scritti da chi pubblica */
-  line-height: 1.6;
-  overflow-wrap: anywhere;
-}
-
-.organizzatore {
-  color: var(--testo-tenue);
-}
-
-.azioni {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  margin-top: 24px;
-}
-
-.modifica {
-  padding: 10px 16px;
-  border-radius: 8px;
-  background: var(--accento);
-  color: var(--su-accento);
-  text-decoration: none;
-  font-weight: 600;
-}
-
-.nascosto {
-  padding: 12px;
-  border-radius: 8px;
-  background: var(--errore-sfondo);
-  color: var(--errore);
-}
-
-.errore {
-  color: var(--errore);
+.colonne {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 32px;
+  align-items: start;
 }
 
 .galleria {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 8px;
+  gap: 10px;
   padding: 0;
-  margin: 8px 0 0;
+  margin: 0 0 24px;
   list-style: none;
 }
 
@@ -91,8 +27,169 @@
 .foto {
   display: block;
   width: 100%;
-  max-height: 480px;
+  aspect-ratio: 3 / 2;
   object-fit: cover;
-  border-radius: 12px;
-  background: var(--bordo);
+  border-radius: var(--raggio-grande);
+  background: var(--accento-tenue);
+}
+
+.titolo {
+  margin: 0 0 12px;
+  font-size: clamp(2rem, 4.5vw, 3rem);
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+
+.chip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.categoria {
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: var(--accento-tenue);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.descrizione {
+  max-width: 68ch;
+  white-space: pre-line; /* mantiene gli a capo scritti da chi pubblica */
+  overflow-wrap: anywhere;
+  font-size: 1.08rem;
+}
+
+.biglietto {
+  position: sticky;
+  top: 84px;
+  padding: 24px;
+  background: var(--superficie);
+  border: 1px solid var(--bordo);
+  border-radius: var(--raggio-grande);
+  box-shadow: var(--ombra);
+}
+
+.quando {
+  margin: 0 0 16px;
+  font-family: var(--titoli);
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.quando::first-letter {
+  text-transform: uppercase;
+}
+
+.quando span {
+  display: block;
+  margin-top: 4px;
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 500;
+  color: var(--testo-tenue);
+}
+
+.luogo {
+  margin: 0;
+}
+
+/* La linea tratteggiata con le due tacche, come su un biglietto da staccare */
+.strappo {
+  position: relative;
+  margin: 22px -24px;
+  border-top: 2px dashed var(--bordo);
+}
+
+.strappo::before,
+.strappo::after {
+  content: '';
+  position: absolute;
+  top: -12px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--sfondo);
+  border: 1px solid var(--bordo);
+}
+
+.strappo::before {
+  left: -12px;
+  clip-path: inset(0 0 0 50%);
+}
+
+.strappo::after {
+  right: -12px;
+  clip-path: inset(0 50% 0 0);
+}
+
+.prezzo {
+  margin: 0;
+  font-family: var(--titoli);
+  font-size: 2rem;
+  font-weight: 800;
+}
+
+.organizzatore {
+  margin: 8px 0 0;
+  color: var(--testo-tenue);
+}
+
+.azioni {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-top: 20px;
+}
+
+.modifica {
+  padding: 10px 18px;
+  border-radius: var(--raggio);
+  background: var(--accento);
+  color: var(--su-accento);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.nascosto {
+  padding: 12px;
+  border-radius: var(--raggio);
+  background: var(--errore-sfondo);
+  color: var(--errore);
+}
+
+.errore {
+  color: var(--errore);
+}
+
+/* Sul telefono: foto, titolo, poi subito il biglietto, poi il resto */
+@media (max-width: 860px) {
+  .colonne {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+  }
+
+  .principale {
+    display: contents;
+  }
+
+  .principale > * {
+    order: 2;
+  }
+
+  .principale > .galleria,
+  .principale > .titolo,
+  .principale > .chip {
+    order: 0;
+  }
+
+  .biglietto {
+    position: static;
+    order: 1;
+    margin-bottom: 16px;
+  }
 }

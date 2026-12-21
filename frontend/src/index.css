@@ -1,20 +1,30 @@
-/* Stili di base per tutto il sito. Gli stili delle singole pagine e dei
-   componenti stanno nei loro file .module.css (CSS Modules). */
+/* Stile di base: colori, caratteri e controlli comuni. Il resto sta nei file .module.css. */
 
 :root {
-  --testo: #1f1d24;
-  --testo-tenue: #5d5967;
-  --sfondo: #ffffff;
-  --bordo: #d9d7de;
-  --accento: #7a1fd1;
+  --inchiostro: #17123a; /* blu notte: titoli e fascia in alto */
+  --testo: #221d3f;
+  --testo-tenue: #615c7a;
+  --sfondo: #f6f5fb;
+  --superficie: #ffffff;
+  --bordo: #e3e0ef;
+  --accento: #5b2be0;
+  --accento-forte: #4a1fc2;
+  --accento-tenue: #efeafd;
   --su-accento: #ffffff;
+  --lampadina: #ffb32c; /* il giallo delle luci: solo per la data */
   --errore: #b3261e;
   --errore-sfondo: #fde8e6;
   --successo: #17622f;
   --successo-sfondo: #e3f5e9;
 
-  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
-  line-height: 1.5;
+  --raggio: 10px;
+  --raggio-grande: 18px;
+  --ombra: 0 1px 2px rgb(23 18 58 / 6%), 0 8px 24px -12px rgb(23 18 58 / 18%);
+  --titoli: 'Bricolage Grotesque Variable', system-ui, sans-serif;
+
+  font-family: 'Figtree Variable', system-ui, sans-serif;
+  font-size: 100%;
+  line-height: 1.55;
   color: var(--testo);
   background: var(--sfondo);
   color-scheme: light dark;
@@ -23,16 +33,21 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --testo: #f3f4f6;
-    --testo-tenue: #a8a5b3;
-    --sfondo: #16171d;
-    --bordo: #3a3c48;
-    --accento: #c084fc;
-    --su-accento: #16171d;
+    --inchiostro: #1d1750;
+    --testo: #f1effa;
+    --testo-tenue: #aca7c6;
+    --sfondo: #0f0c22;
+    --superficie: #181433;
+    --bordo: #2f2953;
+    --accento: #a48cff;
+    --accento-forte: #b9a6ff;
+    --accento-tenue: #251d52;
+    --su-accento: #120d2e;
     --errore: #ff8a80;
     --errore-sfondo: #3a1d1b;
     --successo: #7fe0a1;
     --successo-sfondo: #1b3324;
+    --ombra: 0 8px 24px -12px rgb(0 0 0 / 60%);
   }
 }
 
@@ -47,11 +62,83 @@ body {
   background: var(--sfondo);
 }
 
+#root {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+#root > main {
+  flex: 1;
+  width: 100%;
+}
+
 a {
   color: var(--accento);
+  text-underline-offset: 3px;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--titoli);
+  line-height: 1.15;
+  text-wrap: balance;
 }
 
 h1 {
-  margin: 0 0 8px;
-  font-size: 1.8rem;
+  margin: 0 0 12px;
+  font-size: clamp(1.9rem, 4vw, 2.5rem);
+  letter-spacing: -0.02em;
+}
+
+h2 {
+  font-size: 1.45rem;
+  letter-spacing: -0.01em;
+  margin: 32px 0 12px;
+}
+
+input:not([type='checkbox'], [type='radio'], [type='file']),
+select,
+textarea {
+  font: inherit;
+  color: var(--testo);
+  background: var(--superficie);
+  border: 1px solid var(--bordo);
+  border-radius: var(--raggio);
+  min-height: 44px;
+  padding: 9px 12px;
+}
+
+input[type='checkbox'] {
+  accent-color: var(--accento);
+}
+
+input[type='file'] {
+  font: inherit;
+  max-width: 100%;
+}
+
+input[type='file']::file-selector-button,
+main button:not([class]) {
+  font: inherit;
+  font-weight: 600;
+  padding: 7px 14px;
+  margin-right: 10px;
+  border: 1px solid var(--bordo);
+  border-radius: var(--raggio);
+  background: var(--superficie);
+  color: var(--testo);
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accento);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
 }
