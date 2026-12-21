@@ -30,6 +30,7 @@ class EventoRicercaVicina {
 
     private static final String DOVE = """
             WHERE e.visibile
+              AND EXISTS (SELECT 1 FROM account a WHERE a.id = e.organizzatore_id AND NOT a.sospeso)
               AND ST_DWithin(e.posizione, %s, :raggioMetri)
               AND (CASE WHEN e.fine IS NOT NULL THEN e.fine >= :adesso ELSE e.inizio >= :adessoMenoDurata END)
               AND (CAST(:prezzoMax AS numeric) IS NULL OR e.prezzo <= CAST(:prezzoMax AS numeric))

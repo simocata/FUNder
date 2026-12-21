@@ -6,6 +6,7 @@ import com.funder.backend.evento.dto.EventoResponse;
 import com.funder.backend.profilo.dto.EliminaAccountRequest;
 import com.funder.backend.profilo.dto.ProfiloRequest;
 import com.funder.backend.profilo.dto.ProfiloResponse;
+import com.funder.backend.sicurezza.Limitatore;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -33,6 +34,7 @@ public class ProfiloController {
 
     private final ProfiloService profiloService;
     private final com.funder.backend.sicurezza.GestoreSessione gestoreSessione;
+    private final Limitatore limitatore;
 
     // ── Pubblico ──
 
@@ -89,7 +91,11 @@ public class ProfiloController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void elimina(@Valid @RequestBody EliminaAccountRequest richiesta, Authentication autenticazione,
                         HttpServletRequest http, HttpServletResponse risposta) {
+        // Qui si prova una password: stesso freno del login
+        String chiElimina = autenticazione.getName();
+        limitatore.consuma(Limitatore.Regola.ELIMINA_ACCOUNT, chiElimina);
         profiloService.elimina(chi(autenticazione), richiesta.password(), richiesta.conferma());
+        limitatore.azzera(Limitatore.Regola.ELIMINA_ACCOUNT, chiElimina);
         gestoreSessione.chiudi(http, risposta);
     }
 

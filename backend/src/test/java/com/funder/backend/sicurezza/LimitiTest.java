@@ -1,0 +1,103 @@
+package com.funder.backend.sicurezza;
+
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.funder.backend.PuliziaSessioni;
+import com.funder.backend.account.Account;
+import com.funder.backend.account.AccountRepository;
+import com.funder.backend.comune.ErroreApplicazione;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.annotation.Transactional;
+
+/** Dopo troppi tentativi di fila arriva un 429, anche con la password giusta. */
+@SpringBootTest(properties = "funder.limiti.attivi=true")
+@AutoConfigureMockMvc
+@ExtendWith(PuliziaSessioni.class)
+@Transactional
+class LimitiTest {
+
+    @Autowired MockMvc mvc;
+    @Autowired AccountRepository accountRepository;
+    @Autowired PasswordEncoder passwordEncoder;
+
+    private ResultActions login(String indirizzo, String chi, String password) throws Exception {
+        return mvc.perform(post("/api/auth/login").with(csrf()).with(r -> {
+            r.setRemoteAddr(indirizzo);
+            return r;
+        }).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"identificativo\":\"" + chi + "\",\"password\":\"" + password + "\"}"));
+    }
+
+    private void account(String username) {
+        accountRepository.saveAndFlush(Account.nuovo(username + "@funder.test",
+                passwordEncoder.encode("password-giusta"), username, LocalDate.of(1990, 1, 1)));
+    }
+
+    @Test
+    void dopoCinquePasswordSbagliateSiAspetta() throws Exception {
+        account("limite.uno");
+        for (int i = 0; i < 5; i++) {
+            login("10.0.0.1", "limite.uno", "sbagliata").andExpect(status().isUnauthorized());
+        }
+        login("10.0.0.1", "LIMITE.UNO", "password-giusta").andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.codice").value("TROPPI_TENTATIVI"));
+        // Il proprietario, da un altro indirizzo, entra lo stesso
+        login("10.0.0.2", "limite.uno", "password-giusta").andExpect(status().isOk());
+    }
+
+    @Test
+    void unLoginRiuscitoAzzeraIlConteggio() throws Exception {
+        account("limite.due");
+        for (int giro = 0; giro < 2; giro++) {
+            for (int i = 0; i < 4; i++) {
+                login("10.0.0.3", "limite.due", "sbagliata").andExpect(status().isUnauthorized());
+            }
+            login("10.0.0.3", "limite.due", "password-giusta").andExpect(status().isOk());
+        }
+    }
+
+    @Test
+    void ancheIlRecuperoPasswordHaUnFreno() throws Exception {
+        for (int i = 0; i < 4; i++) {
+            mvc.perform(post("/api/auth/password-dimenticata").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"email\":\"nessuno.limite@funder.test\"}"))
+                    .andExpect(status().is(i < 3 ? 202 : 429));
+        }
+    }
+
+    @Test
+    void passataLaFinestraSiRicomincia() {
+        Instant[] adesso = {Instant.parse("2026-01-01T10:00:00Z")};
+        Clock orologio = new Clock() {
+            @Override public ZoneOffset getZone() { return ZoneOffset.UTC; }
+            @Override public Clock withZone(java.time.ZoneId zona) { return this; }
+            @Override public Instant instant() { return adesso[0]; }
+        };
+        Limitatore limitatore = new Limitatore(orologio, true);
+        for (int i = 0; i < 5; i++) {
+            limitatore.consuma(Limitatore.Regola.LOGIN_ACCOUNT, "x");
+        }
+        assertThatThrownBy(() -> limitatore.consuma(Limitatore.Regola.LOGIN_ACCOUNT, "x"))
+                .isInstanceOf(ErroreApplicazione.class);
+        adesso[0] = adesso[0].plus(Duration.ofMinutes(15));
+        assertThatCode(() -> limitatore.consuma(Limitatore.Regola.LOGIN_ACCOUNT, "x")).doesNotThrowAnyException();
+    }
+}

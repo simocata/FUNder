@@ -1,5 +1,6 @@
 package com.funder.backend.account;
 
+import java.time.Instant;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -23,4 +24,8 @@ interface TokenEmailRepository extends JpaRepository<TokenEmail, Long> {
     @Modifying
     @Query("delete from TokenEmail t where t.account = :account and t.tipo = :tipo")
     void cancellaTutti(Account account, TipoToken tipo);
+
+    @Modifying
+    @Query("delete from TokenEmail t where t.scadeIl < :adesso")
+    int cancellaScaduti(Instant adesso);
 }

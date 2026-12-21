@@ -1,6 +1,8 @@
 package com.funder.backend.geocodifica;
 
 import com.funder.backend.comune.ErroreApplicazione;
+import com.funder.backend.sicurezza.Limitatore;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -14,13 +16,15 @@ import org.springframework.web.bind.annotation.RestController;
 public class GeocodificaController {
 
     private final Geocoder geocoder;
+    private final Limitatore limitatore;
 
     @GetMapping
-    public Geocoder.Posizione cerca(@RequestParam("q") String testo) {
+    public Geocoder.Posizione cerca(@RequestParam("q") String testo, HttpServletRequest richiesta) {
         String pulito = testo == null ? "" : testo.strip();
         if (pulito.length() < 3 || pulito.length() > 200) {
             throw ErroreApplicazione.datiNonValidi("TESTO_NON_VALIDO", "Scrivi da 3 a 200 caratteri", "q");
         }
+        limitatore.consuma(Limitatore.Regola.RICERCA_LUOGHI, richiesta.getRemoteAddr());
         return geocoder.cerca(pulito).orElseThrow(() ->
                 ErroreApplicazione.nonTrovato("LUOGO_NON_TROVATO", "Non trovo questo luogo: prova a scriverlo in un altro modo"));
     }

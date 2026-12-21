@@ -16,7 +16,8 @@ import styles from './Profilo.module.css'
 export default function Profilo() {
   const { handle } = useParams()
   if (!handle.startsWith('@') || handle.length < 2) return <NonTrovata />
-  return <ProfiloDi username={handle.slice(1)} />
+  // key: passando a un altro profilo si riparte dalla prima pagina e senza vecchi errori
+  return <ProfiloDi key={handle} username={handle.slice(1)} />
 }
 
 function ProfiloDi({ username }) {

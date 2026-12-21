@@ -94,6 +94,11 @@ function FormEvento({ id, iniziale, fotoIniziali, utente }) {
   const [nuoveFoto, setNuoveFoto] = useState([]) // [{ file, anteprima }]
   const anteprime = useRef([])
 
+  // L'email può essere stata confermata in un'altra scheda: richiediamo "chi sono?" prima di avvisare a vuoto
+  useEffect(() => {
+    if (!utente.emailVerificata) queryClient.invalidateQueries({ queryKey: ['io'] })
+  }, [utente.emailVerificata, queryClient])
+
   // Le anteprime sono indirizzi temporanei del browser: li rilasciamo quando si esce dalla pagina
   useEffect(() => () => anteprime.current.forEach((url) => URL.revokeObjectURL(url)), [])
 
