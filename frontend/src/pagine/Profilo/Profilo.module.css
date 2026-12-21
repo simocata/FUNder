@@ -1,13 +1,13 @@
 .pagina {
-  padding: 24px 16px;
-  max-width: 720px;
+  max-width: 1152px;
   margin: 0 auto;
+  padding: 24px 16px 0;
 }
 
 .intestazione {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 20px;
 }
 
 .dati {
@@ -16,7 +16,6 @@
 
 .nome {
   margin: 0;
-  font-size: 1.6rem;
   overflow-wrap: anywhere;
 }
 
@@ -30,10 +29,13 @@
 }
 
 .bio {
+  max-width: 60ch;
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
 
 .azioni {
-  margin: 16px 0;
+  margin: 16px 0 32px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--bordo);
 }

@@ -1,8 +1,26 @@
-/* Stili condivisi dalle pagine con un modulo (accedi, registrati, password...) */
+/* Pagine con un modulo (accedi, registrati, pubblica...): un foglio al centro. */
 .pagina {
-  padding: 24px 16px;
-  max-width: 440px;
-  margin: 0 auto;
+  max-width: 560px;
+  margin: 32px auto 0;
+  padding: 32px;
+  background: var(--superficie);
+  border: 1px solid var(--bordo);
+  border-radius: var(--raggio-grande);
+  box-shadow: var(--ombra);
+}
+
+#root > .pagina {
+  flex: 0 0 auto;
+  width: calc(100% - 24px);
+}
+
+.pagina h1 {
+  font-size: 1.9rem;
+}
+
+.pagina section + section {
+  margin-top: 24px;
+  border-top: 1px solid var(--bordo);
 }
 
 .modulo {
@@ -15,7 +33,7 @@
 
 .erroreGenerale {
   padding: 12px;
-  border-radius: 8px;
+  border-radius: var(--raggio);
   background: var(--errore-sfondo);
   color: var(--errore);
   margin: 0 0 16px;
@@ -23,7 +41,7 @@
 
 .successo {
   padding: 12px;
-  border-radius: 8px;
+  border-radius: var(--raggio);
   background: var(--successo-sfondo);
   color: var(--successo);
   margin: 16px 0;
@@ -42,8 +60,15 @@
 }
 
 .casellaSpunta input {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   margin-top: 2px;
   flex-shrink: 0;
+}
+
+@media (max-width: 600px) {
+  .pagina {
+    margin-top: 12px;
+    padding: 20px 16px;
+  }
 }

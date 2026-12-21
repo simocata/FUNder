@@ -1,21 +1,17 @@
 .pulsante {
   font: inherit;
   font-weight: 600;
-  padding: 12px 20px;
+  padding: 10px 20px;
   min-height: 44px;
-  border-radius: 8px;
+  border-radius: var(--raggio);
   border: 1px solid transparent;
   cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s;
 }
 
 .pulsante:disabled {
-  opacity: 0.6;
+  opacity: 0.5;
   cursor: not-allowed;
-}
-
-.pulsante:focus-visible {
-  outline: 2px solid var(--accento);
-  outline-offset: 2px;
 }
 
 .primario {
@@ -23,8 +19,16 @@
   color: var(--su-accento);
 }
 
+.primario:hover:not(:disabled) {
+  background: var(--accento-forte);
+}
+
 .secondario {
-  background: transparent;
+  background: var(--superficie);
   border-color: var(--bordo);
   color: var(--testo);
+}
+
+.secondario:hover:not(:disabled) {
+  border-color: var(--accento);
 }
