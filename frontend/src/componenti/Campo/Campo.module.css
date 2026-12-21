@@ -34,3 +34,33 @@
   font-size: 0.85rem;
   color: var(--testo-tenue);
 }
+
+/* La password con l'occhiolino dentro la casella, a destra */
+.conOcchio {
+  position: relative;
+}
+
+.conOcchio input {
+  padding-right: 52px;
+}
+
+.occhio {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--raggio);
+  background: none;
+  color: var(--testo-tenue);
+  cursor: pointer;
+}
+
+.occhio:hover,
+.occhio[aria-pressed='true'] {
+  color: var(--accento);
+}
