@@ -1,0 +1,23 @@
+/* Tondo chiaro, così si vede sopra qualsiasi foto e in entrambi i temi */
+.cuore {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #fff;
+  color: #2a1638;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 25%);
+  cursor: pointer;
+  transition: transform 0.15s;
+}
+
+.cuore:hover {
+  transform: scale(1.1);
+}
+
+.cuore[aria-pressed='true'] {
+  color: #e0264c;
+}

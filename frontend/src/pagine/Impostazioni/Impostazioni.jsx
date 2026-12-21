@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import * as api from '../../api/profili.js'
 import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
 import Avatar from '../../componenti/Avatar/Avatar.jsx'
+import SceltaAvatar from '../../componenti/Avatar/SceltaAvatar.jsx'
 import Campo from '../../componenti/Campo/Campo.jsx'
 import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
 import styles from '../../componenti/Modulo/Modulo.module.css'
@@ -81,10 +82,18 @@ function ImpostazioniDi({ utente }) {
       setErroreFoto('La foto profilo può pesare al massimo 2 MB.')
       return
     }
+    await caricaFoto(file)
+  }
+
+  // Vale per una foto scelta dal computer, per un omino e per le iniziali
+  async function caricaFoto(file) {
+    setErroreFoto(null)
     setFotoInCorso(true)
     try {
-      impostaUtente(await api.cambiaFoto(file))
+      const aggiornato = await api.cambiaFoto(file)
+      impostaUtente(aggiornato)
       profiloCambiato()
+      return aggiornato.foto
     } catch (e) {
       setErroreFoto(e.message)
     } finally {
@@ -146,6 +155,7 @@ function ImpostazioniDi({ utente }) {
           </Pulsante>
         )}
         <p>Massimo 2 MB. JPEG, PNG o WebP.</p>
+        <SceltaAvatar nome={utente.nome || utente.username} foto={utente.foto} occupato={fotoInCorso} onScelta={caricaFoto} />
         {fotoInCorso && <p role="status">Carico…</p>}
         {erroreFoto && (
           <p role="alert" className={styles.erroreGenerale}>

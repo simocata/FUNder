@@ -1,0 +1,58 @@
+.scelta {
+  margin-top: 16px;
+}
+
+.omini {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+  gap: 8px;
+  padding: 0;
+  margin: 8px 0 16px;
+  list-style: none;
+}
+
+.omino {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 3px;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  background: none;
+  cursor: pointer;
+}
+
+.omino[aria-pressed='true'] {
+  border-color: var(--accento);
+  background: var(--accento-tenue);
+}
+
+.omino:hover:not(:disabled),
+.omino:focus-visible {
+  border-color: var(--accento);
+}
+
+.omino:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.omino img {
+  display: block;
+  width: 100%;
+  border-radius: 50%;
+}
+
+.iniziali {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.iniziali input {
+  width: 72px;
+  margin-left: 6px;
+  text-align: center;
+  font-weight: 700;
+}

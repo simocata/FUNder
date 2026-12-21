@@ -1,5 +1,6 @@
 .scheda {
   list-style: none;
+  position: relative;
   display: flex;
   background: var(--superficie);
   border: 1px solid var(--bordo);
@@ -158,4 +159,37 @@
     scale: 0.9;
     translate: 0 50px;
   }
+}
+
+.cuore {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
+
+.fondo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--bordo);
+}
+
+.freccia {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--accento);
+  color: var(--su-accento);
+  font-size: 1.2rem;
+  transition: translate 0.2s;
+}
+
+.scheda:hover .freccia {
+  translate: 4px 0;
 }

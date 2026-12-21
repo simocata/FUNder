@@ -30,6 +30,7 @@ const vuoto = {
   prezzo: '0',
   linkEsterno: '',
   categorie: [],
+  postiLimitati: false,
 }
 
 // Pubblica un evento nuovo (/eventi/nuovo) oppure modifica uno esistente (/eventi/:id/modifica).
@@ -80,6 +81,7 @@ function daEvento(evento) {
     prezzo: String(evento.prezzo),
     linkEsterno: evento.linkEsterno ?? '',
     categorie: evento.categorie.map((c) => c.id),
+    postiLimitati: evento.postiLimitati,
   }
 }
 
@@ -251,6 +253,7 @@ function FormEvento({ id, iniziale, fotoIniziali, utente }) {
       prezzo: dati.prezzo === '' ? null : Number(dati.prezzo),
       linkEsterno: dati.linkEsterno,
       categorie: dati.categorie,
+      postiLimitati: dati.postiLimitati,
     })
   }
 
@@ -319,6 +322,18 @@ function FormEvento({ id, iniziale, fotoIniziali, utente }) {
           )}
         </section>
         <Campo etichetta="Prezzo in € (0 se è gratis)" tipo="number" step="0.01" min="0" valore={dati.prezzo} onChange={cambia('prezzo')} errore={erroreDi('prezzo')} required />
+        <fieldset>
+          <legend>Chi può partecipare</legend>
+          {[
+            [false, 'Aperto a tutti'],
+            [true, 'Posti limitati'],
+          ].map(([valore, etichetta]) => (
+            <label key={etichetta} style={{ display: 'inline-flex', gap: 6, marginRight: 16, minHeight: 36, alignItems: 'center' }}>
+              <input type="radio" name="accesso" checked={dati.postiLimitati === valore} onChange={() => cambia('postiLimitati')(valore)} />
+              {etichetta}
+            </label>
+          ))}
+        </fieldset>
         <Campo etichetta="Link (facoltativo)" tipo="url" valore={dati.linkEsterno} onChange={cambia('linkEsterno')} errore={erroreDi('linkEsterno')} maxLength={500} aiuto="Es. https://… per biglietti o informazioni" />
         <fieldset>
           <legend>

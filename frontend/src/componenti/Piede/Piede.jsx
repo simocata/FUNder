@@ -55,6 +55,7 @@ export default function Piede() {
         <div className={styles.legale}>
           <span>© {new Date().getFullYear()} FUNder</span>
           <span className={styles.note}>
+            <Link to="/assistenza">Assistenza</Link>
             <Link to="/privacy">Privacy</Link>
             <Link to="/termini">Termini d&apos;uso</Link>
           </span>

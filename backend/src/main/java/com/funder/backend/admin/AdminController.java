@@ -33,6 +33,12 @@ public class AdminController {
 
     private final AdminService adminService;
     private final EventoService eventoService;
+    private final StatisticheService statisticheService;
+
+    @GetMapping("/statistiche")
+    public StatisticheService.Statistiche statistiche(@RequestParam(defaultValue = "30") int giorni) {
+        return statisticheService.statistiche(giorni);
+    }
 
     @GetMapping("/eventi")
     public Pagina<EventoResponse> eventi(@RequestParam(defaultValue = "0") int pagina) {
