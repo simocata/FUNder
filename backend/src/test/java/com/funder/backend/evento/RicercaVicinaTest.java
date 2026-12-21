@@ -46,6 +46,12 @@ class RicercaVicinaTest {
     @Autowired EventoRepository eventoRepository;
 
     @MockitoBean Geocoder geocoder;
+    @MockitoBean com.funder.backend.geocodifica.Suggeritore suggeritore;
+
+    @Test
+    void iSuggerimentiSonoSoloPerChiECollegato() throws Exception {
+        mvc.perform(get("/api/geocodifica/suggerimenti?q=Duomo")).andExpect(status().isUnauthorized());
+    }
 
     Account organizzatore;
     Categoria musica;

@@ -5,6 +5,7 @@ import * as api from '../../api/eventi.js'
 import { cercaLuogo } from '../../api/geocodifica.js'
 import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
 import Campo from '../../componenti/Campo/Campo.jsx'
+import CampoLuogo from '../../componenti/CampoLuogo/CampoLuogo.jsx'
 import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
 import styles from '../../componenti/Modulo/Modulo.module.css'
 import stiliFoto from './ModuloEvento.module.css'
@@ -93,6 +94,16 @@ function FormEvento({ id, iniziale, fotoIniziali, utente }) {
   const [fotoTenute, setFotoTenute] = useState(fotoIniziali) // foto già pubblicate (in modifica)
   const [nuoveFoto, setNuoveFoto] = useState([]) // [{ file, anteprima }]
   const anteprime = useRef([])
+  const modulo = useRef(null)
+
+  // Quando qualcosa non va, la pagina va dritta al punto sbagliato (e il cursore nella casella)
+  useEffect(() => {
+    const punto = errore && modulo.current.querySelector('[aria-invalid="true"], [data-errore]')
+    if (!punto) return
+    const calmo = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    punto.scrollIntoView({ block: 'center', behavior: calmo ? 'auto' : 'smooth' })
+    punto.focus({ preventScroll: true })
+  }, [errore])
 
   // L'email può essere stata confermata in un'altra scheda: richiediamo "chi sono?" prima di avvisare a vuoto
   useEffect(() => {
@@ -163,6 +174,18 @@ function FormEvento({ id, iniziale, fotoIniziali, utente }) {
   function scegliPosizione(lat, lng) {
     setDati((d) => ({ ...d, latitudine: lat.toFixed(6), longitudine: lng.toFixed(6) }))
     setPosizione('')
+  }
+
+  // Un luogo scelto dal menu riempie l'indirizzo e mette la puntina; il nome solo se serve
+  function scegliLuogo(voce, daNome) {
+    setDati((d) => ({
+      ...d,
+      luogo: voce.nome && (daNome || !d.luogo) ? voce.nome : d.luogo,
+      indirizzo: voce.indirizzo,
+      latitudine: voce.latitudine.toFixed(6),
+      longitudine: voce.longitudine.toFixed(6),
+    }))
+    setPosizione('Luogo trovato: se la puntina non è nel punto giusto, trascinala.')
   }
 
   // "Trova sulla mappa": il backend chiede a Nominatim (OpenStreetMap) dove sta l'indirizzo
@@ -244,9 +267,9 @@ function FormEvento({ id, iniziale, fotoIniziali, utente }) {
           Per pubblicare devi prima confermare la tua email: apri il link che ti abbiamo scritto.
         </p>
       )}
-      <form onSubmit={invia} className={styles.modulo} noValidate>
+      <form ref={modulo} onSubmit={invia} className={styles.modulo} noValidate>
         {(erroreGenerale || erroreAltrove) && (
-          <p role="alert" className={styles.erroreGenerale}>
+          <p role="alert" className={styles.erroreGenerale} tabIndex={-1} data-errore>
             {erroreGenerale || erroreAltrove}
           </p>
         )}
@@ -268,8 +291,8 @@ function FormEvento({ id, iniziale, fotoIniziali, utente }) {
           errore={erroreDi('fine')}
           min={dati.inizio || undefined}
         />
-        <Campo etichetta="Nome del luogo" valore={dati.luogo} onChange={cambia('luogo')} errore={erroreDi('luogo')} maxLength={100} aiuto="Es. Pub Da Mario" required />
-        <Campo etichetta="Indirizzo" valore={dati.indirizzo} onChange={cambia('indirizzo')} errore={erroreDi('indirizzo')} maxLength={200} aiuto="Es. Via Roma 12, Milano" required />
+        <CampoLuogo etichetta="Nome del luogo" valore={dati.luogo} onChange={cambia('luogo')} onScelta={(voce) => scegliLuogo(voce, true)} errore={erroreDi('luogo')} maxLength={100} aiuto="Es. Pub Da Mario" required />
+        <CampoLuogo etichetta="Indirizzo" valore={dati.indirizzo} onChange={cambia('indirizzo')} onScelta={(voce) => scegliLuogo(voce, false)} errore={erroreDi('indirizzo')} maxLength={200} aiuto="Es. Via Roma 12, Milano" required />
         <section aria-label="Posizione sulla mappa">
           <p className={styles.link}>
             <Pulsante type="button" variante="secondario" onClick={trovaSullaMappa} disabled={cercando}>
@@ -290,7 +313,7 @@ function FormEvento({ id, iniziale, fotoIniziali, utente }) {
           </Suspense>
           <p className={styles.link}>Trascina la puntina (o tocca la mappa) per mettere il luogo nel punto esatto.</p>
           {(erroreDi('latitudine') || erroreDi('longitudine')) && (
-            <p role="alert" className={styles.erroreGenerale}>
+            <p role="alert" className={styles.erroreGenerale} tabIndex={-1} data-errore>
               {erroreDi('latitudine') || erroreDi('longitudine')}
             </p>
           )}
@@ -323,7 +346,7 @@ function FormEvento({ id, iniziale, fotoIniziali, utente }) {
             <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={aggiungiFoto} aria-label="Aggiungi foto" />
           )}
           {erroreDi('foto') && (
-            <p role="alert" className={styles.erroreGenerale}>
+            <p role="alert" className={styles.erroreGenerale} tabIndex={-1} data-errore>
               {erroreDi('foto')}
             </p>
           )}
@@ -342,7 +365,7 @@ function FormEvento({ id, iniziale, fotoIniziali, utente }) {
             )
           })}
           {erroreDi('categorie') && (
-            <p role="alert" className={styles.erroreGenerale}>
+            <p role="alert" className={styles.erroreGenerale} tabIndex={-1} data-errore>
               {erroreDi('categorie')}
             </p>
           )}
