@@ -1,9 +1,13 @@
 package com.funder.backend.foto;
 
+import com.drew.imaging.ImageMetadataReader;
+import com.drew.imaging.ImageProcessingException;
+import com.drew.metadata.exif.ExifIFD0Directory;
 import com.funder.backend.comune.ErroreApplicazione;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -55,8 +59,11 @@ public class ElaboratoreImmagini {
                             "La foto ha troppi pixel: riducila e riprova", "foto");
                 }
                 BufferedImage originale = lettore.read(0);
-                return new Risultato(jpeg(ridimensiona(originale, LATO_GRANDE)),
-                        jpeg(ridimensiona(originale, LATO_MINIATURA)));
+                // Il telefono spesso salva la foto "sdraiata" e scrive nell'EXIF come va girata.
+                // L'EXIF poi sparisce, quindi la rotazione va applicata adesso ai pixel.
+                int orientamento = orientamento(contenuto);
+                BufferedImage grande = raddrizza(ridimensiona(originale, LATO_GRANDE), orientamento);
+                return new Risultato(jpeg(grande), jpeg(ridimensiona(grande, LATO_MINIATURA)));
             } finally {
                 lettore.dispose();
             }
@@ -66,6 +73,50 @@ public class ElaboratoreImmagini {
             }
             throw nonValida();
         }
+    }
+
+    /** Il valore EXIF "Orientation" (da 1 a 8); 1, cioè "già dritta", se manca o non si legge. */
+    static int orientamento(byte[] contenuto) {
+        try {
+            for (ExifIFD0Directory dati : ImageMetadataReader.readMetadata(new ByteArrayInputStream(contenuto))
+                    .getDirectoriesOfType(ExifIFD0Directory.class)) {
+                Integer valore = dati.getInteger(ExifIFD0Directory.TAG_ORIENTATION);
+                if (valore != null && valore >= 1 && valore <= 8) {
+                    return valore;
+                }
+            }
+        } catch (ImageProcessingException | IOException | RuntimeException e) {
+            // EXIF rovinato: la foto va bene lo stesso, semplicemente non la giriamo
+        }
+        return 1;
+    }
+
+    /** Ruota e/o specchia l'immagine secondo l'orientamento EXIF. */
+    private static BufferedImage raddrizza(BufferedImage origine, int orientamento) {
+        if (orientamento == 1) {
+            return origine;
+        }
+        int l = origine.getWidth();
+        int a = origine.getHeight();
+        boolean scambiaLati = orientamento >= 5;
+        BufferedImage nuova = new BufferedImage(scambiaLati ? a : l, scambiaLati ? l : a, BufferedImage.TYPE_INT_RGB);
+        // Dove finisce il punto (x, y): sono i numeri della matrice (m00, m10, m01, m11, spostamentoX, spostamentoY)
+        AffineTransform trasformazione = switch (orientamento) {
+            case 2 -> new AffineTransform(-1, 0, 0, 1, l, 0);   // specchiata
+            case 3 -> new AffineTransform(-1, 0, 0, -1, l, a);  // capovolta
+            case 4 -> new AffineTransform(1, 0, 0, -1, 0, a);   // specchiata sottosopra
+            case 5 -> new AffineTransform(0, 1, 1, 0, 0, 0);    // trasposta
+            case 6 -> new AffineTransform(0, 1, -1, 0, a, 0);   // da girare di 90° in senso orario
+            case 7 -> new AffineTransform(0, -1, -1, 0, a, l);  // trasversa
+            default -> new AffineTransform(0, -1, 1, 0, 0, l);  // 8: da girare di 90° in senso antiorario
+        };
+        Graphics2D g = nuova.createGraphics();
+        try {
+            g.drawImage(origine, trasformazione, null);
+        } finally {
+            g.dispose();
+        }
+        return nuova;
     }
 
     /** JPEG (FF D8 FF), PNG (89 'PNG') o WebP ('RIFF' ... 'WEBP'). */
