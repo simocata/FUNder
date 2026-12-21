@@ -16,7 +16,20 @@ public class ArchivioDisco implements ArchivioFile {
     private final Path base;
 
     public ArchivioDisco(@Value("${funder.media.cartella}") String cartella) {
-        this.base = Path.of(cartella).toAbsolutePath().normalize();
+        this.base = trova(Path.of(""), cartella);
+    }
+
+    /**
+     * Un percorso relativo parte dalla cartella da cui si avvia il backend. Se si avvia dalla cartella
+     * principale del progetto (succede con IntelliJ) le foto vanno comunque in backend/, sempre lì.
+     */
+    static Path trova(Path avvio, String cartella) {
+        Path scelta = Path.of(cartella);
+        Path partenza = avvio.toAbsolutePath();
+        if (!scelta.isAbsolute() && Files.exists(partenza.resolve("backend/pom.xml"))) {
+            partenza = partenza.resolve("backend");
+        }
+        return partenza.resolve(scelta).normalize();
     }
 
     public Path base() {

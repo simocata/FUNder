@@ -1,6 +1,8 @@
 package com.funder.backend.geocodifica;
 
 import com.funder.backend.comune.ErroreApplicazione;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -27,6 +29,8 @@ public class GeocoderNominatim implements Geocoder {
     private static final int MAX_IN_MEMORIA = 500;
 
     private final RestClient client;
+    private static final long ATTESA_MASSIMA_MS = 6000;
+    private final ReentrantLock turno = new ReentrantLock(true);
     private long ultimaRichiesta;
 
     /** Le ultime ricerche (testo normalizzato → risultato, anche "non trovato"). */
@@ -53,8 +57,21 @@ public class GeocoderNominatim implements Geocoder {
     @Override
     public Optional<Posizione> cerca(String testo) {
         String chiave = testo.strip().toLowerCase(Locale.ROOT);
-        synchronized (this) {
-            Optional<Posizione> conosciuta = memoria.get(chiave);
+        Optional<Posizione> conosciuta = ricorda(chiave);
+        if (conosciuta != null) {
+            return conosciuta;
+        }
+        // Una richiesta alla volta verso Nominatim; chi trova la coda troppo lunga riceve subito un "riprova"
+        try {
+            if (!turno.tryLock(ATTESA_MASSIMA_MS, TimeUnit.MILLISECONDS)) {
+                throw nonRisponde();
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw nonRisponde();
+        }
+        try {
+            conosciuta = ricorda(chiave); // qualcuno può averla cercata mentre aspettavamo
             if (conosciuta != null) {
                 return conosciuta;
             }
@@ -67,16 +84,30 @@ public class GeocoderNominatim implements Geocoder {
                         .body(new ParameterizedTypeReference<>() {
                         });
                 Optional<Posizione> trovata = leggi(risposta);
-                memoria.put(chiave, trovata);
+                synchronized (memoria) {
+                    memoria.put(chiave, trovata);
+                }
                 return trovata;
             } catch (RestClientException | IllegalArgumentException e) {
                 log.warn("Nominatim non ha risposto: {}", e.toString());
-                throw ErroreApplicazione.nonDisponibile("GEOCODIFICA_NON_DISPONIBILE",
-                        "Il servizio di ricerca dei luoghi non risponde: riprova tra poco");
+                throw nonRisponde();
             } finally {
                 ultimaRichiesta = System.currentTimeMillis();
             }
+        } finally {
+            turno.unlock();
         }
+    }
+
+    private Optional<Posizione> ricorda(String chiave) {
+        synchronized (memoria) {
+            return memoria.get(chiave);
+        }
+    }
+
+    private static ErroreApplicazione nonRisponde() {
+        return ErroreApplicazione.nonDisponibile("GEOCODIFICA_NON_DISPONIBILE",
+                "Il servizio di ricerca dei luoghi non risponde: riprova tra poco");
     }
 
     private void aspettaSeServe() {

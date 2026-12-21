@@ -38,7 +38,7 @@ public class AdminService {
     /** Elenco degli account, con ricerca facoltativa per username, nome o email. */
     @Transactional(readOnly = true)
     public Pagina<UtenteAdminResponse> utenti(String ricerca, int pagina) {
-        var richiesta = PageRequest.of(Math.max(pagina, 0), DIMENSIONE_PAGINA, Sort.by("creatoIl").descending().and(Sort.by("id")));
+        var richiesta = PageRequest.of(Pagina.numero(pagina), DIMENSIONE_PAGINA, Sort.by("creatoIl").descending().and(Sort.by("id")));
         String testo = ricerca == null ? "" : ricerca.strip().toLowerCase(Locale.ROOT);
         var risultato = testo.isEmpty()
                 ? accountRepository.findAll(richiesta)

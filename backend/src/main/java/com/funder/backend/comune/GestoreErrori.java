@@ -1,6 +1,7 @@
 package com.funder.backend.comune;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -91,6 +92,14 @@ public class GestoreErrori {
     ResponseEntity<ErroreResponse> tipoParametroSbagliato(MethodArgumentTypeMismatchException e) {
         return ResponseEntity.badRequest().body(new ErroreResponse(
                 "PARAMETRO_NON_VALIDO", "Il valore di " + e.getName() + " non è valido", e.getName()));
+    }
+
+    /** Un dato che il database non accetta (es. il carattere "zero" dentro un testo): colpa della richiesta. */
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    ResponseEntity<ErroreResponse> datoRifiutato(DataIntegrityViolationException e) {
+        log.warn("Il database ha rifiutato un dato: {}", e.getMostSpecificCause().getClass().getSimpleName());
+        return ResponseEntity.badRequest()
+                .body(new ErroreResponse("DATI_NON_VALIDI", "Uno dei dati scritti non è accettato"));
     }
 
     /** Tutto il resto: un errore che non ci aspettavamo. Lo scriviamo nel log e non mostriamo dettagli. */

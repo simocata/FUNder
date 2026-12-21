@@ -34,7 +34,7 @@ public class ServizioEmail {
             mailSender.send(messaggio);
         } catch (MailException e) {
             // L'account è già salvato: non blocchiamo la persona, ma lo scriviamo nel log
-            log.error("Email non inviata a {}: {}", email.destinatario(), e.getMessage());
+            log.error("Email \"{}\" non inviata: {}", email.oggetto(), e.getClass().getSimpleName());
         }
     }
 }

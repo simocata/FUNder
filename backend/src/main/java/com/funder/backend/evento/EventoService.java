@@ -14,6 +14,7 @@ import java.math.BigDecimal;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -40,6 +41,9 @@ public class EventoService {
     static final int MAX_FOTO = 3;
     static final double RAGGIO_PREDEFINITO_KM = 25;
     static final double RAGGIO_MASSIMO_KM = 200;
+    static final Duration MASSIMO_ANTICIPO = Duration.ofDays(5 * 365);
+    private static final Instant DATA_MINIMA = Instant.parse("1970-01-01T00:00:00Z");
+    private static final Instant DATA_MASSIMA = Instant.parse("2200-01-01T00:00:00Z");
 
     private final EventoRepository eventoRepository;
     private final AccountRepository accountRepository;
@@ -52,6 +56,8 @@ public class EventoService {
     @Transactional(readOnly = true)
     public Pagina<EventoResponse> cerca(List<String> categorie, BigDecimal prezzoMax, Instant dal, Instant al,
                                         Double lat, Double lng, Double raggioKm, int pagina) {
+        controllaIstante(dal, "dal");
+        controllaIstante(al, "al");
         if (dal != null && al != null && al.isBefore(dal)) {
             throw ErroreApplicazione.datiNonValidi("INTERVALLO_NON_VALIDO", "La data finale è prima di quella iniziale", "al");
         }
@@ -59,14 +65,14 @@ public class EventoService {
             return cercaVicino(categorie, prezzoMax, dal, al, lat, lng, raggioKm, pagina);
         }
         var filtri = EventoRicerca.visibiliERecenti(categorie, prezzoMax, dal, al, orologio.instant());
-        var ordine = PageRequest.of(Math.max(pagina, 0), DIMENSIONE_PAGINA, Sort.by("inizio").ascending().and(Sort.by("id")));
+        var ordine = PageRequest.of(Pagina.numero(pagina), DIMENSIONE_PAGINA, Sort.by("inizio").ascending().and(Sort.by("id")));
         return Pagina.da(eventoRepository.findAll(filtri, ordine), EventoResponse::da);
     }
 
     /** Gli eventi in programma di uno o più organizzatori (per i profili e per "dai profili che segui"), per data. */
     @Transactional(readOnly = true)
     public Pagina<EventoResponse> inProgrammaDi(java.util.Collection<Long> organizzatori, int pagina) {
-        int numero = Math.max(pagina, 0);
+        int numero = Pagina.numero(pagina);
         if (organizzatori.isEmpty()) {
             return new Pagina<>(List.of(), numero, DIMENSIONE_PAGINA, 0, 0);
         }
@@ -78,7 +84,8 @@ public class EventoService {
     /** Ricerca con la posizione di chi cerca (mai salvata): vicini prima, entro raggioKm (default 25, massimo 200). */
     private Pagina<EventoResponse> cercaVicino(List<String> categorie, BigDecimal prezzoMax, Instant dal, Instant al,
                                                Double lat, Double lng, Double raggioKm, int pagina) {
-        if (lat == null || lng == null || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+        // Scritto "al contrario" apposta: così anche NaN (non è un numero) viene rifiutato
+        if (lat == null || lng == null || !(lat >= -90 && lat <= 90) || !(lng >= -180 && lng <= 180)) {
             throw ErroreApplicazione.datiNonValidi("POSIZIONE_NON_VALIDA", "La posizione non è valida", "lat");
         }
         double raggio = raggioKm == null ? RAGGIO_PREDEFINITO_KM : raggioKm;
@@ -86,7 +93,7 @@ public class EventoService {
             throw ErroreApplicazione.datiNonValidi("RAGGIO_NON_VALIDO",
                     "Il raggio deve essere tra 0 e " + RAGGIO_MASSIMO_KM + " km", "raggioKm");
         }
-        int numeroPagina = Math.max(pagina, 0);
+        int numeroPagina = Pagina.numero(pagina);
         var risultato = ricercaVicina.cerca(categorie, prezzoMax, dal, al, orologio.instant(), lat, lng, raggio,
                 numeroPagina, DIMENSIONE_PAGINA);
         Map<Long, Evento> eventi = eventoRepository.findByIdIn(risultato.trovati().stream().map(t -> t.id()).toList())
@@ -103,7 +110,8 @@ public class EventoService {
     @Transactional(readOnly = true)
     public EventoResponse dettaglio(long id, Long chiHaChiesto, boolean chiHaChiestoEAdmin) {
         Evento evento = trova(id);
-        if (!evento.isVisibile() && !chiHaChiestoEAdmin && !èDi(evento, chiHaChiesto)) {
+        boolean pubblico = evento.isVisibile() && !evento.getOrganizzatore().isSospeso();
+        if (!pubblico && !chiHaChiestoEAdmin && !èDi(evento, chiHaChiesto)) {
             throw nonTrovato();
         }
         return EventoResponse.da(evento);
@@ -112,7 +120,7 @@ public class EventoService {
     /** I miei eventi (anche quelli nascosti), i più recenti prima. */
     @Transactional(readOnly = true)
     public Pagina<EventoResponse> mieiEventi(long accountId, int pagina) {
-        var richiesta = PageRequest.of(Math.max(pagina, 0), DIMENSIONE_PAGINA);
+        var richiesta = PageRequest.of(Pagina.numero(pagina), DIMENSIONE_PAGINA);
         return Pagina.da(eventoRepository.findByOrganizzatoreIdOrderByInizioDesc(accountId, richiesta),
                 EventoResponse::da);
     }
@@ -131,10 +139,7 @@ public class EventoService {
         }
         controllaDate(richiesta);
         controllaLink(richiesta.linkEsterno());
-        if (eventoRepository.contaAttivi(accountId, adesso) >= MAX_EVENTI_ATTIVI) {
-            throw ErroreApplicazione.conflitto("TROPPI_EVENTI",
-                    "Hai già " + MAX_EVENTI_ATTIVI + " eventi in programma: aspetta che finiscano o cancellane qualcuno", null);
-        }
+        controllaLimiteEventi(accountId, adesso);
         controllaNumeroFoto(0, nuoveFoto.size());
         Evento evento = new Evento(account);
         applica(evento, richiesta);
@@ -152,6 +157,11 @@ public class EventoService {
         }
         controllaDate(richiesta);
         controllaLink(richiesta.linkEsterno());
+        // Spostando nel futuro un evento già finito si supererebbe il limite degli eventi in programma
+        Instant adesso = orologio.instant();
+        if (finito(evento.getInizio(), evento.getFine(), adesso) && !finito(richiesta.inizio(), richiesta.fine(), adesso)) {
+            controllaLimiteEventi(accountId, adesso);
+        }
         Set<Long> daTenere = new LinkedHashSet<>(fotoDaTenere);
         Set<Long> presenti = evento.getFoto().stream().map(Foto::getId).collect(Collectors.toSet());
         if (!presenti.containsAll(daTenere)) {
@@ -197,7 +207,7 @@ public class EventoService {
     /** Tutti gli eventi, anche nascosti e finiti, i più recenti prima (solo per l'admin). */
     @Transactional(readOnly = true)
     public Pagina<EventoResponse> tuttiPerAdmin(int pagina) {
-        var richiesta = PageRequest.of(Math.max(pagina, 0), DIMENSIONE_PAGINA, Sort.by("creatoIl").descending().and(Sort.by("id").descending()));
+        var richiesta = PageRequest.of(Pagina.numero(pagina), DIMENSIONE_PAGINA, Sort.by("creatoIl").descending().and(Sort.by("id").descending()));
         return Pagina.da(eventoRepository.findAll(richiesta), EventoResponse::da);
     }
 
@@ -256,7 +266,32 @@ public class EventoService {
         return ErroreApplicazione.nonTrovato("EVENTO_NON_TROVATO", "Questo evento non esiste");
     }
 
-    private static void controllaDate(EventoRequest richiesta) {
+    private void controllaLimiteEventi(long accountId, Instant adesso) {
+        if (eventoRepository.contaAttivi(accountId, adesso) >= MAX_EVENTI_ATTIVI) {
+            throw ErroreApplicazione.conflitto("TROPPI_EVENTI",
+                    "Hai già " + MAX_EVENTI_ATTIVI + " eventi in programma: aspetta che finiscano o cancellane qualcuno", null);
+        }
+    }
+
+    private static boolean finito(Instant inizio, Instant fine, Instant adesso) {
+        Instant termine = fine != null ? fine : inizio.plus(EventoRicerca.DURATA_PRESUNTA);
+        return termine.isBefore(adesso);
+    }
+
+    /** Date fuori da ogni logica (anno 1 milione...) manderebbero in errore il database. */
+    private static void controllaIstante(Instant istante, String campo) {
+        if (istante != null && (istante.isBefore(DATA_MINIMA) || istante.isAfter(DATA_MASSIMA))) {
+            throw ErroreApplicazione.datiNonValidi("DATA_NON_VALIDA", "La data non è valida", campo);
+        }
+    }
+
+    private void controllaDate(EventoRequest richiesta) {
+        controllaIstante(richiesta.inizio(), "inizio");
+        controllaIstante(richiesta.fine(), "fine");
+        if (richiesta.inizio().isAfter(orologio.instant().plus(MASSIMO_ANTICIPO))) {
+            throw ErroreApplicazione.datiNonValidi("DATA_TROPPO_LONTANA",
+                    "La data è troppo lontana: puoi pubblicare eventi fino a 5 anni prima", "inizio");
+        }
         if (richiesta.fine() != null && richiesta.fine().isBefore(richiesta.inizio())) {
             throw ErroreApplicazione.datiNonValidi("FINE_PRIMA_DELL_INIZIO",
                     "La fine non può essere prima dell'inizio", "fine");

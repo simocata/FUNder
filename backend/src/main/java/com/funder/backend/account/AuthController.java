@@ -9,9 +9,12 @@ import com.funder.backend.account.dto.RegistrazioneRequest;
 import com.funder.backend.account.dto.UsernameDisponibileResponse;
 import com.funder.backend.account.dto.VerificaEmailRequest;
 import com.funder.backend.sicurezza.GestoreSessione;
+import com.funder.backend.sicurezza.Limitatore;
+import com.funder.backend.sicurezza.Limitatore.Regola;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import java.util.Locale;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -33,17 +36,34 @@ public class AuthController {
 
     private final AccountService accountService;
     private final GestoreSessione gestoreSessione;
+    private final Limitatore limitatore;
 
     @PostMapping("/registrazione")
     @ResponseStatus(HttpStatus.CREATED)
-    public MioAccountResponse registrazione(@Valid @RequestBody RegistrazioneRequest richiesta) {
-        return accountService.registra(richiesta);
+    public MioAccountResponse registrazione(@Valid @RequestBody RegistrazioneRequest richiesta,
+                                            HttpServletRequest httpRichiesta) {
+        String indirizzo = httpRichiesta.getRemoteAddr();
+        limitatore.consuma(Regola.REGISTRAZIONE_TENTATIVI, indirizzo);
+        limitatore.consuma(Regola.ACCOUNT_CREATI, indirizzo);
+        try {
+            return accountService.registra(richiesta);
+        } catch (RuntimeException e) {
+            limitatore.restituisci(Regola.ACCOUNT_CREATI, indirizzo); // nessun account creato
+            throw e;
+        }
     }
 
     @PostMapping("/login")
     public MioAccountResponse login(@Valid @RequestBody LoginRequest richiesta,
                                     HttpServletRequest httpRichiesta, HttpServletResponse httpRisposta) {
+        String indirizzo = httpRichiesta.getRemoteAddr();
+        // La chiave tiene insieme indirizzo e account: chi sbaglia apposta non blocca il vero proprietario
+        String chi = indirizzo + " " + richiesta.identificativo().strip().toLowerCase(Locale.ROOT);
+        limitatore.consuma(Regola.LOGIN_INDIRIZZO, indirizzo);
+        limitatore.consuma(Regola.LOGIN_ACCOUNT, chi);
         Account account = accountService.autentica(richiesta.identificativo(), richiesta.password());
+        limitatore.restituisci(Regola.LOGIN_INDIRIZZO, indirizzo);
+        limitatore.azzera(Regola.LOGIN_ACCOUNT, chi);
         gestoreSessione.avvia(account.getId(), account.permesso(), httpRichiesta, httpRisposta);
         return MioAccountResponse.da(account);
     }
@@ -62,7 +82,11 @@ public class AuthController {
 
     @PostMapping("/password-dimenticata")
     @ResponseStatus(HttpStatus.ACCEPTED)
-    public MessaggioResponse passwordDimenticata(@Valid @RequestBody PasswordDimenticataRequest richiesta) {
+    public MessaggioResponse passwordDimenticata(@Valid @RequestBody PasswordDimenticataRequest richiesta,
+                                                 HttpServletRequest httpRichiesta) {
+        // Contano allo stesso modo le email iscritte e no: il limite non rivela niente
+        limitatore.consuma(Regola.RECUPERO_INDIRIZZO, httpRichiesta.getRemoteAddr());
+        limitatore.consuma(Regola.RECUPERO_EMAIL, richiesta.email().toLowerCase(Locale.ROOT));
         accountService.passwordDimenticata(richiesta.email());
         // Sempre lo stesso messaggio, che l'email esista o no
         return new MessaggioResponse("Se l'email è iscritta a FUNder, ti abbiamo scritto un link per scegliere una nuova password");

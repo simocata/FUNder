@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate } from 'react-router'
+import { Link } from 'react-router'
 import * as api from '../../api/profili.js'
 import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
 import Avatar from '../../componenti/Avatar/Avatar.jsx'
@@ -18,9 +18,8 @@ export default function Impostazioni() {
 }
 
 function ImpostazioniDi({ utente }) {
-  const { impostaUtente, dimentica } = useAutenticazione()
+  const { impostaUtente } = useAutenticazione()
   const queryClient = useQueryClient()
-  const navigate = useNavigate()
 
   const [dati, setDati] = useState({
     username: utente.username ?? '',
@@ -113,9 +112,8 @@ function ImpostazioniDi({ utente }) {
     setEliminando(true)
     try {
       await api.eliminaAccount(utente.haPassword ? { password } : { conferma: password })
-      queryClient.clear()
-      dimentica()
-      navigate('/', { replace: true })
+      // Si riparte da zero con la home: niente dati rimasti in memoria
+      window.location.replace('/')
     } catch (e) {
       setErroreElimina(e.message)
       setEliminando(false)
