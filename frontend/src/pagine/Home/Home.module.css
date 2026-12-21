@@ -149,19 +149,41 @@
   gap: 8px;
 }
 
-.cittaForm label {
+/* La casella con la lente dentro, a destra */
+.barra {
+  position: relative;
   flex: 1 1 220px;
 }
 
 .cittaForm input {
   width: 100%;
+  padding-right: 54px;
   border-color: transparent;
 }
 
-.cittaForm button[type='submit'] {
+.lente {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: calc(var(--raggio) - 2px);
   background: var(--accento);
   color: var(--su-accento);
-  opacity: 1;
+  cursor: pointer;
+  translate: 0 -50%;
+}
+
+.lente:hover:not(:disabled) {
+  background: var(--accento-forte);
+}
+
+.lente:disabled {
+  cursor: default;
 }
 
 /* Sulla fascia chiara la casella bianca ha bisogno di un contorno */
