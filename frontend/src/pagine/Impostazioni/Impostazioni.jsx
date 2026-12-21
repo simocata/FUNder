@@ -90,8 +90,10 @@ function ImpostazioniDi({ utente }) {
     setErroreFoto(null)
     setFotoInCorso(true)
     try {
-      impostaUtente(await api.cambiaFoto(file))
+      const aggiornato = await api.cambiaFoto(file)
+      impostaUtente(aggiornato)
       profiloCambiato()
+      return aggiornato.foto
     } catch (e) {
       setErroreFoto(e.message)
     } finally {
@@ -153,7 +155,7 @@ function ImpostazioniDi({ utente }) {
           </Pulsante>
         )}
         <p>Massimo 2 MB. JPEG, PNG o WebP.</p>
-        <SceltaAvatar nome={utente.nome || utente.username} aperta={!utente.foto} occupato={fotoInCorso} onScelta={caricaFoto} />
+        <SceltaAvatar nome={utente.nome || utente.username} foto={utente.foto} occupato={fotoInCorso} onScelta={caricaFoto} />
         {fotoInCorso && <p role="status">Carico…</p>}
         {erroreFoto && (
           <p role="alert" className={styles.erroreGenerale}>

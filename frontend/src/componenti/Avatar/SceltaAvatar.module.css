@@ -1,18 +1,11 @@
 .scelta {
-  margin-bottom: 8px;
-}
-
-.scelta summary {
-  min-height: 44px;
-  align-content: center;
-  font-weight: 600;
-  cursor: pointer;
+  margin-top: 16px;
 }
 
 .omini {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 72px));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+  gap: 8px;
   padding: 0;
   margin: 8px 0 16px;
   list-style: none;
@@ -24,9 +17,14 @@
   aspect-ratio: 1;
   padding: 3px;
   border: 2px solid transparent;
-  border-radius: 50%;
+  border-radius: 14px;
   background: none;
   cursor: pointer;
+}
+
+.omino[aria-pressed='true'] {
+  border-color: var(--accento);
+  background: var(--accento-tenue);
 }
 
 .omino:hover:not(:disabled),

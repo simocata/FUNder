@@ -4,8 +4,14 @@ import { fotoDaIniziali, fotoDaOmino } from './creaFoto.js'
 import { comeImmagine, OMINI } from './omini.js'
 import styles from './SceltaAvatar.module.css'
 
-// Al posto di una foto: un omino, oppure una o due lettere. onScelta riceve il file da caricare.
-export default function SceltaAvatar({ nome, aperta, occupato, onScelta }) {
+// Quale avatar è in uso: si ricorda nel browser, insieme all'indirizzo della foto che ne è uscita
+function ricordato(foto) {
+  const [indirizzo, nome] = JSON.parse(localStorage.getItem('avatarScelto') || '[]')
+  return foto && indirizzo === foto ? nome : null
+}
+
+// Al posto di una foto: un avatar, oppure una o due lettere. onScelta carica il file e restituisce l'indirizzo della foto.
+export default function SceltaAvatar({ nome, foto, occupato, onScelta }) {
   const suggerite = nome
     .split(/[\s._]+/)
     .filter(Boolean)
@@ -14,10 +20,16 @@ export default function SceltaAvatar({ nome, aperta, occupato, onScelta }) {
     .join('')
     .toUpperCase()
   const [iniziali, setIniziali] = useState(suggerite)
+  const inUso = ricordato(foto) ?? (foto ? null : OMINI[0].nome)
+
+  async function scegli(avatar, indirizzo) {
+    const nuova = await onScelta(await fotoDaOmino(indirizzo))
+    if (nuova) localStorage.setItem('avatarScelto', JSON.stringify([nuova, avatar]))
+  }
 
   return (
-    <details className={styles.scelta} open={aperta}>
-      <summary>Scegli un omino o le tue iniziali</summary>
+    <div className={styles.scelta}>
+      <h3>Oppure scegli un avatar</h3>
       <ul className={styles.omini}>
         {OMINI.map((omino) => {
           const indirizzo = comeImmagine(omino.svg)
@@ -26,10 +38,11 @@ export default function SceltaAvatar({ nome, aperta, occupato, onScelta }) {
               <button
                 type="button"
                 className={styles.omino}
-                aria-label={`Usa l’omino: ${omino.nome}`}
+                aria-label={`Avatar: ${omino.nome}`}
+                aria-pressed={inUso === omino.nome}
                 title={omino.nome}
                 disabled={occupato}
-                onClick={async () => onScelta(await fotoDaOmino(indirizzo))}
+                onClick={() => scegli(omino.nome, indirizzo)}
               >
                 <img src={indirizzo} alt="" />
               </button>
@@ -41,7 +54,7 @@ export default function SceltaAvatar({ nome, aperta, occupato, onScelta }) {
         className={styles.iniziali}
         onSubmit={async (e) => {
           e.preventDefault()
-          if (iniziali) onScelta(await fotoDaIniziali(iniziali))
+          if (iniziali) await onScelta(await fotoDaIniziali(iniziali))
         }}
       >
         <label>
@@ -52,6 +65,6 @@ export default function SceltaAvatar({ nome, aperta, occupato, onScelta }) {
           Usa queste lettere
         </Pulsante>
       </form>
-    </details>
+    </div>
   )
 }
