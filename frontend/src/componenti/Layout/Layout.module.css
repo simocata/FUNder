@@ -39,18 +39,14 @@
   min-height: 44px;
 }
 
-.menu a {
+.menu > a {
   color: var(--testo);
   text-decoration: none;
   font-weight: 500;
 }
 
-.menu a:hover {
+.menu > a:hover {
   color: var(--accento);
-}
-
-.menu .nome {
-  font-weight: 700;
 }
 
 .menu .registrati {
@@ -83,19 +79,11 @@
     font-size: 0.9rem;
   }
 
-  .menu button {
-    padding: 4px 10px;
-    min-height: 44px;
-  }
-
-  .menu button[role='switch'] {
-    padding: 0;
-  }
 }
 
 /* Zone da toccare comode: almeno 44px di altezza */
 .logo,
-.menu a {
+.menu > a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
