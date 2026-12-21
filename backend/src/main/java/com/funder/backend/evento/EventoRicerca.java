@@ -10,7 +10,7 @@ import org.springframework.data.jpa.domain.Specification;
 
 /**
  * I filtri della ricerca, combinati tra loro. Tutti facoltativi.
- * (Il filtro per distanza arriverà col passo "Ricerca e mappa".)
+ * (La ricerca per distanza è in EventoRicercaVicina: i filtri delle due vanno tenuti uguali.)
  */
 final class EventoRicerca {
 
@@ -32,6 +32,7 @@ final class EventoRicerca {
             query.distinct(true); // con più categorie lo stesso evento non deve comparire due volte
             List<Predicate> filtri = new ArrayList<>();
             filtri.add(cb.isTrue(evento.get("visibile")));
+            filtri.add(organizzatoreAttivo(evento, cb));
             filtri.add(finitoDopo(evento, cb, adesso));
 
             if (categorie != null && !categorie.isEmpty()) {
@@ -54,8 +55,15 @@ final class EventoRicerca {
     static Specification<Evento> inProgrammaDi(java.util.Collection<Long> organizzatori, Instant adesso) {
         return (evento, query, cb) -> cb.and(
                 cb.isTrue(evento.get("visibile")),
+                organizzatoreAttivo(evento, cb),
                 finitoDopo(evento, cb, adesso),
                 evento.get("organizzatore").get("id").in(organizzatori));
+    }
+
+    /** Gli eventi di un account sospeso non si vedono (tornano se l'account viene riattivato). */
+    private static Predicate organizzatoreAttivo(jakarta.persistence.criteria.Root<Evento> evento,
+                                                 jakarta.persistence.criteria.CriteriaBuilder cb) {
+        return cb.isFalse(evento.get("organizzatore").get("sospeso"));
     }
 
     /** "Finisce dopo il momento X": con l'ora di fine si guarda quella, altrimenti inizio + durata presunta. */

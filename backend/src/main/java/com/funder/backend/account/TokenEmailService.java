@@ -11,6 +11,7 @@ import java.util.Base64;
 import java.util.HexFormat;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -60,6 +61,13 @@ class TokenEmailService {
     @Transactional(readOnly = true)
     Optional<Instant> ultimoInvio(Account account, TipoToken tipo) {
         return tokenRepository.findFirstByAccountAndTipoOrderByCreatoIlDesc(account, tipo).map(TokenEmail::getCreatoIl);
+    }
+
+    /** Pulizia: un link scaduto non serve più. Un minuto dopo l'avvio e poi ogni sei ore. */
+    @Scheduled(initialDelayString = "PT1M", fixedDelayString = "PT6H")
+    @Transactional
+    public void cancellaScaduti() {
+        tokenRepository.cancellaScaduti(orologio.instant());
     }
 
     private static String impronta(String codice) {

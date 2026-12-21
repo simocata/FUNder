@@ -11,4 +11,12 @@ public record Pagina<T>(List<T> contenuto, int pagina, int dimensione, long tota
         return new Pagina<>(pagina.getContent().stream().map(conversione).toList(), pagina.getNumber(),
                 pagina.getSize(), pagina.getTotalElements(), pagina.getTotalPages());
     }
+
+    /** Oltre questa pagina non si va: un numero enorme farebbe andare in errore il database. */
+    public static final int ULTIMA_PAGINA = 10_000;
+
+    /** Il numero di pagina chiesto, riportato tra 0 e ULTIMA_PAGINA. */
+    public static int numero(int richiesta) {
+        return Math.min(Math.max(richiesta, 0), ULTIMA_PAGINA);
+    }
 }
