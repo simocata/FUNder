@@ -61,20 +61,6 @@
   font-weight: 600;
 }
 
-.piede {
-  display: flex;
-  justify-content: center;
-  gap: 24px;
-  margin-top: 56px;
-  padding: 24px 16px;
-  border-top: 1px solid var(--bordo);
-  font-size: 0.9rem;
-}
-
-.piede a {
-  color: var(--testo-tenue);
-}
-
 /* Telefono: le voci di chi è collegato stanno su una riga sotto il logo */
 @media (max-width: 600px) {
   .menu {
@@ -90,13 +76,8 @@
 
 /* Zone da toccare comode: almeno 44px di altezza */
 .logo,
-.menu a,
-.piede a {
+.menu a {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-}
-
-.piede {
-  padding-block: 14px;
 }
