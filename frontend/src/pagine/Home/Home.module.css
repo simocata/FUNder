@@ -153,6 +153,7 @@
 .barra {
   position: relative;
   flex: 1 1 220px;
+  max-width: 340px;
 }
 
 .cittaForm input {
