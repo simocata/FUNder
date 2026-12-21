@@ -61,7 +61,7 @@
   font: inherit;
   font-weight: 500;
   padding: 7px 16px;
-  min-height: 40px;
+  min-height: 44px;
   border: 1px solid var(--bordo);
   border-radius: 999px;
   background: var(--superficie);
@@ -181,4 +181,29 @@
     flex-wrap: wrap;
     mask-image: none;
   }
+}
+
+/* Segnaposto mentre gli eventi arrivano: tiene il posto, così la pagina non salta */
+.segnaposto {
+  list-style: none;
+  aspect-ratio: 3 / 4;
+  border-radius: var(--raggio-grande);
+  background: var(--accento-tenue);
+  animation: respira 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes respira {
+  to {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .segnaposto {
+    animation: none;
+  }
+}
+
+.filtro:active {
+  transform: scale(0.96);
 }

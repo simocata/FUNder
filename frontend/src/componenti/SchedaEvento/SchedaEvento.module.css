@@ -136,3 +136,7 @@
   color: var(--errore);
   font-size: 0.8rem;
 }
+
+.scheda:active {
+  transform: scale(0.99);
+}

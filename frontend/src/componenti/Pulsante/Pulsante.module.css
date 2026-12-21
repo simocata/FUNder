@@ -32,3 +32,8 @@
 .secondario:hover:not(:disabled) {
   border-color: var(--accento);
 }
+
+/* Risposta immediata al tocco */
+.pulsante:active:not(:disabled) {
+  transform: scale(0.97);
+}

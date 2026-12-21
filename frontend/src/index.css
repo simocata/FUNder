@@ -25,6 +25,7 @@
   font-family: 'Figtree Variable', system-ui, sans-serif;
   font-size: 100%;
   line-height: 1.55;
+  scroll-padding-top: 80px; /* l’intestazione fissa non copre ciò che ha il focus */
   color: var(--testo);
   background: var(--sfondo);
   color-scheme: light dark;

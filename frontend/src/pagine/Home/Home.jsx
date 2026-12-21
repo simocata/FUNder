@@ -219,7 +219,18 @@ export default function Home() {
         </div>
       </section>
 
-      {isPending && <p>Carico gli eventi…</p>}
+      {isPending && (
+        <>
+          <p role="status" className={styles.nascostoAgliOcchi}>
+            Carico gli eventi…
+          </p>
+          <ul className={styles.elenco} aria-hidden="true">
+            <li className={styles.segnaposto} />
+            <li className={styles.segnaposto} />
+            <li className={styles.segnaposto} />
+          </ul>
+        </>
+      )}
       {isError && (
         <p role="alert" className={styles.errore}>
           Non riesco a caricare gli eventi.{' '}

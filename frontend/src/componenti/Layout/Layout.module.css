@@ -84,6 +84,19 @@
 
   .menu button {
     padding: 4px 10px;
-    min-height: 36px;
+    min-height: 44px;
   }
+}
+
+/* Zone da toccare comode: almeno 44px di altezza */
+.logo,
+.menu a,
+.piede a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.piede {
+  padding-block: 14px;
 }

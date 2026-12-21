@@ -12,7 +12,7 @@ const LAMPADINE = Array.from({ length: 28 }, (_, i) => {
 
 // La fascia in cima alla home: a sinistra titolo e ricerca (children), a destra il prossimo evento.
 export default function Vetrina({ children }) {
-  const { data } = useQuery({ queryKey: ['eventi', 'vetrina'], queryFn: () => apiEventi.cercaEventi({ pagina: 0 }) })
+  const { data, isPending } = useQuery({ queryKey: ['eventi', 'vetrina'], queryFn: () => apiEventi.cercaEventi({ pagina: 0 }) })
   const evento = data?.contenuto.find((e) => e.foto.length > 0)
 
   return (
@@ -30,6 +30,7 @@ export default function Vetrina({ children }) {
           <p>Concerti, mercatini, aperitivi: scopri cosa succede vicino a te.</p>
           {children}
         </div>
+        {isPending && <div className={styles.segnaposto} aria-hidden="true" />}
         {evento && (
           <Link to={`/eventi/${evento.id}`} className={styles.invito}>
             <img src={evento.foto[0].url} alt="" />
