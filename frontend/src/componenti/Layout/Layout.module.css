@@ -61,6 +61,12 @@
   font-weight: 600;
 }
 
+/* Passandoci sopra la scritta resta leggibile (senza questa regola prendeva il colore dello sfondo) */
+.menu .registrati:hover {
+  background: var(--accento-forte);
+  color: var(--su-accento);
+}
+
 /* Telefono: le voci di chi è collegato stanno su una riga sotto il logo */
 @media (max-width: 600px) {
   .menu {
