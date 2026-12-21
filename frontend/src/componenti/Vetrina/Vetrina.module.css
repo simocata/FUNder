@@ -2,7 +2,7 @@
 .fascia {
   position: relative;
   isolation: isolate;
-  overflow: hidden;
+  overflow: clip;
   background: #17123a;
   color: #fff;
   padding: 72px max(16px, (100% - 1120px) / 2) 64px;
