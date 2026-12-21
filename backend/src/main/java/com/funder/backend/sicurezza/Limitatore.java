@@ -29,7 +29,8 @@ public class Limitatore {
         RECUPERO_EMAIL(3, Duration.ofHours(1)),
         RECUPERO_INDIRIZZO(10, Duration.ofHours(1)),
         ELIMINA_ACCOUNT(5, Duration.ofMinutes(15)),
-        RICERCA_LUOGHI(30, Duration.ofMinutes(1));
+        RICERCA_LUOGHI(30, Duration.ofMinutes(1)),
+        SUGGERIMENTI_LUOGHI(90, Duration.ofMinutes(1));
 
         final int massimo;
         final Duration finestra;

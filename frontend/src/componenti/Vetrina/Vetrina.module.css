@@ -3,7 +3,7 @@
   isolation: isolate;
   overflow: clip;
   padding: 56px max(16px, (100% - 1120px) / 2) 40px;
-  color: #fff;
+  color: var(--testo);
 }
 
 .alone {
@@ -38,7 +38,7 @@
 .testo > p {
   max-width: 40ch;
   margin: 0 0 28px;
-  color: #e6dcf2;
+  color: var(--testo-tenue);
   font-size: 1.15rem;
 }
 
@@ -174,8 +174,8 @@
   height: 10px;
   margin: 0 auto;
   border-radius: 50%;
-  background: #fff;
-  opacity: 0.55;
+  background: var(--testo);
+  opacity: 0.45;
   transition:
     transform 0.35s,
     opacity 0.35s;

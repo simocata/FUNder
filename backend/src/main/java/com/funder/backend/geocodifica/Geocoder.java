@@ -12,4 +12,7 @@ public interface Geocoder {
     }
 
     Optional<Posizione> cerca(String testo);
+
+    /** Il contrario: in che città (o paese) si trovano queste coordinate. */
+    Optional<String> citta(double latitudine, double longitudine);
 }

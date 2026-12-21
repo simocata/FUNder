@@ -3,7 +3,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import * as api from '../../api/auth.js'
 import * as apiEventi from '../../api/eventi.js'
-import { cercaLuogo } from '../../api/geocodifica.js'
+import { cercaLuogo, cittaDi } from '../../api/geocodifica.js'
 import * as apiProfili from '../../api/profili.js'
 import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
 import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
@@ -30,7 +30,7 @@ export default function Home() {
   const { data: categorie } = useQuery({ queryKey: ['categorie'], queryFn: apiEventi.categorie, staleTime: 5 * 60_000 })
 
   const { data, isPending, isError, isFetching, refetch } = useQuery({
-    queryKey: ['eventi', { categorieScelte, prezzo, quando, pagina, vicino, raggio }],
+    queryKey: ['eventi', { categorieScelte, prezzo, quando, pagina, lat: vicino?.lat, lng: vicino?.lng, raggio }],
     queryFn: () =>
       apiEventi.cercaEventi({
         categorie: categorieScelte,
@@ -66,8 +66,13 @@ export default function Home() {
     setMessaggioPosizione('Cerco la tua posizione…')
     navigator.geolocation.getCurrentPosition(
       (p) => {
-        cambia(setVicino)({ lat: p.coords.latitude, lng: p.coords.longitude, etichetta: 'la tua posizione' })
+        const { latitude: lat, longitude: lng } = p.coords
+        cambia(setVicino)({ lat, lng, etichetta: 'la tua posizione' })
         setMessaggioPosizione('')
+        // Appena si sa il nome della città prende il posto di "la tua posizione"; se non si sa, pazienza
+        cittaDi(lat, lng)
+          .then(({ nome }) => setVicino((v) => (v?.lat === lat && v?.lng === lng ? { ...v, etichetta: nome } : v)))
+          .catch(() => {})
       },
       () => setMessaggioPosizione('Non riesco a leggere la tua posizione: scrivi una città qui sotto.'),
     )
@@ -131,19 +136,31 @@ export default function Home() {
               <Pulsante type="button" variante="secondario" onClick={usaLaMiaPosizione}>
                 Vicino a me
               </Pulsante>
-              <label>
-                <span className={styles.nascostoAgliOcchi}>Città</span>
-                <input
-                  type="text"
-                  value={citta}
-                  onChange={(e) => setCitta(e.target.value)}
-                  placeholder="Oppure scrivi una città"
-                  maxLength={100}
-                />
-              </label>
-              <Pulsante type="submit" variante="secondario" disabled={cercandoCitta || citta.trim().length < 3}>
-                {cercandoCitta ? 'Cerco…' : 'Cerca'}
-              </Pulsante>
+              <div className={styles.barra}>
+                <label>
+                  <span className={styles.nascostoAgliOcchi}>Città</span>
+                  <input
+                    type="text"
+                    value={citta}
+                    onChange={(e) => setCitta(e.target.value)}
+                    placeholder="Oppure scrivi una città"
+                    enterKeyHint="search"
+                    maxLength={100}
+                  />
+                </label>
+                <button
+                  type="submit"
+                  className={styles.lente}
+                  aria-label={cercandoCitta ? 'Cerco…' : 'Cerca'}
+                  aria-busy={cercandoCitta}
+                  disabled={cercandoCitta || citta.trim().length < 3}
+                >
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true">
+                    <circle cx="10.5" cy="10.5" r="6.5" />
+                    <path d="m15.5 15.5 5 5" />
+                  </svg>
+                </button>
+              </div>
             </form>
           )}
           {messaggioPosizione && <p role="status">{messaggioPosizione}</p>}

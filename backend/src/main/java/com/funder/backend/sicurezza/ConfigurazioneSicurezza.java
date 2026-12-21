@@ -41,7 +41,7 @@ public class ConfigurazioneSicurezza {
                 // "Dai profili che segui" è personale: va prima della regola pubblica qui sotto
                 .requestMatchers(HttpMethod.GET, "/api/eventi/seguiti").hasAnyRole("UTENTE", "ADMIN")
                 // Elenco e dettaglio degli eventi e delle categorie: pubblici (leggere non serve il login)
-                .requestMatchers(HttpMethod.GET, "/api/categorie", "/api/eventi", "/api/eventi/{id}", "/api/geocodifica", "/api/profili/{username}", "/api/profili/{username}/eventi",
+                .requestMatchers(HttpMethod.GET, "/api/categorie", "/api/eventi", "/api/eventi/{id}", "/api/geocodifica", "/api/geocodifica/citta", "/api/profili/{username}", "/api/profili/{username}/eventi",
                         "/media/**").permitAll()
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 // Chi ha fatto il primo accesso con Google ma non ha finito la registrazione (permesso INCOMPLETO)

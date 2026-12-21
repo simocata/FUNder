@@ -1,0 +1,48 @@
+.involucro {
+  position: relative;
+}
+
+.elenco {
+  position: absolute;
+  top: calc(100% - 12px);
+  left: 0;
+  right: 0;
+  z-index: 1000; /* sopra la mappa */
+  max-height: 320px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  background: var(--superficie);
+  border: 1px solid var(--accento);
+  border-radius: var(--raggio);
+  box-shadow: var(--ombra);
+}
+
+.voce {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  line-height: 1.35;
+  cursor: pointer;
+}
+
+.voce span {
+  font-size: 0.85rem;
+  color: var(--testo-tenue);
+}
+
+.voce:hover,
+.voce[aria-selected='true'] {
+  background: var(--accento-tenue);
+}
+
+.fonte {
+  padding: 4px 10px 0;
+  font-size: 0.75rem;
+  color: var(--testo-tenue);
+  text-align: right;
+}
