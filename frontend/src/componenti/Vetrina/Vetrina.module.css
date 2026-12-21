@@ -1,200 +1,229 @@
-/* La fascia notturna della home: luminarie in alto, foto del prossimo evento come luce di fondo */
 .fascia {
   position: relative;
   isolation: isolate;
   overflow: clip;
-  background: #17123a;
+  padding: 56px max(16px, (100% - 1120px) / 2) 40px;
   color: #fff;
-  padding: 72px max(16px, (100% - 1120px) / 2) 64px;
 }
 
-.sfondo {
+.alone {
   position: absolute;
-  inset: -80px;
-  z-index: -2;
-  width: calc(100% + 160px);
-  height: calc(100% + 160px);
-  object-fit: cover;
-  filter: blur(70px) saturate(1.5);
-  opacity: 0.75;
-}
-
-.fascia::after {
-  content: '';
-  position: absolute;
-  inset: 0;
+  inset: -10%;
   z-index: -1;
-  background: linear-gradient(100deg, rgb(16 11 46 / 94%) 30%, rgb(16 11 46 / 55%));
+  width: 120%;
+  height: 120%;
+  object-fit: cover;
+  filter: blur(90px) saturate(1.8);
+  opacity: 0;
+  transition: opacity 0.9s;
 }
 
-.luci {
-  position: absolute;
-  inset: 0 0 auto;
-  height: 40px;
-  pointer-events: none;
-}
-
-.luci span {
-  position: absolute;
-  width: 8px;
-  height: 10px;
-  border-radius: 50%;
-  background: #ffb32c;
-  box-shadow: 0 0 10px 3px rgb(255 179 44 / 65%);
-  animation: accendi 0.5s ease-out both;
+.alone[data-acceso='true'] {
+  opacity: 0.35;
 }
 
 .contenuto {
   display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
   gap: 56px;
   align-items: center;
 }
 
-.testo {
-  animation: entra 0.7s ease-out both;
-}
-
 .testo h1 {
-  margin: 0 0 16px;
-  font-size: clamp(2.6rem, 7vw, 5.25rem);
-  font-weight: 800;
-  letter-spacing: -0.04em;
-  line-height: 0.98;
+  margin: 0 0 20px;
+  font-size: clamp(2rem, 4.3vw, 3.5rem);
+  line-height: 1.05;
 }
 
 .testo > p {
   max-width: 40ch;
   margin: 0 0 28px;
-  color: #e4e0fa;
+  color: #e6dcf2;
   font-size: 1.15rem;
 }
 
-/* L'invito al prossimo evento: un biglietto appoggiato un po' storto */
-.invito {
+.lato {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+
+/* Le polaroid stanno una sull'altra, nella stessa casella */
+.pila {
+  display: grid;
+  width: min(100%, 360px);
+  margin-bottom: 36px;
+}
+
+.polaroid {
   position: relative;
+  grid-area: 1 / 1;
   display: block;
-  justify-self: end;
-  width: min(100%, 440px);
-  padding: 10px;
-  background: #fff;
-  color: #17123a;
+  padding: 16px 16px 0;
+  background: #f7f5f0;
+  color: #1a0f26;
   text-decoration: none;
-  border-radius: 24px;
-  box-shadow: 0 30px 60px -20px rgb(0 0 0 / 70%);
-  transform: rotate(2.5deg);
+  border-radius: 4px;
+  box-shadow: 0 18px 36px -14px rgb(0 0 0 / 65%);
+  touch-action: pan-y;
+  user-select: none;
+  cursor: grab;
   transition:
-    transform 0.25s ease-out,
-    box-shadow 0.25s ease-out;
-  animation: appoggia 0.8s 0.15s ease-out backwards;
+    transform 0.35s cubic-bezier(0.23, 1, 0.32, 1),
+    opacity 0.25s;
 }
 
-.invito:hover,
-.invito:focus-visible {
-  transform: rotate(0deg) translateY(-6px);
-  box-shadow: 0 40px 70px -22px rgb(0 0 0 / 80%);
+.polaroid[data-presa='true'] {
+  transition: none;
+  cursor: grabbing;
 }
 
-.invito img {
+.polaroid[data-visibile='false'] {
+  visibility: hidden;
+}
+
+.polaroid img {
   display: block;
   width: 100%;
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 1;
   object-fit: cover;
-  border-radius: 16px;
+  background: #241338;
+  pointer-events: none;
 }
 
-.quando {
-  position: absolute;
-  top: -14px;
-  left: -14px;
-  padding: 8px 18px;
-  background: #ffb32c;
-  border-radius: 999px;
+.didascalia {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: start;
+  column-gap: 12px;
+  height: 118px;
+  padding: 14px 2px;
+}
+
+.didascalia strong {
+  grid-column: 1 / -1;
+  overflow: clip;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   font-family: var(--titoli);
-  font-size: 1.15rem;
-  font-weight: 800;
-  transform: rotate(-6deg);
+  font-size: 1.05rem;
 }
 
-.quando::first-letter,
-.dettagli > span::first-letter {
+.didascalia span {
+  font-size: 0.9rem;
+  color: #5b4d6e;
+}
+
+.didascalia b {
+  align-self: end;
+  font-family: var(--titoli);
+}
+
+.polaroid em {
+  position: absolute;
+  top: -12px;
+  left: -12px;
+  padding: 7px 16px;
+  border-radius: 999px;
+  background: var(--accento);
+  color: var(--su-accento);
+  font: normal 700 0.95rem var(--titoli);
+  transform: rotate(-7deg);
+}
+
+.polaroid em::first-letter {
   text-transform: uppercase;
 }
 
-.dettagli {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  column-gap: 12px;
-  padding: 14px 8px 6px;
-}
-
-.dettagli strong {
-  grid-column: 1 / -1;
-  font-family: var(--titoli);
-  font-size: 1.45rem;
-  line-height: 1.2;
-}
-
-.dettagli > span {
-  grid-column: 1;
-  color: #5a5574;
-}
-
-.dettagli b {
-  grid-column: 2;
-  grid-row: 2 / span 2;
-  align-self: end;
-  font-family: var(--titoli);
-  font-size: 1.4rem;
-}
-
+/* Segnaposto mentre gli eventi arrivano: stessa misura della pila, così la pagina non salta */
 .segnaposto {
-  justify-self: end;
-  width: min(100%, 440px);
-  aspect-ratio: 5 / 6;
-  border-radius: 24px;
-  background: rgb(255 255 255 / 8%);
+  width: min(100%, 360px);
+  aspect-ratio: 36 / 47;
+  margin-bottom: 80px;
+  border-radius: 4px;
+  background: var(--superficie);
 }
 
-@keyframes accendi {
-  from {
-    opacity: 0.15;
-    box-shadow: none;
-  }
+.pallini {
+  position: relative;
+  width: 140px;
+  height: 44px;
 }
 
-@keyframes entra {
-  from {
-    transform: translateY(24px);
-  }
+.pallini button {
+  position: absolute;
+  top: 0;
+  left: 58px;
+  width: 24px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  transform: translateX(calc(var(--o) * 24px));
+  transition:
+    transform 0.35s cubic-bezier(0.23, 1, 0.32, 1),
+    opacity 0.35s;
 }
 
-@keyframes appoggia {
-  from {
-    transform: rotate(9deg) translateY(40px) scale(0.94);
-  }
+.pallini button::before {
+  content: '';
+  display: block;
+  width: 10px;
+  height: 10px;
+  margin: 0 auto;
+  border-radius: 50%;
+  background: #fff;
+  opacity: 0.55;
+  transition:
+    transform 0.35s,
+    opacity 0.35s;
+}
+
+.pallini button[aria-current='true']::before {
+  background: var(--accento);
+  opacity: 1;
+  transform: scale(1.35);
+}
+
+.pallini button[data-distanza='2']::before {
+  transform: scale(0.65);
+}
+
+.pallini button[data-distanza='3'] {
+  opacity: 0;
+  pointer-events: none;
 }
 
 @media (max-width: 860px) {
+  .segnaposto {
+    width: min(82%, 320px);
+  }
+
   .fascia {
-    padding-top: 56px;
-    padding-bottom: 40px;
+    padding-top: 32px;
   }
 
   .contenuto {
     grid-template-columns: minmax(0, 1fr);
-    gap: 44px;
+    gap: 40px;
   }
 
-  .invito,
-  .segnaposto {
-    justify-self: center;
-    transform: rotate(1.5deg);
+  .pila {
+    width: min(82%, 320px);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .fascia * {
-    animation: none !important;
+  .polaroid,
+  .pallini button,
+  .alone {
+    transition: none;
   }
+}
+
+/* La classe serve: senza, lo stile generale dei pulsanti metterebbe un riquadro dietro ai pallini */
+.pallino {
+  cursor: pointer;
 }

@@ -1,26 +1,27 @@
 /* Stile di base: colori, caratteri e controlli comuni. Il resto sta nei file .module.css. */
 
 :root {
-  --inchiostro: #17123a; /* blu notte: titoli e fascia in alto */
-  --testo: #221d3f;
-  --testo-tenue: #615c7a;
-  --sfondo: #f6f5fb;
-  --superficie: #ffffff;
-  --bordo: #e3e0ef;
-  --accento: #5b2be0;
-  --accento-forte: #4a1fc2;
-  --accento-tenue: #efeafd;
-  --su-accento: #ffffff;
-  --lampadina: #ffb32c; /* il giallo delle luci: solo per la data */
-  --errore: #b3261e;
-  --errore-sfondo: #fde8e6;
-  --successo: #17622f;
-  --successo-sfondo: #e3f5e9;
+  /* Tema unico, scuro: viola notte con il corallo per tutto ciò che si tocca */
+  --inchiostro: #140a1f;
+  --testo: #f7f1ff;
+  --testo-tenue: #b9a9cc;
+  --sfondo: #140a1f;
+  --superficie: #1f1130;
+  --bordo: #3a2552;
+  --accento: #ff4d6d;
+  --accento-forte: #ff7089;
+  --accento-tenue: #341c4a;
+  --su-accento: #1a0510;
+  --lampadina: #ff8fa3; /* rosa chiaro: pallino del logo e fascia in fondo */
+  --errore: #ff8a80;
+  --errore-sfondo: #3a1d1b;
+  --successo: #7fe0a1;
+  --successo-sfondo: #1b3324;
 
   --raggio: 10px;
   --raggio-grande: 18px;
-  --ombra: 0 1px 2px rgb(23 18 58 / 6%), 0 8px 24px -12px rgb(23 18 58 / 18%);
-  --titoli: 'Bricolage Grotesque Variable', system-ui, sans-serif;
+  --ombra: 0 30px 60px -30px #000;
+  --titoli: 'Unbounded Variable', system-ui, sans-serif;
 
   font-family: 'Figtree Variable', system-ui, sans-serif;
   font-size: 100%;
@@ -28,28 +29,8 @@
   scroll-padding-top: 80px; /* l’intestazione fissa non copre ciò che ha il focus */
   color: var(--testo);
   background: var(--sfondo);
-  color-scheme: light dark;
+  color-scheme: dark;
   -webkit-font-smoothing: antialiased;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --inchiostro: #1d1750;
-    --testo: #f1effa;
-    --testo-tenue: #aca7c6;
-    --sfondo: #0f0c22;
-    --superficie: #181433;
-    --bordo: #2f2953;
-    --accento: #a48cff;
-    --accento-forte: #b9a6ff;
-    --accento-tenue: #251d52;
-    --su-accento: #120d2e;
-    --errore: #ff8a80;
-    --errore-sfondo: #3a1d1b;
-    --successo: #7fe0a1;
-    --successo-sfondo: #1b3324;
-    --ombra: 0 8px 24px -12px rgb(0 0 0 / 60%);
-  }
 }
 
 *,
@@ -94,7 +75,7 @@ h1 {
 }
 
 h2 {
-  font-size: 1.45rem;
+  font-size: 1.3rem;
   letter-spacing: -0.01em;
   margin: 32px 0 12px;
 }

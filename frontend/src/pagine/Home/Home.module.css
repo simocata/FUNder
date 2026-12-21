@@ -158,8 +158,8 @@
 }
 
 .cittaForm button[type='submit'] {
-  background: var(--lampadina);
-  color: #17123a;
+  background: var(--accento);
+  color: var(--su-accento);
   opacity: 1;
 }
 
