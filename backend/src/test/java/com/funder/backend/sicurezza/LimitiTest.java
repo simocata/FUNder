@@ -3,6 +3,7 @@ package com.funder.backend.sicurezza;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -99,5 +100,15 @@ class LimitiTest {
                 .isInstanceOf(ErroreApplicazione.class);
         adesso[0] = adesso[0].plus(Duration.ofMinutes(15));
         assertThatCode(() -> limitatore.consuma(Limitatore.Regola.LOGIN_ACCOUNT, "x")).doesNotThrowAnyException();
+    }
+
+    @Test
+    void ilControlloDelloUsernameHaUnFrenoLargo() throws Exception {
+        for (int i = 0; i < 120; i++) {
+            mvc.perform(get("/api/auth/username-disponibile").param("username", "nome" + i)
+                    .with(r -> { r.setRemoteAddr("10.0.0.9"); return r; })).andExpect(status().isOk());
+        }
+        mvc.perform(get("/api/auth/username-disponibile").param("username", "altro")
+                .with(r -> { r.setRemoteAddr("10.0.0.9"); return r; })).andExpect(status().isTooManyRequests());
     }
 }

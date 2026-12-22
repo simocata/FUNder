@@ -12,7 +12,10 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.time.Duration;
 import java.util.Iterator;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
@@ -36,8 +39,21 @@ public class ElaboratoreImmagini {
 
     static final int LATO_GRANDE = 1600;
     static final int LATO_MINIATURA = 400;
-    /** Oltre questi pixel (es. 8000 x 6000 = 48 milioni) rifiutiamo l'immagine senza nemmeno aprirla. */
-    static final long MAX_PIXEL = 50_000_000L;
+    /**
+     * Oltre questi pixel (es. 6000 x 4000 = 24 milioni, più di qualsiasi telefono) rifiutiamo l'immagine
+     * senza nemmeno aprirla: aperta in memoria ogni pixel pesa 4 byte, quindi al massimo circa 100 MB.
+     */
+    static final long MAX_PIXEL = 25_000_000L;
+
+    /**
+     * Quante foto si elaborano nello stesso momento. Ognuna può occupare 100 MB di memoria e un processore:
+     * senza questo freno pochi caricamenti insieme farebbero cadere un server piccolo.
+     * Chi arriva quando sono tutti occupati aspetta il suo turno (al massimo ATTESA_MASSIMA).
+     */
+    static final int ELABORAZIONI_INSIEME = 2;
+    static final Duration ATTESA_MASSIMA = Duration.ofSeconds(20);
+
+    private final Semaphore turni = new Semaphore(ELABORAZIONI_INSIEME, true);
 
     public record Risultato(byte[] grande, byte[] miniatura) {
     }
@@ -46,6 +62,22 @@ public class ElaboratoreImmagini {
         if (!tipoRiconosciuto(contenuto)) {
             throw nonValida();
         }
+        try {
+            if (!turni.tryAcquire(ATTESA_MASSIMA.toMillis(), TimeUnit.MILLISECONDS)) {
+                throw occupato();
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw occupato();
+        }
+        try {
+            return elaboraAlMioTurno(contenuto);
+        } finally {
+            turni.release();
+        }
+    }
+
+    private Risultato elaboraAlMioTurno(byte[] contenuto) {
         try (ImageInputStream flusso = ImageIO.createImageInputStream(new ByteArrayInputStream(contenuto))) {
             Iterator<ImageReader> lettori = ImageIO.getImageReaders(flusso);
             if (!lettori.hasNext()) {
@@ -129,6 +161,11 @@ public class ElaboratoreImmagini {
         boolean webp = b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F'
                 && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' && b[11] == 'P';
         return jpeg || png || webp;
+    }
+
+    private static ErroreApplicazione occupato() {
+        return ErroreApplicazione.nonDisponibile("FOTO_OCCUPATO",
+                "Stiamo elaborando molte foto in questo momento: riprova tra qualche secondo");
     }
 
     private static ErroreApplicazione nonValida() {

@@ -5,14 +5,10 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>FUNder</title>
-    <script>
-      // Il tema scelto va messo prima di disegnare la pagina (vedi InterruttoreTema)
-      try {
-        if (localStorage.getItem('tema') === 'chiaro') document.documentElement.dataset.tema = 'chiaro'
-      } catch {
-        // memoria del browser bloccata: resta il tema scuro
-      }
-    </script>
+    <!-- Il tema scelto va messo prima di disegnare la pagina (vedi InterruttoreTema).
+         È un file a parte, non scritto qui dentro: la Content-Security-Policy del sito blocca gli script "inline". -->
+    <script src="/tema.js"></script>
+    <meta name="description" content="FUNder: gli eventi della tua zona. Concerti, mostre, sport e feste vicino a te." />
   </head>
   <body>
     <div id="root"></div>

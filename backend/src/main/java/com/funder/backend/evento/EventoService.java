@@ -190,6 +190,7 @@ public class EventoService {
             throw ErroreApplicazione.datiNonValidi("DATA_TROPPO_LONTANA",
                     "Le ripetizioni arrivano troppo lontano: puoi pubblicare eventi fino a 5 anni prima", "ripetizioni");
         }
+        var fotoElaborate = fotoService.elabora(nuoveFoto); // una volta sola, anche se gli eventi sono 13
         EventoResponse primo = null;
         for (int i = 0; i < volte; i++) {
             Evento evento = new Evento(account);
@@ -199,7 +200,7 @@ public class EventoService {
             if (richiesta.fine() != null) {
                 evento.setFine(richiesta.fine().atZone(FUSO).plusWeeks(i).toInstant());
             }
-            aggiungiFoto(evento, fotoService.salva(nuoveFoto)); // ogni evento ha i suoi file: cancellarne uno non tocca gli altri
+            aggiungiFoto(evento, fotoService.salvaElaborate(fotoElaborate)); // ogni evento ha i suoi file: cancellarne uno non tocca gli altri
             EventoResponse salvato = EventoResponse.da(eventoRepository.save(evento));
             primo = primo == null ? salvato : primo;
         }

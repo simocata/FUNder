@@ -99,7 +99,10 @@ public class AuthController {
     }
 
     @GetMapping("/username-disponibile")
-    public UsernameDisponibileResponse usernameDisponibile(@RequestParam String username) {
+    public UsernameDisponibileResponse usernameDisponibile(@RequestParam String username,
+                                                           HttpServletRequest httpRichiesta) {
+        // Il modulo chiede mentre si scrive: il limite è largo, ferma solo chi prova migliaia di nomi
+        limitatore.consuma(Regola.USERNAME_DISPONIBILE, httpRichiesta.getRemoteAddr());
         return accountService.usernameDisponibile(username);
     }
 }

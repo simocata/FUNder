@@ -1,0 +1,70 @@
+# I controlli automatici: partono da soli a ogni pull request e a ogni push su develop e main.
+# Se qualcosa è rosso, su GitHub si vede prima di unire.
+name: Controlli
+
+on:
+  pull_request:
+  push:
+    branches: [develop, main]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend (test)
+    runs-on: ubuntu-latest
+    services:
+      # Un database usa e getta, uguale a quello di docker-compose.yml
+      postgres:
+        image: postgis/postgis:16-3.5
+        env:
+          POSTGRES_USER: funder_user
+          POSTGRES_PASSWORD: solo-per-i-test
+          POSTGRES_DB: funder_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U funder_user"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DB_PASSWORD: solo-per-i-test
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - run: ./mvnw -B -q test
+
+  frontend:
+    name: Frontend (lint e build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      # Avvisa se una libreria che va online ha un problema di sicurezza noto
+      - run: npm audit --omit=dev --audit-level=high
+
+  docker:
+    name: Immagine Docker (si costruisce?)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t funder:prova .
