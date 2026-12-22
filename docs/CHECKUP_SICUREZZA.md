@@ -13,7 +13,7 @@ Come è stato fatto il controllo: lettura del codice del backend (login, permess
 |---|---|
 | 1. Versione da server | ✅ profilo `prod`, `Dockerfile`, il backend serve anche il sito, guida in `docs/ONLINE.md`. **Resta da scegliere l'hosting.** |
 | 2. Indirizzo vero dei visitatori | ✅ `server.forward-headers-strategy=native` nel profilo `prod`, cookie di sessione `Secure` |
-| 6. Controlli automatici | ✅ GitHub Action (test backend, lint e build frontend, immagine Docker) e `dependabot.yml`. **Resta da accendere su GitHub: protezione di `main` e avvisi Dependabot.** |
+| 6. Controlli automatici | ✅ GitHub Action (test backend, lint e build frontend, immagine Docker) (`dependabot.yml` poi tolto a dicembre 2026, su richiesta). **Resta da accendere su GitHub: protezione di `main`.** |
 | 7. Geocodifica | ✅ c'era già un'attesa massima di 6 secondi; ora oltre 4 persone in fila si risponde subito "riprova". **Resta il fornitore di mappe per il traffico vero.** |
 | 9. Intestazioni di sicurezza | ✅ Content-Security-Policy, Referrer-Policy, Permissions-Policy; HSTS in HTTPS. Lo script del tema è diventato un file (`public/tema.js`) per rispettare la CSP |
 | 11. Foto | ✅ massimo 25 milioni di pixel, al massimo 2 foto elaborate insieme, nelle ripetizioni le foto si elaborano una volta sola |
