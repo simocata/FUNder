@@ -70,13 +70,18 @@ public record EventoRequest(
 
         @Min(value = 1, message = "I posti devono essere almeno 1")
         @Max(value = 5000, message = "I posti sono troppi")
-        Integer postiMassimi) { // solo con l'iscrizione; vuoto = posti illimitati
+        Integer postiMassimi, // solo con l'iscrizione; vuoto = posti illimitati
+
+        @Min(value = 0, message = "Le ripetizioni non possono essere negative")
+        @Max(value = 12, message = "Puoi ripetere l'evento al massimo 12 volte")
+        Integer ripetizioni) { // solo pubblicando: quante altre volte, una a settimana alla stessa ora
 
     /** Toglie gli spazi ai lati dei testi; un campo facoltativo vuoto vale "non scritto". */
     public EventoRequest {
         postiLimitati = Boolean.TRUE.equals(postiLimitati);
         chiediPartecipazione = Boolean.TRUE.equals(chiediPartecipazione);
         iscrizione = Boolean.TRUE.equals(iscrizione);
+        ripetizioni = ripetizioni == null ? 0 : ripetizioni;
         postiMassimi = iscrizione ? postiMassimi : null;
         titolo = titolo == null ? null : titolo.strip();
         luogo = luogo == null ? null : luogo.strip();

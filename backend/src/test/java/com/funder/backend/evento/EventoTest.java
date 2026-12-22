@@ -432,4 +432,33 @@ class EventoTest {
         mvc.perform(delete("/api/eventi/" + id + "/preferito").with(comeLucia).with(csrf())).andExpect(status().isNoContent());
         mvc.perform(get("/api/me/preferiti").with(comeLucia)).andExpect(jsonPath("$.totaleElementi").value(0));
     }
+
+    @Test
+    void eventoRipetutoOgniSettimana() throws Exception {
+        Map<String, Object> corpo = evento("Aperitivo del venerdì");
+        corpo.put("ripetizioni", 3);
+        JsonNode primo = json.readTree(pubblica(mario, corpo).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
+        var eventi = eventoRepository.findAll().stream().filter(e -> e.getTitolo().equals("Aperitivo del venerdì"))
+                .sorted(java.util.Comparator.comparing(Evento::getInizio)).toList();
+        assertThat(eventi).hasSize(4);
+        assertThat(eventi.get(0).getId()).isEqualTo(primo.get("id").asLong()); // la risposta è il primo
+        for (int i = 1; i < 4; i++) {
+            // stessa ora sul muro a Roma, una settimana dopo l'altra
+            var prima = eventi.get(i - 1).getInizio().atZone(java.time.ZoneId.of("Europe/Rome"));
+            var dopo = eventi.get(i).getInizio().atZone(java.time.ZoneId.of("Europe/Rome"));
+            assertThat(dopo).isEqualTo(prima.plusWeeks(1));
+        }
+    }
+
+    @Test
+    void leRipetizioniRispettanoIlLimiteDegliEventi() throws Exception {
+        Map<String, Object> corpo = evento("Troppi");
+        corpo.put("ripetizioni", 12);
+        pubblica(mario, corpo).andExpect(status().isCreated()); // 13 eventi
+        pubblica(mario, corpo).andExpect(status().isConflict()); // altri 13 supererebbero i 20
+        assertThat(eventoRepository.findAll().stream().filter(e -> e.getTitolo().equals("Troppi"))).hasSize(13);
+        Map<String, Object> esagerato = evento("Esagerato");
+        esagerato.put("ripetizioni", 13);
+        pubblica(lucia, esagerato).andExpect(status().isBadRequest());
+    }
 }

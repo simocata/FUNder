@@ -10,6 +10,7 @@ import Iscrizione from '../../componenti/Iscrizione/Iscrizione.jsx'
 import CiVado from '../../componenti/CiVado/CiVado.jsx'
 import Cuore from '../../componenti/Cuore/Cuore.jsx'
 import Statistiche from '../../componenti/Cuore/Statistiche.jsx'
+import Spunta from '../../componenti/Spunta/Spunta.jsx'
 import Segnala from '../../componenti/Segnala/Segnala.jsx'
 import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
 import { formattaDataOra, formattaPrezzo } from '../../utilita/date.js'
@@ -145,12 +146,16 @@ export default function DettaglioEvento() {
             Organizzato da{' '}
             <Link to={`/@${evento.organizzatore.username}`}>
               <strong>{nomeOrganizzatore}</strong>
+              <Spunta verificato={evento.organizzatore.verificato} />
             </Link>
           </p>
           {mio && (
             <div className={styles.azioni}>
               <Link to={`/eventi/${evento.id}/modifica`} className={styles.modifica}>
                 Modifica
+              </Link>
+              <Link to={`/eventi/nuovo?copiaDa=${evento.id}`} className={styles.modifica}>
+                Duplica
               </Link>
               <Pulsante variante="secondario" onClick={conferma} disabled={cancella.isPending}>
                 {cancella.isPending ? 'Cancello…' : 'Cancella'}

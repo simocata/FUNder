@@ -54,6 +54,8 @@ public class Account {
 
     private boolean emailVerificata;
     private boolean sospeso;
+    /** Organizzatore verificato dall'admin (la spunta accanto al nome). */
+    private boolean verificato;
     private boolean registrazioneCompletata;
     private Instant terminiAccettatiIl;
 

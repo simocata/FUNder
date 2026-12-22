@@ -153,6 +153,18 @@ class AdminTest {
     }
 
     @Test
+    void laSpuntaLaMetteSoloLAdmin() throws Exception {
+        invia(patch("/api/admin/utenti/" + mario.getId() + "/verificato"), mario, Map.of("verificato", true))
+                .andExpect(status().isForbidden());
+        invia(patch("/api/admin/utenti/" + mario.getId() + "/verificato"), admin, Map.of()).andExpect(status().isBadRequest());
+        invia(patch("/api/admin/utenti/" + mario.getId() + "/verificato"), admin, Map.of("verificato", true))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.verificato").value(true));
+        mvc.perform(get("/api/profili/mario.admin")).andExpect(jsonPath("$.verificato").value(true));
+        invia(patch("/api/admin/utenti/" + mario.getId() + "/verificato"), admin, Map.of("verificato", false))
+                .andExpect(jsonPath("$.verificato").value(false));
+    }
+
+    @Test
     void sospendereBloccaLAccountERiattivarloLoRiapre() throws Exception {
         invia(patch("/api/admin/utenti/" + mario.getId() + "/sospensione"), admin, Map.of("sospeso", true))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.sospeso").value(true));

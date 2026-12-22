@@ -1,3 +1,4 @@
+import Spunta from '../../componenti/Spunta/Spunta.jsx'
 import { useState } from 'react'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router'
@@ -66,7 +67,7 @@ function ProfiloDi({ username }) {
       <header className={styles.intestazione}>
         <Avatar foto={profilo.foto} nome={profilo.nome || profilo.username} dimensione={96} />
         <div className={styles.dati}>
-          <h1 className={styles.nome}>{profilo.nome || `@${profilo.username}`}</h1>
+          <h1 className={styles.nome}>{profilo.nome || `@${profilo.username}`}<Spunta verificato={profilo.verificato} /></h1>
           {profilo.nome && <p className={styles.username}>@{profilo.username}</p>}
           <p className={styles.conteggi}>
             <strong>{profilo.seguaci}</strong> {profilo.seguaci === 1 ? 'seguace' : 'seguaci'} ·{' '}

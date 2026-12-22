@@ -151,6 +151,7 @@ export default function IMieiEventi() {
                 <div className={styles.azioni}>
                   <Link to={`/eventi/${e.id}`}>Apri</Link>
                   <Link to={`/eventi/${e.id}/modifica`}>Modifica</Link>
+                  <Link to={`/eventi/nuovo?copiaDa=${e.id}`}>Duplica</Link>
                   {e.iscrizioniAperte && (
                     <a href={`/api/eventi/${e.id}/iscrizioni.csv`} download>
                       Scarica iscritti (CSV)
