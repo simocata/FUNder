@@ -3,6 +3,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import * as api from '../../api/admin.js'
 import Grafico from './Grafico.jsx'
+import Variazione from './Variazione.jsx'
 import styles from './Panoramica.module.css'
 
 const MISURE = [
@@ -11,19 +12,6 @@ const MISURE = [
   ['eventi', 'Nuovi eventi'],
   ['cuori', 'Cuori'],
 ]
-
-// La differenza con il periodo prima: freccia, segno e percentuale (non solo il colore)
-function Variazione({ adesso, prima }) {
-  if (prima === 0) return <span className={styles.neutra}>{adesso === 0 ? 'nessuno anche prima' : 'prima zero'}</span>
-  const percento = Math.round(((adesso - prima) / prima) * 100)
-  if (percento === 0) return <span className={styles.neutra}>stabile</span>
-  return (
-    <span className={percento > 0 ? styles.su : styles.giu}>
-      {percento > 0 ? '▲ +' : '▼ '}
-      {percento}%
-    </span>
-  )
-}
 
 // "Come sta andando il sito": numeri del periodo, andamento, classifiche e cose da fare.
 export default function Panoramica({ vai }) {

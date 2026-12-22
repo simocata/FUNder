@@ -11,6 +11,7 @@ import RichiedeAccesso from './componenti/RichiedeAccesso/RichiedeAccesso.jsx'
 import Accedi from './pagine/Accedi/Accedi.jsx'
 import DettaglioEvento from './pagine/DettaglioEvento/DettaglioEvento.jsx'
 import Home from './pagine/Home/Home.jsx'
+import LeMieStatistiche from './pagine/LeMieStatistiche/LeMieStatistiche.jsx'
 import IMieiEventi from './pagine/IMieiEventi/IMieiEventi.jsx'
 import Admin from './pagine/Admin/Admin.jsx'
 import Assistenza from './pagine/Assistenza/Assistenza.jsx'
@@ -54,6 +55,7 @@ const router = createBrowserRouter([
           { path: '/eventi/:id/modifica', element: <ModuloEvento /> },
           { path: '/i-miei-eventi', element: <IMieiEventi /> },
           { path: '/preferiti', element: <Preferiti /> },
+          { path: '/statistiche', element: <LeMieStatistiche /> },
           { path: '/impostazioni', element: <Impostazioni /> },
           { path: '/admin', element: <Admin /> },
         ],

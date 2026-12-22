@@ -1,0 +1,60 @@
+.pagina {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  width: min(1100px, 100%);
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+}
+
+.testa {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.testa h1 {
+  margin: 0;
+}
+
+.scorri {
+  overflow-x: auto;
+}
+
+.tabella {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.tabella th,
+.tabella td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--bordo);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.tabella thead th {
+  color: var(--testo-tenue);
+  font-weight: 600;
+}
+
+.tabella th:first-child {
+  min-width: 220px;
+  text-align: left;
+  white-space: normal;
+}
+
+.tabella tbody th {
+  font-weight: 600;
+}
+
+.stato {
+  display: block;
+  color: var(--testo-tenue);
+  font-size: 0.8rem;
+  font-weight: 400;
+}
