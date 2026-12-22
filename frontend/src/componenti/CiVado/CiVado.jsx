@@ -5,9 +5,9 @@ import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
 import styles from './CiVado.module.css'
 
 const SCELTE = [
-  ['SI', 'Ci vado'],
-  ['FORSE', 'Forse'],
-  ['NO', 'Non posso'],
+  ['SI', 'Ci vado', 'vanno'],
+  ['FORSE', 'Forse', 'forse'],
+  ['NO', 'Non posso', 'non'],
 ]
 const SEI_ORE = 6 * 60 * 60 * 1000
 
@@ -27,6 +27,7 @@ export default function CiVado({ evento }) {
   if (!evento.chiediPartecipazione || !data) return null
   const termine = new Date(evento.fine ?? new Date(evento.inizio).getTime() + SEI_ORE)
   const finito = termine < new Date()
+  const totale = data.vanno + data.forse + data.non
 
   function scegli(risposta) {
     if (!utente) return navigate('/accedi')
@@ -37,18 +38,27 @@ export default function CiVado({ evento }) {
   return (
     <section className={styles.civado} aria-label="Chi viene">
       <h2>Chi viene?</h2>
-      {!finito && (
-        <div className={styles.scelte} role="group" aria-label="La tua risposta">
-          {SCELTE.map(([valore, etichetta]) => (
-            <button key={valore} type="button" className={styles.scelta} aria-pressed={data.mia === valore} disabled={cambia.isPending} onClick={() => scegli(valore)}>
-              {etichetta}
-            </button>
-          ))}
-        </div>
-      )}
+      <ul className={styles.opzioni}>
+        {SCELTE.map(([valore, etichetta, chiave]) => {
+          const numero = data[chiave]
+          const percento = totale === 0 ? 0 : Math.round((numero / totale) * 100)
+          return (
+            <li key={valore}>
+              <button type="button" className={styles.opzione} aria-pressed={data.mia === valore} disabled={finito || cambia.isPending} onClick={() => scegli(valore)}>
+                <span className={styles.barra} style={{ width: `${percento}%` }} aria-hidden="true" />
+                <span className={styles.spunta} aria-hidden="true" />
+                <span className={styles.testo}>{etichetta}</span>
+                <span className={styles.percento}>
+                  {percento}% <small>({numero})</small>
+                </span>
+              </button>
+            </li>
+          )
+        })}
+      </ul>
       <p className={styles.numeri} aria-live="polite">
-        <strong>{data.vanno}</strong> {data.vanno === 1 ? 'persona ci va' : 'persone ci vanno'}
-        {data.forse > 0 && <> · {data.forse} forse</>}
+        {totale === 0 ? 'Ancora nessuna risposta' : `${totale} ${totale === 1 ? 'risposta' : 'risposte'}`}
+        {finito && ' · evento finito'}
       </p>
       {cambia.isError && <p role="alert">{cambia.error.message}</p>}
       {data.partecipanti && (
