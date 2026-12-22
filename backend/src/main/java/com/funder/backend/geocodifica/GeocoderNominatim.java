@@ -34,6 +34,8 @@ public class GeocoderNominatim implements Geocoder {
 
     private final RestClient client;
     private static final long ATTESA_MASSIMA_MS = 6000;
+    /** Oltre queste persone in attesa si risponde subito "riprova tra poco". */
+    static final int MAX_IN_FILA = 4;
     private final ReentrantLock turno = new ReentrantLock(true);
     private long ultimaRichiesta;
 
@@ -134,6 +136,11 @@ public class GeocoderNominatim implements Geocoder {
 
     /** Una richiesta alla volta verso Nominatim; chi trova la coda troppo lunga riceve subito un "riprova". */
     private <T> T unaAllaVolta(Supplier<T> richiesta) {
+        // Se c'è già la fila, inutile mettersi in coda: ogni persona in attesa tiene occupato un
+        // "cameriere" del server, e una fila lunga (anche fatta apposta) rallenterebbe tutto il sito
+        if (turno.getQueueLength() >= MAX_IN_FILA) {
+            throw nonRisponde();
+        }
         try {
             if (!turno.tryLock(ATTESA_MASSIMA_MS, TimeUnit.MILLISECONDS)) {
                 throw nonRisponde();

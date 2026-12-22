@@ -31,8 +31,15 @@ public class FotoService {
      * i file appena scritti vengono tolti.
      */
     public List<FotoSalvata> salva(List<MultipartFile> file) {
-        List<FotoSalvata> salvate = new ArrayList<>();
-        // Prima si controllano TUTTE (nessun file scritto se anche una sola non va bene)
+        return salvaElaborate(elabora(file));
+    }
+
+    /**
+     * Controlla e rielabora le foto ricevute, senza salvarle (il lavoro pesante: va fatto una volta sola,
+     * anche quando le stesse foto servono a più eventi, come nelle ripetizioni settimanali).
+     * Si controllano TUTTE prima di scrivere qualsiasi file.
+     */
+    public List<ElaboratoreImmagini.Risultato> elabora(List<MultipartFile> file) {
         List<ElaboratoreImmagini.Risultato> elaborate = new ArrayList<>();
         for (MultipartFile f : file) {
             if (f.getSize() > MAX_BYTE) {
@@ -45,6 +52,12 @@ public class FotoService {
                 throw ErroreApplicazione.datiNonValidi("FOTO_NON_VALIDA", "Non riesco a leggere una delle foto", "foto");
             }
         }
+        return elaborate;
+    }
+
+    /** Scrive sul disco foto già elaborate, con nomi nuovi: ogni chiamata produce file suoi. */
+    public List<FotoSalvata> salvaElaborate(List<ElaboratoreImmagini.Risultato> elaborate) {
+        List<FotoSalvata> salvate = new ArrayList<>();
         for (ElaboratoreImmagini.Risultato r : elaborate) {
             String nome = UUID.randomUUID().toString(); // mai il nome originale del file
             FotoSalvata foto = new FotoSalvata("eventi/" + nome + ".jpg", "eventi/" + nome + "-mini.jpg");

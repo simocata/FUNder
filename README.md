@@ -39,4 +39,5 @@ Usano il database `funder_test` (si crea da solo), non quello di sviluppo. Per i
 
 - [Analisi](docs/ANALISI.md) · [Architettura](docs/ARCHITETTURA.md) · [Flusso Git](docs/FLUSSO_GIT.md)
 - [Accesso con Google](docs/GOOGLE.md)
+- [Mettere il sito online](docs/ONLINE.md) · [Checkup di sicurezza](docs/CHECKUP_SICUREZZA.md)
 - [Guida illustrata (PDF)](docs/GUIDA_FUNder.pdf)

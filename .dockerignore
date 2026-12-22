@@ -1,0 +1,15 @@
+# Cosa NON entra nell'immagine Docker (segreti, file pesanti, roba del Mac)
+.env
+.env.*
+!.env.example
+.git
+.github
+.idea
+**/.DS_Store
+**/node_modules
+frontend/dist
+backend/target
+backend/media
+dati-finti
+docs
+*.log

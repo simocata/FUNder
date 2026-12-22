@@ -9,6 +9,7 @@ import AutenticazioneProvider from './autenticazione/AutenticazioneProvider.jsx'
 import Layout from './componenti/Layout/Layout.jsx'
 import RichiedeAccesso from './componenti/RichiedeAccesso/RichiedeAccesso.jsx'
 import Accedi from './pagine/Accedi/Accedi.jsx'
+import ErrorePagina from './pagine/ErrorePagina/ErrorePagina.jsx'
 import DettaglioEvento from './pagine/DettaglioEvento/DettaglioEvento.jsx'
 import Home from './pagine/Home/Home.jsx'
 import IMieiEventi from './pagine/IMieiEventi/IMieiEventi.jsx'
@@ -34,34 +35,41 @@ import VerificaEmail from './pagine/VerificaEmail/VerificaEmail.jsx'
 const router = createBrowserRouter([
   {
     element: <Layout />,
+    errorElement: <ErrorePagina />, // se si rompe anche l'intestazione
     children: [
-      { path: '/', element: <Home /> },
-      { path: '/eventi/:id', element: <DettaglioEvento /> },
-      { path: '/sezione/:nome', element: <Sezione /> },
-      { path: '/accedi', element: <Accedi /> },
-      { path: '/registrati', element: <Registrati /> },
-      { path: '/verifica-email', element: <VerificaEmail /> },
-      { path: '/password-dimenticata', element: <PasswordDimenticata /> },
-      { path: '/reimposta-password', element: <ReimpostaPassword /> },
-      { path: '/assistenza', element: <Assistenza /> },
-      { path: '/privacy', element: <Privacy /> },
-      { path: '/termini', element: <Termini /> },
-      // Pagine per chi è loggato (i visitatori vengono mandati al login)
       {
-        element: <RichiedeAccesso />,
+        // Se una pagina va in errore, il messaggio compare dentro il Layout (intestazione e piede restano)
+        errorElement: <ErrorePagina />,
         children: [
-          { path: '/eventi/nuovo', element: <ModuloEvento /> },
-          { path: '/eventi/:id/modifica', element: <ModuloEvento /> },
-          { path: '/i-miei-eventi', element: <IMieiEventi /> },
-          { path: '/preferiti', element: <Preferiti /> },
-          { path: '/statistiche', element: <Navigate to="/i-miei-eventi" replace /> },
-          { path: '/impostazioni', element: <Impostazioni /> },
-          { path: '/admin', element: <Admin /> },
+          { path: '/', element: <Home /> },
+          { path: '/eventi/:id', element: <DettaglioEvento /> },
+          { path: '/sezione/:nome', element: <Sezione /> },
+          { path: '/accedi', element: <Accedi /> },
+          { path: '/registrati', element: <Registrati /> },
+          { path: '/verifica-email', element: <VerificaEmail /> },
+          { path: '/password-dimenticata', element: <PasswordDimenticata /> },
+          { path: '/reimposta-password', element: <ReimpostaPassword /> },
+          { path: '/assistenza', element: <Assistenza /> },
+          { path: '/privacy', element: <Privacy /> },
+          { path: '/termini', element: <Termini /> },
+          // Pagine per chi è loggato (i visitatori vengono mandati al login)
+          {
+            element: <RichiedeAccesso />,
+            children: [
+              { path: '/eventi/nuovo', element: <ModuloEvento /> },
+              { path: '/eventi/:id/modifica', element: <ModuloEvento /> },
+              { path: '/i-miei-eventi', element: <IMieiEventi /> },
+              { path: '/preferiti', element: <Preferiti /> },
+              { path: '/statistiche', element: <Navigate to="/i-miei-eventi" replace /> },
+              { path: '/impostazioni', element: <Impostazioni /> },
+              { path: '/admin', element: <Admin /> },
+            ],
+          },
+          { path: '/completa-registrazione', element: <CompletaRegistrazione /> },
+          { path: '/:handle', element: <Profilo /> }, // /@username (gli indirizzi senza @ finiscono in NonTrovata)
+          { path: '*', element: <NonTrovata /> }, // qualsiasi altro indirizzo
         ],
       },
-      { path: '/completa-registrazione', element: <CompletaRegistrazione /> },
-      { path: '/:handle', element: <Profilo /> }, // /@username (gli indirizzi senza @ finiscono in NonTrovata)
-      { path: '*', element: <NonTrovata /> }, // qualsiasi altro indirizzo
     ],
   },
 ])

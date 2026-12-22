@@ -1,0 +1,12 @@
+# I motori di ricerca possono leggere le pagine pubbliche (eventi, profili).
+# Le pagine personali e le API non servono a nessun motore di ricerca.
+User-agent: *
+Disallow: /api/
+Disallow: /admin
+Disallow: /impostazioni
+Disallow: /preferiti
+Disallow: /i-miei-eventi
+Disallow: /eventi/nuovo
+Disallow: /reimposta-password
+Disallow: /verifica-email
+Disallow: /completa-registrazione
