@@ -29,6 +29,9 @@
   gap: 20px;
   margin-top: -48px;
   padding-left: 24px;
+  /* Sopra la copertina: senza questo la copertina (semitrasparente) si disegnava sopra la foto profilo */
+  position: relative;
+  z-index: 1;
 }
 
 .fotoProfilo {

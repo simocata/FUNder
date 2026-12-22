@@ -110,7 +110,7 @@ function inizioGiorno(data) {
 }
 
 // Il gruppo di un evento nell'elenco della home: "Oggi", "Domani", "Questo weekend",
-// "Questa settimana", "Prossima settimana", poi il mese ("Gennaio 2027").
+// "Questa settimana", "Prossima settimana", poi "Più avanti".
 export function gruppoDelGiorno(iso, adesso = new Date()) {
   const data = new Date(iso)
   const oggi = inizioGiorno(adesso)
@@ -125,6 +125,6 @@ export function gruppoDelGiorno(iso, adesso = new Date()) {
     return giornoEvento >= 5 ? 'Questo weekend' : 'Questa settimana'
   }
   if (giorni <= allaDomenica + 7) return 'Prossima settimana'
-  const mese = new Intl.DateTimeFormat('it-IT', { month: 'long', year: 'numeric' }).format(data)
-  return mese.charAt(0).toUpperCase() + mese.slice(1)
+  // Tutto il resto in un'unica riga, così la home non diventa lunghissima
+  return 'Più avanti'
 }

@@ -356,8 +356,16 @@
 }
 
 .nomeGruppo {
-  margin: 24px 0 -4px;
+  margin: 24px 0 0;
   font-size: 1.15rem;
+}
+
+.nomeGruppo span {
+  margin-left: 6px;
+  font-family: var(--testo-font, inherit);
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--testo-tenue);
 }
 
 .vuotoTitolo {

@@ -7,7 +7,7 @@ import { cercaLuogo, cittaDi } from '../../api/geocodifica.js'
 import * as apiProfili from '../../api/profili.js'
 import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
 import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
-import SchedaEvento from '../../componenti/SchedaEvento/SchedaEvento.jsx'
+import RigaScorrevole from '../../componenti/RigaScorrevole/RigaScorrevole.jsx'
 import Vetrina from '../../componenti/Vetrina/Vetrina.jsx'
 import { gruppoDelGiorno, intervalloDate, intervalloQuando } from '../../utilita/date.js'
 import { useTitolo } from '../../utilita/useTitolo.js'
@@ -390,12 +390,11 @@ export default function Home() {
         <div aria-busy={isFetching}>
           {gruppi.map((g, i) => (
             <section key={g.nome + i} aria-label={g.nome} className={styles.gruppo}>
-              <h3 className={styles.nomeGruppo}>{g.nome}</h3>
-              <ul className={styles.elenco}>
-                {g.eventi.map((evento) => (
-                  <SchedaEvento key={evento.id} evento={evento} />
-                ))}
-              </ul>
+              <h3 className={styles.nomeGruppo}>
+                {g.nome} <span>{g.eventi.length === 1 ? '1 evento' : `${g.eventi.length} eventi`}</span>
+              </h3>
+              {/* Una riga per giorno che si scorre di lato: la pagina resta corta anche con tanti eventi */}
+              <RigaScorrevole eventi={g.eventi} />
             </section>
           ))}
         </div>
@@ -425,11 +424,7 @@ function Striscia({ id, titolo, sottotitolo, eventi }) {
     <section aria-labelledby={id} className={styles.striscia}>
       <h2 id={id}>{titolo}</h2>
       {sottotitolo && <p className={styles.sottotitolo}>{sottotitolo}</p>}
-      <ul className={styles.scorri}>
-        {eventi.slice(0, 8).map((evento) => (
-          <SchedaEvento key={evento.id} evento={evento} />
-        ))}
-      </ul>
+      <RigaScorrevole eventi={eventi.slice(0, 8)} />
     </section>
   )
 }
