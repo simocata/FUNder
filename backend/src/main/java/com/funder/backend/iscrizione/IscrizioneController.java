@@ -23,6 +23,21 @@ import org.springframework.web.bind.annotation.RestController;
 public class IscrizioneController {
 
     private final IscrizioneService servizio;
+    private final com.funder.backend.evento.EventoService eventoService;
+    private final com.funder.backend.avvisi.AvvisiService avvisi;
+    private final com.funder.backend.sicurezza.Limitatore limitatore;
+
+    public record Presenza(boolean presente) {
+    }
+
+    public record Messaggio(
+            @jakarta.validation.constraints.NotBlank(message = "Scrivi il messaggio")
+            @jakarta.validation.constraints.Size(max = 1000, message = "Il messaggio può avere al massimo 1000 caratteri")
+            String testo) {
+    }
+
+    public record Inviati(int destinatari) {
+    }
 
     public record Richiesta(Integer persone) {
     }
@@ -45,15 +60,32 @@ public class IscrizioneController {
         servizio.disdici(id, chi(autenticazione));
     }
 
+    @PutMapping("/api/eventi/{id}/iscrizioni/{username}/presente")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void presente(@PathVariable long id, @PathVariable String username, @RequestBody Presenza richiesta,
+                         Authentication autenticazione) {
+        servizio.segnaPresente(id, username, richiesta.presente(), chi(autenticazione), èAdmin(autenticazione));
+    }
+
+    /** Chi organizza scrive a iscritti e a chi ha detto "Ci vado" (al massimo 5 messaggi al giorno per evento). */
+    @org.springframework.web.bind.annotation.PostMapping("/api/eventi/{id}/messaggio")
+    public Inviati messaggio(@PathVariable long id, @jakarta.validation.Valid @RequestBody Messaggio richiesta,
+                             Authentication autenticazione) {
+        long io = chi(autenticazione);
+        eventoService.controllaProprietario(id, io);
+        limitatore.consuma(com.funder.backend.sicurezza.Limitatore.Regola.MESSAGGI_ISCRITTI, io + ":" + id);
+        return new Inviati(avvisi.messaggioAgliIscritti(id, richiesta.testo().strip()));
+    }
+
     /** Il file per Excel: punto e virgola come separatore (come lo vuole Excel in italiano), con il BOM per gli accenti. */
     @GetMapping("/api/eventi/{id}/iscrizioni.csv")
     public ResponseEntity<byte[]> csv(@PathVariable long id, Authentication autenticazione) {
         List<IscrizioneService.Iscritto> iscritti = servizio.elencoPerChiOrganizza(id, chi(autenticazione), èAdmin(autenticazione));
-        StringBuilder testo = new StringBuilder("\uFEFFNome;Username;Email;Persone;Stato;Iscritto il\r\n");
+        StringBuilder testo = new StringBuilder("\uFEFFNome;Username;Email;Persone;Stato;Iscritto il;Presente\r\n");
         for (IscrizioneService.Iscritto i : iscritti) {
             testo.append(String.join(";", cella(i.nome() == null ? "" : i.nome()), cella(i.username()), cella(i.email()),
                     String.valueOf(i.persone()), i.inAttesa() ? "In attesa" : "Iscritto",
-                    IscrizioneService.quandoBreve(i.creatoIl()))).append("\r\n");
+                    IscrizioneService.quandoBreve(i.creatoIl()), i.presente() ? "Sì" : "")).append("\r\n");
         }
         return ResponseEntity.ok()
                 .contentType(new MediaType("text", "csv", StandardCharsets.UTF_8))

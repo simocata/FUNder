@@ -8,11 +8,13 @@ import PulsanteGoogle from '../../componenti/PulsanteGoogle/PulsanteGoogle.jsx'
 import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
 import styles from '../../componenti/Modulo/Modulo.module.css'
 import { useRitardo } from '../../utilita/useRitardo.js'
+import { useTitolo } from '../../utilita/useTitolo.js'
 
 // Data di oggi (del fuso orario di chi usa il sito) nel formato "2026-12-14": nessuno può essere nato nel futuro
 const oggi = () => new Date().toLocaleDateString('sv-SE')
 
 export default function Registrati() {
+  useTitolo('Registrati')
   const { utente, accedi } = useAutenticazione()
   const [dati, setDati] = useState({ email: '', password: '', username: '', dataNascita: '', accettoTermini: false })
   const [errore, setErrore] = useState(null) // { campo, messaggio }

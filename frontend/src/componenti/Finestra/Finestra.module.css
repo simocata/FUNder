@@ -1,0 +1,75 @@
+.finestra {
+  width: min(440px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  border: 1px solid var(--bordo);
+  border-radius: var(--raggio-grande);
+  background: var(--superficie);
+  color: var(--testo);
+  box-shadow: var(--ombra);
+}
+
+.finestra::backdrop {
+  background: rgb(10 4 18 / 70%);
+}
+
+.larga {
+  width: min(1100px, calc(100vw - 24px));
+}
+
+.scura {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.scura::backdrop {
+  background: rgb(0 0 0 / 92%);
+}
+
+.interno {
+  padding: 16px 20px 20px;
+}
+
+.scura .interno {
+  padding: 0;
+}
+
+.testata {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.testata h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+
+.scura .testata {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  z-index: 1;
+}
+
+.chiudi {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-left: auto;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accento-tenue);
+  color: var(--testo);
+  font-size: 1.6rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.scura .chiudi {
+  background: rgb(255 255 255 / 15%);
+  color: #fff;
+}

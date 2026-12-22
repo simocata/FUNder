@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { useParams } from 'react-router'
+import { Link, useParams } from 'react-router'
 import * as apiEventi from '../../api/eventi.js'
 import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
 import SchedaEvento from '../../componenti/SchedaEvento/SchedaEvento.jsx'
 import { SEZIONI } from '../../sezioni.js'
 import NonTrovata from '../NonTrovata/NonTrovata.jsx'
 import styles from '../Home/Home.module.css'
+import { useTitolo } from '../../utilita/useTitolo.js'
+import Segnaposto from '../../componenti/Segnaposto/Segnaposto.jsx'
 
 // Una sezione del sito (Concerti, Mercatini...): gli eventi in programma di quel genere.
 export default function Sezione() {
@@ -17,6 +19,7 @@ export default function Sezione() {
 }
 
 function Elenco({ sezione }) {
+  useTitolo(sezione.titolo)
   const [pagina, setPagina] = useState(0)
   const { data, isPending, isError, isFetching, refetch } = useQuery({
     queryKey: ['eventi', { sezione: sezione.indirizzo, pagina }],
@@ -29,7 +32,7 @@ function Elenco({ sezione }) {
     <main>
       <div className={styles.pagina}>
         <h1>{sezione.titolo}</h1>
-        {isPending && <p role="status">Carico gli eventi…</p>}
+        {isPending && <Segnaposto />}
         {isError && (
           <p role="alert" className={styles.errore}>
             Non riesco a caricare gli eventi.{' '}
@@ -38,7 +41,15 @@ function Elenco({ sezione }) {
             </button>
           </p>
         )}
-        {data && eventi.length === 0 && <p className={styles.vuoto}>Per ora non c’è niente in programma.</p>}
+        {data && eventi.length === 0 && (
+          <div className={styles.vuoto}>
+            <p className={styles.vuotoTitolo}>Per ora non c’è niente in programma</p>
+            <p>
+              Torna tra qualche giorno, oppure <Link to="/">guarda tutti gli eventi</Link>. Organizzi qualcosa?{' '}
+              <Link to="/eventi/nuovo">Pubblicalo tu</Link>.
+            </p>
+          </div>
+        )}
         {eventi.length > 0 && (
           <ul className={styles.elenco} aria-busy={isFetching}>
             {eventi.map((evento) => (

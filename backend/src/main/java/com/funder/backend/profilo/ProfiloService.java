@@ -49,7 +49,23 @@ public class ProfiloService {
         boolean sonoIo = chiHaChiesto != null && chiHaChiesto.equals(account.getId());
         Boolean loSeguo = chiHaChiesto == null || sonoIo ? null : segueRepository.segue(chiHaChiesto, account.getId());
         return ProfiloResponse.da(account, segueRepository.contaSeguaci(account.getId()),
-                segueRepository.contaSeguiti(account.getId()), loSeguo, sonoIo);
+                segueRepository.contaSeguiti(account.getId()), loSeguo, sonoIo,
+                segueRepository.contaEventi(account.getId()), segueRepository.categoriePrincipali(account.getId()));
+    }
+
+    @Transactional(readOnly = true)
+    public List<SegueRepository.ProfiloBreve> seguaci(String username) {
+        return segueRepository.seguaci(trova(username).getId());
+    }
+
+    @Transactional(readOnly = true)
+    public List<SegueRepository.ProfiloBreve> seguiti(String username) {
+        return segueRepository.seguiti(trova(username).getId());
+    }
+
+    @Transactional(readOnly = true)
+    public Pagina<EventoResponse> passati(String username, int pagina) {
+        return eventoService.passatiDi(trova(username).getId(), pagina);
     }
 
     @Transactional(readOnly = true)
@@ -116,6 +132,47 @@ public class ProfiloService {
     }
 
     @Transactional
+    public MioAccountResponse cambiaCopertina(long accountId, MultipartFile file) {
+        Account account = mio(accountId);
+        String vecchia = account.getCopertina();
+        account.setCopertina(fotoService.salvaCopertina(file));
+        if (vecchia != null) {
+            fotoService.cancellaDopoCommit(List.of(vecchia));
+        }
+        return MioAccountResponse.da(account);
+    }
+
+    @Transactional
+    public MioAccountResponse togliCopertina(long accountId) {
+        Account account = mio(accountId);
+        if (account.getCopertina() != null) {
+            fotoService.cancellaDopoCommit(List.of(account.getCopertina()));
+            account.setCopertina(null);
+        }
+        return MioAccountResponse.da(account);
+    }
+
+    /** Le scelte sugli avvisi email e su "chi ci va" (null = lascia com'è). */
+    @Transactional
+    public MioAccountResponse avvisi(long accountId, Boolean nuoviEventi, Boolean promemoria, Boolean riepilogo,
+                                     Boolean mostraPartecipazioni) {
+        Account account = mio(accountId);
+        if (nuoviEventi != null) {
+            account.setAvvisiNuoviEventi(nuoviEventi);
+        }
+        if (promemoria != null) {
+            account.setAvvisiPromemoria(promemoria);
+        }
+        if (riepilogo != null) {
+            account.setAvvisiRiepilogo(riepilogo);
+        }
+        if (mostraPartecipazioni != null) {
+            account.setMostraPartecipazioni(mostraPartecipazioni);
+        }
+        return MioAccountResponse.da(account);
+    }
+
+    @Transactional
     public MioAccountResponse togliFoto(long accountId) {
         Account account = mio(accountId);
         if (account.getFoto() != null) {
@@ -146,6 +203,9 @@ public class ProfiloService {
         List<String> file = new ArrayList<>();
         if (account.getFoto() != null) {
             file.add(account.getFoto());
+        }
+        if (account.getCopertina() != null) {
+            file.add(account.getCopertina());
         }
         for (Foto f : fotoRepository.findByOrganizzatore(accountId)) {
             file.add(f.getPercorso());

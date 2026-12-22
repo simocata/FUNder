@@ -1,5 +1,6 @@
 import { Link, useLocation } from 'react-router'
 import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
+import InterruttoreTema from '../InterruttoreTema/InterruttoreTema.jsx'
 import styles from './Piede.module.css'
 
 // L'invito a pubblicare compare solo dove si sfogliano eventi, non sopra i moduli
@@ -53,7 +54,10 @@ export default function Piede() {
           </nav>
         </div>
         <div className={styles.legale}>
-          <span>© {new Date().getFullYear()} FUNder</span>
+          <span className={styles.tema}>
+            © {new Date().getFullYear()} FUNder
+            <InterruttoreTema />
+          </span>
           <span className={styles.note}>
             <Link to="/assistenza">Assistenza</Link>
             <Link to="/privacy">Privacy</Link>

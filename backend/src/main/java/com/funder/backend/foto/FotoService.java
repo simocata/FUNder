@@ -89,6 +89,23 @@ public class FotoService {
         return percorso;
     }
 
+    /** La copertina del profilo: una sola versione, larga al massimo 1600 px, in JPEG senza EXIF. */
+    public String salvaCopertina(MultipartFile file) {
+        if (file.getSize() > MAX_BYTE) {
+            throw ErroreApplicazione.datiNonValidi("FOTO_TROPPO_GRANDE", "La copertina può pesare al massimo 5 MB", "foto");
+        }
+        ElaboratoreImmagini.Risultato risultato;
+        try {
+            risultato = elaboratore.elabora(file.getBytes());
+        } catch (IOException e) {
+            throw ErroreApplicazione.datiNonValidi("FOTO_NON_VALIDA", "Non riesco a leggere la foto", "foto");
+        }
+        String percorso = "copertine/" + UUID.randomUUID() + ".jpg";
+        archivio.salva(percorso, risultato.grande());
+        togliSeLaTransazioneFallisce(List.of(new FotoSalvata(percorso, percorso)));
+        return percorso;
+    }
+
     /** Cancella i file DOPO che il database ha confermato (se la transazione fallisce, restano dove sono). */
     public void cancellaDopoCommit(List<String> percorsi) {
         if (percorsi.isEmpty()) {

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 import Avatar from '../Avatar/Avatar.jsx'
+import InterruttoreTema from '../InterruttoreTema/InterruttoreTema.jsx'
 import styles from './MenuAccount.module.css'
 
 // In alto a destra: la tua foto (o l'iniziale). Cliccandola si apre il menu con le tue pagine e l'uscita.
@@ -58,6 +59,9 @@ export default function MenuAccount({ utente, onEsci }) {
           <strong>{utente.nome || utente.username}</strong>
           <span>@{utente.username}</span>
         </Link>
+        <Link to={`/@${utente.username}`} onClick={chiudi}>
+          Il mio profilo
+        </Link>
         <Link to="/i-miei-eventi" onClick={chiudi}>
           I miei eventi
         </Link>
@@ -72,6 +76,11 @@ export default function MenuAccount({ utente, onEsci }) {
         <Link to="/impostazioni" onClick={chiudi}>
           Impostazioni
         </Link>
+        {/* Sul telefono il tema sta qui (nell'intestazione non c'è posto) */}
+        <div className={styles.tema}>
+          <span>Tema chiaro</span>
+          <InterruttoreTema />
+        </div>
         <button type="button" className={styles.esci} onClick={onEsci}>
           Esci
         </button>

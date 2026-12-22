@@ -25,3 +25,197 @@
   margin-top: 4px;
   min-height: 32px;
 }
+
+/* La pagina del modulo: più larga del solito foglio, con l'anteprima accanto */
+.pagina {
+  max-width: 1132px;
+  margin: 32px auto 0;
+  padding: 0 16px;
+}
+
+.pagina h1 {
+  font-size: 1.9rem;
+}
+
+.impaginazione {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 32px;
+  align-items: start;
+}
+
+.modulo {
+  margin-top: 0;
+}
+
+/* Ogni passo è un riquadro con il suo numero */
+.sezione {
+  margin-bottom: 20px;
+  padding: 24px;
+  background: var(--superficie);
+  border: 1px solid var(--bordo);
+  border-radius: var(--raggio-grande);
+}
+
+.sezione h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 16px;
+  font-size: 1.2rem;
+}
+
+.sezione h2 span {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--accento);
+  color: var(--su-accento);
+  font-size: 0.95rem;
+}
+
+.sezione fieldset {
+  margin: 16px 0;
+  padding: 0;
+  border: 0;
+}
+
+.sezione legend {
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+.anteprimaLive {
+  position: sticky;
+  top: 120px;
+}
+
+.anteprimaLive h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.anteprimaLive > p {
+  margin: 4px 0 12px;
+  color: var(--testo-tenue);
+  font-size: 0.9rem;
+}
+
+.schedaFinta {
+  margin: 0;
+  padding: 0;
+}
+
+.bozza {
+  padding: 12px 16px;
+  border-radius: var(--raggio);
+  background: var(--accento-tenue);
+}
+
+.bozza button {
+  font: inherit;
+  font-weight: 600;
+  padding: 4px 12px;
+  border: 1px solid var(--bordo);
+  border-radius: 999px;
+  background: var(--superficie);
+  color: var(--testo);
+  cursor: pointer;
+}
+
+/* Le categorie come pulsanti da accendere (la casella vera resta, nascosta, per tastiera e lettori di schermo) */
+.chip {
+  position: relative;
+  display: inline-flex;
+  margin: 0 8px 8px 0;
+}
+
+.chip input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.chip span {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--bordo);
+  border-radius: 999px;
+  background: var(--superficie);
+  font-weight: 600;
+}
+
+.chip input:checked + span {
+  border-color: var(--accento);
+  background: var(--accento);
+  color: var(--su-accento);
+}
+
+.chip input:disabled + span {
+  opacity: 0.45;
+}
+
+.chip input:focus-visible + span {
+  outline: 3px solid var(--accento);
+  outline-offset: 2px;
+}
+
+/* La zona dove trascinare le foto */
+.zonaFoto {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 28px 16px;
+  border: 2px dashed var(--bordo);
+  border-radius: var(--raggio-grande);
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.zonaFoto span {
+  color: var(--testo-tenue);
+  font-size: 0.9rem;
+}
+
+.zonaFoto:hover,
+.sopra {
+  border-color: var(--accento);
+  background: var(--accento-tenue);
+}
+
+.zonaFoto:focus-within {
+  outline: 3px solid var(--accento);
+  outline-offset: 2px;
+}
+
+.nascostoAgliOcchi {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media (max-width: 900px) {
+  .impaginazione {
+    grid-template-columns: 1fr;
+  }
+
+  /* Sul telefono l'anteprima va in fondo, prima del pulsante non serve ripeterla in alto */
+  .anteprimaLive {
+    position: static;
+    order: 2;
+  }
+
+  .sezione {
+    padding: 18px;
+  }
+}

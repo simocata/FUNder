@@ -64,3 +64,15 @@ export const ritira = (id) => del(`/api/eventi/${id}/partecipazione`)
 export const iscrizione = (id) => get(`/api/eventi/${id}/iscrizione`)
 export const iscriviti = (id, persone) => put(`/api/eventi/${id}/iscrizione`, { persone })
 export const disdici = (id) => del(`/api/eventi/${id}/iscrizione`)
+
+// Le righe speciali della home
+export const popolari = () => get('/api/eventi/popolari')
+export const perTe = () => get('/api/me/per-te')
+
+// Quante persone ci vanno e le facce di chi ha scelto di farsi vedere
+export const chiCiVa = (id) => get(`/api/eventi/${id}/chi-ci-va`)
+
+// Per chi organizza: messaggio a iscritti e "Ci vado", check-in all'ingresso
+export const messaggioAgliIscritti = (id, testo) => post(`/api/eventi/${id}/messaggio`, { testo })
+export const segnaPresente = (id, username, presente) =>
+  put(`/api/eventi/${id}/iscrizioni/${encodeURIComponent(username)}/presente`, { presente })

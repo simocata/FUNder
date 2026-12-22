@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { usePreferiti } from './usePreferiti.js'
 import styles from './Cuore.module.css'
 
@@ -7,15 +8,20 @@ export const FORMA_CUORE = 'M12 20.5C5 15.8 2.5 12.3 2.5 8.8 2.5 6 4.7 4 7.2 4c1
 export default function Cuore({ evento, className = '' }) {
   const { haCuore, alterna, occupato } = usePreferiti()
   const acceso = haCuore(evento.id)
+  const [battito, setBattito] = useState(0) // cambia a ogni clic: fa ripartire l'animazione
   return (
     <button
       type="button"
       className={`${styles.cuore} ${className}`}
+      data-battito={battito % 2}
       aria-pressed={acceso}
       aria-label={`Preferito: ${evento.titolo}`}
       title={acceso ? 'Togli dai preferiti' : 'Metti tra i preferiti'}
       disabled={occupato}
-      onClick={() => alterna(evento.id)}
+      onClick={() => {
+        if (!acceso) setBattito((b) => b + 1)
+        alterna(evento.id)
+      }}
     >
       <svg viewBox="0 0 24 24" width="22" height="22" fill={acceso ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
         <path d={FORMA_CUORE} />

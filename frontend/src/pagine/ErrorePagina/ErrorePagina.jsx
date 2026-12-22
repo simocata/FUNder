@@ -2,10 +2,12 @@ import { useEffect } from 'react'
 import { Link, useRouteError } from 'react-router'
 import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
 import styles from '../NonTrovata/NonTrovata.module.css'
+import { useTitolo } from '../../utilita/useTitolo.js'
 
 // Il "paracadute": se una pagina va in errore mentre si disegna, al posto di uno schermo bianco
 // si vede questo messaggio. Il dettaglio tecnico finisce solo nella console del browser.
 export default function ErrorePagina() {
+  useTitolo('Qualcosa è andato storto')
   const errore = useRouteError()
 
   useEffect(() => {

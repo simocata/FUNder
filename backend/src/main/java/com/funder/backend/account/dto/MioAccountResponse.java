@@ -18,11 +18,17 @@ public record MioAccountResponse(
         Ruolo ruolo,
         boolean emailVerificata,
         boolean registrazioneCompletata,
-        boolean haPassword) {
+        boolean haPassword,
+        String copertina,
+        boolean avvisiNuoviEventi,
+        boolean avvisiPromemoria,
+        boolean avvisiRiepilogo,
+        boolean mostraPartecipazioni) {
 
     public static MioAccountResponse da(Account a) {
         return new MioAccountResponse(a.getId(), a.getEmail(), a.getUsername(), a.getNome(), a.getFoto() == null ? null : "/media/" + a.getFoto(),
                 a.getBio(), a.getLink(), a.getRuolo(), a.isEmailVerificata(), a.isRegistrazioneCompletata(),
-                a.getPasswordHash() != null);
+                a.getPasswordHash() != null, a.getCopertina() == null ? null : "/media/" + a.getCopertina(),
+                a.isAvvisiNuoviEventi(), a.isAvvisiPromemoria(), a.isAvvisiRiepilogo(), a.isMostraPartecipazioni());
     }
 }

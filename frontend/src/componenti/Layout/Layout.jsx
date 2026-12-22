@@ -1,6 +1,8 @@
 import { Link, Navigate, NavLink, Outlet, useLocation, ScrollRestoration } from 'react-router'
 import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
+import Campanella from '../Campanella/Campanella.jsx'
 import InterruttoreTema from '../InterruttoreTema/InterruttoreTema.jsx'
+import Messaggi from '../Messaggi/Messaggi.jsx'
 import MenuAccount from '../MenuAccount/MenuAccount.jsx'
 import Piede from '../Piede/Piede.jsx'
 import Pulsante from '../Pulsante/Pulsante.jsx'
@@ -24,13 +26,23 @@ export default function Layout() {
           FUNder
         </Link>
         <nav className={styles.menu} aria-label="Account">
-          <InterruttoreTema />
+          {/* Sul telefono il tema si cambia dal menu dell'account o dal fondo della pagina */}
+          <span className={styles.tema}>
+            <InterruttoreTema />
+          </span>
           {caricamento ? null : incompleto ? (
             <Pulsante variante="secondario" onClick={() => esci()}>
               Esci
             </Pulsante>
           ) : utente ? (
-            <MenuAccount utente={utente} onEsci={() => esci()} />
+            <>
+              <Link to="/eventi/nuovo" className={styles.pubblica} aria-label="Pubblica un evento">
+                <span aria-hidden="true">+</span>
+                <span className={styles.testoPubblica}>Pubblica</span>
+              </Link>
+              <Campanella />
+              <MenuAccount utente={utente} onEsci={() => esci()} />
+            </>
           ) : (
             <>
               <Link to="/accedi">Accedi</Link>
@@ -57,6 +69,7 @@ export default function Layout() {
       {/* Cambiando pagina si riparte dall’alto; tornando indietro si ritrova il punto di prima */}
       <ScrollRestoration />
       <Piede />
+      <Messaggi />
     </>
   )
 }

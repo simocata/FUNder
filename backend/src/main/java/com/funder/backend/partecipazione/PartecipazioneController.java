@@ -29,6 +29,12 @@ public class PartecipazioneController {
         return servizio.situazione(id, chi(autenticazione), admin);
     }
 
+    /** Pubblico: quante persone ci vanno e le facce di chi ha scelto di mostrarsi. */
+    @GetMapping("/api/eventi/{id}/chi-ci-va")
+    public PartecipazioneService.ChiCiVa chiCiVa(@PathVariable long id) {
+        return servizio.chiCiVa(id);
+    }
+
     @PutMapping("/api/eventi/{id}/partecipazione")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void rispondi(@PathVariable long id, @RequestBody Risposta richiesta, Authentication autenticazione) {

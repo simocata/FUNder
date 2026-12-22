@@ -8,6 +8,8 @@ import Variazione from '../Admin/Variazione.jsx'
 import pannello from '../Admin/Panoramica.module.css'
 import { formattaDataOra } from '../../utilita/date.js'
 import styles from './IMieiEventi.module.css'
+import { useTitolo } from '../../utilita/useTitolo.js'
+import home from '../Home/Home.module.css'
 
 const MISURE = [
   ['visite', 'Visite'],
@@ -22,6 +24,7 @@ const FILTRI = [
 
 // Dove chi pubblica gestisce i propri eventi; in alto, un colpo d'occhio sui numeri.
 export default function IMieiEventi() {
+  useTitolo('I miei eventi')
   const queryClient = useQueryClient()
   const [giorni, setGiorni] = useState(30)
   const [misura, setMisura] = useState('visite')
@@ -97,7 +100,21 @@ export default function IMieiEventi() {
             ))}
           </div>
 
-          {visibili.length === 0 && <p>Nessun evento in questa lista.</p>}
+          {visibili.length === 0 && (
+            <div className={home.vuoto}>
+              {data.eventi.length === 0 ? (
+                <>
+                  <p className={home.vuotoTitolo}>Non hai ancora pubblicato eventi</p>
+                  <p>Bastano pochi minuti: titolo, data, luogo e una foto. Chi ti segue riceverà un avviso.</p>
+                  <p>
+                    <Link to="/eventi/nuovo">Pubblica il tuo primo evento</Link>
+                  </p>
+                </>
+              ) : (
+                <p>Nessun evento in questa lista.</p>
+              )}
+            </div>
+          )}
           <ul className={styles.elenco}>
             {visibili.map((e) => (
               <li key={e.id} className={styles.evento}>

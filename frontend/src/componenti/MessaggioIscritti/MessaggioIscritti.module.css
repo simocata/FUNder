@@ -1,0 +1,59 @@
+.messaggio {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--bordo);
+  border-radius: var(--raggio);
+}
+
+.messaggio summary {
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.messaggio label span {
+  display: block;
+  margin: 10px 0 6px;
+  color: var(--testo-tenue);
+  font-size: 0.88rem;
+}
+
+.messaggio textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+.fondo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.fondo small {
+  color: var(--testo-tenue);
+}
+
+.invia {
+  padding: 10px 16px;
+  border: 0;
+  border-radius: var(--raggio);
+  background: var(--accento);
+  color: var(--su-accento);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.invia:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.ok {
+  color: var(--successo);
+}
+
+.errore {
+  color: var(--errore);
+}

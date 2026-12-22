@@ -7,9 +7,10 @@ import { cercaLuogo, cittaDi } from '../../api/geocodifica.js'
 import * as apiProfili from '../../api/profili.js'
 import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
 import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
-import SchedaEvento from '../../componenti/SchedaEvento/SchedaEvento.jsx'
+import RigaScorrevole from '../../componenti/RigaScorrevole/RigaScorrevole.jsx'
 import Vetrina from '../../componenti/Vetrina/Vetrina.jsx'
-import { intervalloDate, intervalloQuando } from '../../utilita/date.js'
+import { gruppoDelGiorno, intervalloDate, intervalloQuando } from '../../utilita/date.js'
+import { useTitolo } from '../../utilita/useTitolo.js'
 import styles from './Home.module.css'
 
 // La mappa con tutte le puntine (e Leaflet) si scarica solo quando si sceglie la vista a mappa
@@ -18,6 +19,7 @@ const MappaEventi = lazy(() => import('../../componenti/MappaEventi/MappaEventi.
 // La home: filtri + elenco degli eventi in programma.
 export default function Home() {
   const { utente } = useAutenticazione()
+  useTitolo(null)
   const [reinvio, setReinvio] = useState({ stato: 'fermo', messaggio: '' }) // fermo | invio | ok | errore
   const [categorieScelte, setCategorieScelte] = useState([])
   const [prezzo, setPrezzo] = useState('tutti') // tutti | gratis | 10 | 20
@@ -80,6 +82,16 @@ export default function Home() {
     }
   }
 
+  function azzeraFiltri() {
+    setCategorieScelte([])
+    setPrezzo('tutti')
+    setQuando('sempre')
+    setParola('')
+    setParolaCercata('')
+    setVicino(null)
+    setPagina(0)
+  }
+
   // Ogni volta che cambia un filtro si riparte dalla prima pagina
   const cambia = (imposta) => (valore) => {
     imposta(valore)
@@ -106,25 +118,28 @@ export default function Home() {
     )
   }
 
-  async function cercaCitta(evento) {
+  // Il pulsante con la lente: cerca subito la parola e, se c'è, la città; poi porta ai risultati
+  async function cerca(evento) {
     evento.preventDefault()
-    if (citta.trim().length < 3) return
+    setParolaCercata(parola.trim())
+    setPagina(0)
+    const vaiAiRisultati = () => document.getElementById('risultati')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    if (citta.trim().length < 3) {
+      vaiAiRisultati()
+      return
+    }
     setCercandoCitta(true)
     setMessaggioPosizione('')
     try {
       const trovata = await cercaLuogo(citta.trim())
       cambia(setVicino)({ lat: trovata.latitudine, lng: trovata.longitudine, etichetta: citta.trim() })
+      setCitta('')
+      vaiAiRisultati()
     } catch (e) {
       setMessaggioPosizione(e.message)
     } finally {
       setCercandoCitta(false)
     }
-  }
-
-  function alternaCategoria(slug) {
-    cambia(setCategorieScelte)(
-      categorieScelte.includes(slug) ? categorieScelte.filter((c) => c !== slug) : [...categorieScelte, slug],
-    )
   }
 
   // "Dai profili che segui": solo per chi è loggato, e solo se c'è qualcosa da mostrare
@@ -134,7 +149,36 @@ export default function Home() {
     enabled: Boolean(utente),
   })
 
+  // Le righe speciali si vedono solo senza filtri: con un filtro si guarda l'elenco
+  const senzaFiltri = !parolaCercata && categorieScelte.length === 0 && prezzo === 'tutti' && quando === 'sempre' && !vicino
+  const { data: popolari } = useQuery({ queryKey: ['eventi', 'popolari'], queryFn: apiEventi.popolari, enabled: senzaFiltri })
+  const { data: perTe } = useQuery({
+    queryKey: ['eventi', 'per-te', utente?.username],
+    queryFn: apiEventi.perTe,
+    enabled: Boolean(utente) && senzaFiltri,
+  })
+
   const eventi = data?.contenuto ?? []
+  // L'elenco a gruppi: "Oggi", "Domani", "Questo weekend", ... (gli eventi arrivano già in ordine di data;
+  // cercando "vicino a me" sono in ordine di distanza, e allora niente gruppi)
+  const perGiorno = []
+  for (const evento of eventi) {
+    const nome = vicino ? 'Vicino a te' : gruppoDelGiorno(evento.inizio)
+    if (perGiorno.at(-1)?.nome !== nome) perGiorno.push({ nome, nomi: [nome], eventi: [] })
+    perGiorno.at(-1).eventi.push(evento)
+  }
+  // Una riga con 1-2 schede sembra vuota: si unisce alla successiva ("Oggi, domani e questo weekend")
+  const gruppi = []
+  for (const g of perGiorno) {
+    const ultimo = gruppi.at(-1)
+    if (ultimo && ultimo.eventi.length < MINIMO_PER_RIGA) {
+      ultimo.nomi.push(g.nome)
+      ultimo.eventi.push(...g.eventi)
+    } else {
+      gruppi.push({ ...g, nomi: [...g.nomi], eventi: [...g.eventi] })
+    }
+  }
+  for (const g of gruppi) g.nome = unisciNomi(g.nomi)
 
   return (
     <main>
@@ -160,18 +204,26 @@ export default function Home() {
               </button>
             </p>
           ) : (
-            <form onSubmit={cercaCitta} className={styles.cittaForm}>
-              <Pulsante type="button" variante="secondario" onClick={usaLaMiaPosizione}>
-                Vicino a me
-              </Pulsante>
+            <form onSubmit={cerca} className={styles.cittaForm} role="search" aria-label="Cerca eventi">
               <div className={styles.barra}>
-                <label>
-                  <span className={styles.nascostoAgliOcchi}>Città</span>
+                <label className={styles.campoCosa}>
+                  <span className={styles.etichettaBarra}>Cosa</span>
+                  <input
+                    type="search"
+                    value={parola}
+                    onChange={(e) => setParola(e.target.value)}
+                    placeholder="Jazz, mercatino, aperitivo…"
+                    enterKeyHint="search"
+                    maxLength={100}
+                  />
+                </label>
+                <label className={styles.campoDove}>
+                  <span className={styles.etichettaBarra}>Dove</span>
                   <input
                     type="text"
                     value={citta}
                     onChange={(e) => setCitta(e.target.value)}
-                    placeholder="Oppure scrivi una città"
+                    placeholder="Una città"
                     enterKeyHint="search"
                     maxLength={100}
                   />
@@ -181,7 +233,7 @@ export default function Home() {
                   className={styles.lente}
                   aria-label={cercandoCitta ? 'Cerco…' : 'Cerca'}
                   aria-busy={cercandoCitta}
-                  disabled={cercandoCitta || citta.trim().length < 3}
+                  disabled={cercandoCitta}
                 >
                   <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true">
                     <circle cx="10.5" cy="10.5" r="6.5" />
@@ -189,6 +241,9 @@ export default function Home() {
                   </svg>
                 </button>
               </div>
+              <Pulsante type="button" variante="secondario" onClick={usaLaMiaPosizione}>
+                Vicino a me
+              </Pulsante>
             </form>
           )}
           {messaggioPosizione && <p role="status">{messaggioPosizione}</p>}
@@ -206,18 +261,15 @@ export default function Home() {
         </p>
       )}
 
-      {seguiti && seguiti.contenuto.length > 0 && (
-        <section aria-labelledby="titolo-seguiti">
-          <h2 id="titolo-seguiti">Dai profili che segui</h2>
-          <ul className={styles.elenco}>
-            {seguiti.contenuto.slice(0, 3).map((evento) => (
-              <SchedaEvento key={evento.id} evento={evento} />
-            ))}
-          </ul>
-        </section>
+      {senzaFiltri && (
+        <>
+          <Striscia id="titolo-seguiti" titolo="Dai profili che segui" eventi={seguiti?.contenuto} />
+          <Striscia id="titolo-per-te" titolo="Per te" sottotitolo="Scelti in base a quello che salvi e a dove vai" eventi={perTe} />
+          <Striscia id="titolo-popolari" titolo="I più popolari questa settimana" eventi={popolari} />
+        </>
       )}
 
-      <div className={styles.testata}>
+      <div className={styles.testata} id="risultati">
         <h2>Tutti gli eventi</h2>
         {utente ? (
           <Link to="/eventi/nuovo" className={styles.pubblica}>
@@ -230,33 +282,29 @@ export default function Home() {
         )}
       </div>
       <section aria-label="Filtri" className={styles.filtri}>
-        <div role="search" className={styles.cercaParola}>
-          <label>
-            <span className={styles.nascostoAgliOcchi}>Cerca un evento</span>
-            <input
-              type="search"
-              value={parola}
-              onChange={(e) => setParola(e.target.value)}
-              placeholder="Cerca per titolo o luogo: jazz, Navigli, mercatino…"
-              maxLength={100}
-              enterKeyHint="search"
-            />
-          </label>
-        </div>
-        <div role="group" aria-label="Categorie" className={styles.chip}>
-          {(categorie ?? []).map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              aria-pressed={categorieScelte.includes(c.slug)}
-              onClick={() => alternaCategoria(c.slug)}
-              className={styles.filtro}
-            >
-              {c.nome}
-            </button>
-          ))}
-        </div>
         <div className={styles.selettori}>
+          {parolaCercata && (
+            <p className={styles.parolaAttiva}>
+              Cerchi «{parolaCercata}»{' '}
+              <button type="button" onClick={() => { setParola(''); setParolaCercata(''); setPagina(0) }}>
+                Togli
+              </button>
+            </p>
+          )}
+          <label>
+            Categoria{' '}
+            <select
+              value={categorieScelte[0] ?? ''}
+              onChange={(e) => cambia(setCategorieScelte)(e.target.value ? [e.target.value] : [])}
+            >
+              <option value="">Tutte</option>
+              {(categorie ?? []).map((c) => (
+                <option key={c.id} value={c.slug}>
+                  {c.nome}
+                </option>
+              ))}
+            </select>
+          </label>
           <label>
             Quando{' '}
             <select value={quando} onChange={(e) => cambia(setQuando)(e.target.value)}>
@@ -337,14 +385,31 @@ export default function Home() {
         </p>
       )}
       {vista === 'elenco' && data && eventi.length === 0 && (
-        <p className={styles.vuoto}>Nessun evento trovato. Prova a cambiare i filtri{utente ? ' o pubblica il primo!' : '.'}</p>
+        <div className={styles.vuoto}>
+          <p className={styles.vuotoTitolo}>Nessun evento con questi filtri</p>
+          <p>
+            {vicino ? 'Prova ad allargare la distanza, ' : 'Prova '}
+            a togliere il prezzo o a scegliere «Quando vuoi».
+          </p>
+          <p>
+            <Pulsante variante="secondario" type="button" onClick={azzeraFiltri}>
+              Togli tutti i filtri
+            </Pulsante>
+          </p>
+        </div>
       )}
       {vista === 'elenco' && eventi.length > 0 && (
-        <ul className={styles.elenco} aria-busy={isFetching}>
-          {eventi.map((evento) => (
-            <SchedaEvento key={evento.id} evento={evento} />
+        <div aria-busy={isFetching}>
+          {gruppi.map((g, i) => (
+            <section key={g.nome + i} aria-label={g.nome} className={styles.gruppo}>
+              <h3 className={styles.nomeGruppo}>
+                {g.nome} <span>{g.eventi.length === 1 ? '1 evento' : `${g.eventi.length} eventi`}</span>
+              </h3>
+              {/* Una riga per giorno che si scorre di lato: la pagina resta corta anche con tanti eventi */}
+              <RigaScorrevole eventi={g.eventi} />
+            </section>
           ))}
-        </ul>
+        </div>
       )}
       {vista === 'elenco' && data && data.totalePagine > 1 && (
         <nav className={styles.pagine} aria-label="Pagine">
@@ -361,5 +426,27 @@ export default function Home() {
       )}
       </div>
     </main>
+  )
+}
+
+const MINIMO_PER_RIGA = 3
+
+// ["Oggi", "Domani", "Questo weekend"] → "Oggi, domani e questo weekend"
+function unisciNomi(nomi) {
+  const [primo, ...altri] = nomi
+  if (altri.length === 0) return primo
+  const minuscoli = altri.map((n) => n.charAt(0).toLowerCase() + n.slice(1))
+  return [primo, ...minuscoli.slice(0, -1)].join(', ') + ' e ' + minuscoli.at(-1)
+}
+
+// Una riga di schede che si scorre di lato (sul telefono col dito). Non si vede se è vuota.
+function Striscia({ id, titolo, sottotitolo, eventi }) {
+  if (!eventi || eventi.length === 0) return null
+  return (
+    <section aria-labelledby={id} className={styles.striscia}>
+      <h2 id={id}>{titolo}</h2>
+      {sottotitolo && <p className={styles.sottotitolo}>{sottotitolo}</p>}
+      <RigaScorrevole eventi={eventi.slice(0, 8)} />
+    </section>
   )
 }

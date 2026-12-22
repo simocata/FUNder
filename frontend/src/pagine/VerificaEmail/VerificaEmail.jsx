@@ -4,9 +4,11 @@ import { Link, useSearchParams } from 'react-router'
 import * as api from '../../api/auth.js'
 import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
 import styles from '../../componenti/Modulo/Modulo.module.css'
+import { useTitolo } from '../../utilita/useTitolo.js'
 
 // La pagina del link ricevuto per email: /verifica-email?token=...
 export default function VerificaEmail() {
+  useTitolo('Conferma email')
   const [parametri] = useSearchParams()
   const token = parametri.get('token')
   const { aggiorna } = useAutenticazione()
