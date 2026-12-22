@@ -3,6 +3,8 @@ package com.funder.backend.evento.dto;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -62,12 +64,20 @@ public record EventoRequest(
 
         Boolean postiLimitati, // non scritto = aperto a tutti
 
-        Boolean chiediPartecipazione) { // non scritto = niente sondaggio "Ci vado"
+        Boolean chiediPartecipazione, // non scritto = niente sondaggio "Ci vado"
+
+        Boolean iscrizione, // non scritto = niente iscrizione dal sito (e non insieme al sondaggio)
+
+        @Min(value = 1, message = "I posti devono essere almeno 1")
+        @Max(value = 5000, message = "I posti sono troppi")
+        Integer postiMassimi) { // solo con l'iscrizione; vuoto = posti illimitati
 
     /** Toglie gli spazi ai lati dei testi; un campo facoltativo vuoto vale "non scritto". */
     public EventoRequest {
         postiLimitati = Boolean.TRUE.equals(postiLimitati);
         chiediPartecipazione = Boolean.TRUE.equals(chiediPartecipazione);
+        iscrizione = Boolean.TRUE.equals(iscrizione);
+        postiMassimi = iscrizione ? postiMassimi : null;
         titolo = titolo == null ? null : titolo.strip();
         luogo = luogo == null ? null : luogo.strip();
         indirizzo = indirizzo == null ? null : indirizzo.strip();

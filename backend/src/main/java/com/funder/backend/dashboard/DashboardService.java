@@ -25,7 +25,8 @@ public class DashboardService {
     }
 
     public record EventoSeguito(long id, String titolo, Instant inizio, boolean visibile, boolean finito,
-                                boolean chiediPartecipazione, long visite, long visiteNelPeriodo, long cuori,
+                                boolean chiediPartecipazione, boolean iscrizioniAperte, Integer postiMassimi,
+                                long iscritti, long inAttesa, long visite, long visiteNelPeriodo, long cuori,
                                 long vanno, long forse, long non) {
     }
 
@@ -58,7 +59,10 @@ public class DashboardService {
         List<EventoSeguito> eventi = db.sql("""
                         select e.id, e.titolo, e.inizio, e.visibile,
                                coalesce(e.fine, e.inizio + interval '6 hours') < now() as finito,
-                               e.chiedi_partecipazione, e.visite,
+                               e.chiedi_partecipazione, e.iscrizioni_aperte, e.posti_massimi,
+                               coalesce((select sum(i.persone) from iscrizione i where i.evento_id = e.id and not i.in_attesa), 0),
+                               (select count(*) from iscrizione i where i.evento_id = e.id and i.in_attesa),
+                               e.visite,
                                coalesce((select sum(v.conteggio) from visita_giorno v
                                          where v.evento_id = e.id and v.giorno > %s - :giorni), 0),
                                (select count(*) from preferito p where p.evento_id = e.id),
@@ -66,11 +70,14 @@ public class DashboardService {
                                (select count(*) from partecipazione p where p.evento_id = e.id and p.risposta = 'FORSE'),
                                (select count(*) from partecipazione p where p.evento_id = e.id and p.risposta = 'NO')
                         from evento e where e.organizzatore_id = :io
-                        order by finito, e.inizio desc limit 100""".formatted(OGGI))
+                        order by finito, (case when coalesce(e.fine, e.inizio + interval '6 hours') < now()
+                                               then -extract(epoch from e.inizio) else extract(epoch from e.inizio) end)
+                        limit 100""".formatted(OGGI))
                 .param("io", accountId).param("giorni", giorni)
                 .query((r, n) -> new EventoSeguito(r.getLong(1), r.getString(2), r.getObject(3, java.time.OffsetDateTime.class).toInstant(),
-                        r.getBoolean(4), r.getBoolean(5), r.getBoolean(6), r.getLong(7), r.getLong(8), r.getLong(9),
-                        r.getLong(10), r.getLong(11), r.getLong(12)))
+                        r.getBoolean(4), r.getBoolean(5), r.getBoolean(6), r.getBoolean(7), (Integer) r.getObject(8),
+                        r.getLong(9), r.getLong(10), r.getLong(11), r.getLong(12), r.getLong(13), r.getLong(14),
+                        r.getLong(15), r.getLong(16)))
                 .list();
         return new Dashboard(List.copyOf(tutti.subList(giorni, tutti.size())), precedente, eventi);
     }

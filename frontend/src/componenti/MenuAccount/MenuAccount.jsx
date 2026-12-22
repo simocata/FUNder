@@ -61,9 +61,6 @@ export default function MenuAccount({ utente, onEsci }) {
         <Link to="/i-miei-eventi" onClick={chiudi}>
           I miei eventi
         </Link>
-        <Link to="/statistiche" onClick={chiudi}>
-          Le mie statistiche
-        </Link>
         <Link to="/preferiti" onClick={chiudi}>
           Preferiti
         </Link>

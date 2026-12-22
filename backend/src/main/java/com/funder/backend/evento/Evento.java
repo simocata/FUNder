@@ -65,6 +65,8 @@ public class Evento {
     private boolean visibile = true;
     private boolean postiLimitati;
     private boolean chiediPartecipazione;
+    private boolean iscrizioniAperte;
+    private Integer postiMassimi; // vuoto = posti illimitati
 
     // Le visite le aumenta solo il database (vedi EventoRepository.contaVisita): salvando l'evento non si toccano
     @Column(insertable = false, updatable = false)

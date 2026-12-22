@@ -1,0 +1,74 @@
+.iscrizione {
+  margin: 14px 0;
+  padding-top: 12px;
+  border-top: 1px dashed var(--bordo);
+}
+
+.iscrizione h2 {
+  margin: 0 0 8px;
+  font-size: 1.05rem;
+}
+
+.posti,
+.stato,
+.nota {
+  margin: 6px 0;
+  font-size: 0.9rem;
+}
+
+.nota {
+  color: var(--testo-tenue);
+  font-size: 0.82rem;
+}
+
+.stato {
+  font-weight: 600;
+  color: var(--accento);
+}
+
+.modulo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.modulo label {
+  display: grid;
+  gap: 4px;
+  font-size: 0.85rem;
+  color: var(--testo-tenue);
+}
+
+.elenco {
+  margin-top: 10px;
+  font-size: 0.9rem;
+}
+
+.elenco summary {
+  cursor: pointer;
+}
+
+.elenco ul {
+  display: grid;
+  gap: 4px;
+  padding: 0;
+  margin: 8px 0;
+  list-style: none;
+}
+
+.elenco li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.elenco li span {
+  color: var(--testo-tenue);
+}
+
+.scarica {
+  display: inline-block;
+  margin-top: 4px;
+}

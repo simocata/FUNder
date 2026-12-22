@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { ErroreApi } from '../../api/client.js'
 import * as api from '../../api/eventi.js'
 import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
+import Iscrizione from '../../componenti/Iscrizione/Iscrizione.jsx'
 import CiVado from '../../componenti/CiVado/CiVado.jsx'
 import Cuore from '../../componenti/Cuore/Cuore.jsx'
 import Statistiche from '../../componenti/Cuore/Statistiche.jsx'
@@ -136,6 +137,7 @@ export default function DettaglioEvento() {
             <Statistiche evento={evento} />
           </div>
           <CiVado evento={evento} />
+          <Iscrizione evento={evento} />
           <p className={styles.organizzatore}>
             Organizzato da{' '}
             <Link to={`/@${evento.organizzatore.username}`}>
