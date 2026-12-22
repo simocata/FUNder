@@ -2,22 +2,36 @@ import { del, get, post, put } from './client.js'
 
 export const categorie = () => get('/api/categorie')
 
-// filtri: { categorie: ['musica'], prezzoMax: 0, dal: Date, al: Date, lat, lng, raggioKm, pagina: 0 } (tutti facoltativi)
-export function cercaEventi({ categorie: scelte = [], prezzoMax, dal, al, lat, lng, raggioKm, pagina = 0 } = {}) {
+// filtri: { categorie: ['musica'], prezzoMax: 0, dal: Date, al: Date, q: 'jazz', lat, lng, raggioKm, pagina: 0 } (tutti facoltativi)
+function parametriRicerca({ categorie: scelte = [], prezzoMax, dal, al, q, lat, lng, raggioKm } = {}) {
   const parametri = new URLSearchParams()
   if (scelte.length > 0) parametri.set('categorie', scelte.join(','))
   if (prezzoMax !== undefined && prezzoMax !== null && prezzoMax !== '') parametri.set('prezzoMax', String(prezzoMax))
   if (dal) parametri.set('dal', dal.toISOString())
   if (al) parametri.set('al', al.toISOString())
+  if (q && q.trim()) parametri.set('q', q.trim())
   if (lat != null && lng != null) {
     parametri.set('lat', String(lat))
     parametri.set('lng', String(lng))
     if (raggioKm) parametri.set('raggioKm', String(raggioKm))
   }
+  return parametri
+}
+
+export function cercaEventi({ pagina = 0, ...filtri } = {}) {
+  const parametri = parametriRicerca(filtri)
   if (pagina > 0) parametri.set('pagina', String(pagina))
   const testo = parametri.toString()
   return get('/api/eventi' + (testo ? '?' + testo : ''))
 }
+
+// Per la vista a mappa: gli stessi filtri, ma tutti i puntini in una volta (id, titolo, luogo, inizio, prezzo, latitudine, longitudine)
+export function eventiPerMappa(filtri = {}) {
+  const testo = parametriRicerca(filtri).toString()
+  return get('/api/eventi/mappa' + (testo ? '?' + testo : ''))
+}
+
+export const eventiSimili = (id) => get(`/api/eventi/${id}/simili`)
 
 export const dettaglioEvento = (id) => get(`/api/eventi/${id}`)
 export const mieiEventi = (pagina = 0) => get(`/api/me/eventi?pagina=${pagina}`)

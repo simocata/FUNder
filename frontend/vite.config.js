@@ -14,6 +14,7 @@ export default defineConfig({
     proxy: {
       '/api': BACKEND,
       '/media': BACKEND,
+      '/condividi': BACKEND,
       '/oauth2': BACKEND,
       '/login/oauth2': BACKEND,
     },

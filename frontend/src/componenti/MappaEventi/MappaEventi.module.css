@@ -1,0 +1,12 @@
+.contenitore {
+  margin: 20px 0;
+}
+
+.mappa {
+  height: min(70vh, 560px);
+  min-height: 320px;
+  width: 100%;
+  border: 1px solid var(--bordo);
+  border-radius: var(--raggio-grande);
+  z-index: 0; /* sotto l'intestazione e i menu */
+}

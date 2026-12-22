@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import * as api from '../../api/auth.js'
@@ -9,8 +9,11 @@ import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
 import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
 import SchedaEvento from '../../componenti/SchedaEvento/SchedaEvento.jsx'
 import Vetrina from '../../componenti/Vetrina/Vetrina.jsx'
-import { intervalloQuando } from '../../utilita/date.js'
+import { intervalloDate, intervalloQuando } from '../../utilita/date.js'
 import styles from './Home.module.css'
+
+// La mappa con tutte le puntine (e Leaflet) si scarica solo quando si sceglie la vista a mappa
+const MappaEventi = lazy(() => import('../../componenti/MappaEventi/MappaEventi.jsx'))
 
 // La home: filtri + elenco degli eventi in programma.
 export default function Home() {
@@ -20,6 +23,11 @@ export default function Home() {
   const [prezzo, setPrezzo] = useState('tutti') // tutti | gratis | 10 | 20
   const [quando, setQuando] = useState('sempre') // sempre | stasera | weekend
   const [pagina, setPagina] = useState(0)
+  const [parola, setParola] = useState('') // quello che si sta scrivendo
+  const [parolaCercata, setParolaCercata] = useState('') // quello che si cerca davvero (dopo una piccola pausa)
+  const [dalGiorno, setDalGiorno] = useState('')
+  const [alGiorno, setAlGiorno] = useState('')
+  const [vista, setVista] = useState('elenco') // elenco | mappa
   // "Vicino a me": la posizione di chi cerca resta solo qui nel browser, il backend non la salva
   const [vicino, setVicino] = useState(null) // { lat, lng, etichetta }
   const [raggio, setRaggio] = useState('25')
@@ -27,18 +35,38 @@ export default function Home() {
   const [messaggioPosizione, setMessaggioPosizione] = useState('')
   const [cercandoCitta, setCercandoCitta] = useState(false)
 
+  // Si cerca quando chi scrive fa una piccola pausa, non a ogni lettera
+  useEffect(() => {
+    const attesa = setTimeout(() => {
+      setParolaCercata(parola.trim())
+      setPagina(0)
+    }, 400)
+    return () => clearTimeout(attesa)
+  }, [parola])
+
+  const periodo = quando === 'date' ? intervalloDate(dalGiorno, alGiorno) : intervalloQuando(quando)
+  const filtriBase = {
+    categorie: categorieScelte,
+    prezzoMax: prezzo === 'tutti' ? undefined : prezzo === 'gratis' ? 0 : Number(prezzo),
+    ...periodo,
+    q: parolaCercata,
+    ...(vicino ? { lat: vicino.lat, lng: vicino.lng, raggioKm: Number(raggio) } : {}),
+  }
+  const chiaveFiltri = { categorieScelte, prezzo, quando, dalGiorno, alGiorno, parolaCercata, lat: vicino?.lat, lng: vicino?.lng, raggio }
+
+  const { data: punti, isPending: caricoMappa, isError: erroreMappa } = useQuery({
+    queryKey: ['eventi', 'mappa', chiaveFiltri],
+    queryFn: () => apiEventi.eventiPerMappa(filtriBase),
+    enabled: vista === 'mappa',
+    placeholderData: keepPreviousData,
+  })
+
   const { data: categorie } = useQuery({ queryKey: ['categorie'], queryFn: apiEventi.categorie, staleTime: 5 * 60_000 })
 
   const { data, isPending, isError, isFetching, refetch } = useQuery({
-    queryKey: ['eventi', { categorieScelte, prezzo, quando, pagina, lat: vicino?.lat, lng: vicino?.lng, raggio }],
-    queryFn: () =>
-      apiEventi.cercaEventi({
-        categorie: categorieScelte,
-        prezzoMax: prezzo === 'tutti' ? undefined : prezzo === 'gratis' ? 0 : Number(prezzo),
-        ...intervalloQuando(quando),
-        ...(vicino ? { lat: vicino.lat, lng: vicino.lng, raggioKm: Number(raggio) } : {}),
-        pagina,
-      }),
+    queryKey: ['eventi', { ...chiaveFiltri, pagina }],
+    queryFn: () => apiEventi.cercaEventi({ ...filtriBase, pagina }),
+    enabled: vista === 'elenco',
     placeholderData: keepPreviousData,
   })
 
@@ -202,6 +230,19 @@ export default function Home() {
         )}
       </div>
       <section aria-label="Filtri" className={styles.filtri}>
+        <div role="search" className={styles.cercaParola}>
+          <label>
+            <span className={styles.nascostoAgliOcchi}>Cerca un evento</span>
+            <input
+              type="search"
+              value={parola}
+              onChange={(e) => setParola(e.target.value)}
+              placeholder="Cerca per titolo o luogo: jazz, Navigli, mercatino…"
+              maxLength={100}
+              enterKeyHint="search"
+            />
+          </label>
+        </div>
         <div role="group" aria-label="Categorie" className={styles.chip}>
           {(categorie ?? []).map((c) => (
             <button
@@ -222,8 +263,21 @@ export default function Home() {
               <option value="sempre">Quando vuoi</option>
               <option value="stasera">Stasera</option>
               <option value="weekend">Questo weekend</option>
+              <option value="date">Scegli le date…</option>
             </select>
           </label>
+          {quando === 'date' && (
+            <>
+              <label>
+                Dal{' '}
+                <input type="date" value={dalGiorno} max={alGiorno || undefined} onChange={(e) => cambia(setDalGiorno)(e.target.value)} />
+              </label>
+              <label>
+                Al{' '}
+                <input type="date" value={alGiorno} min={dalGiorno || undefined} onChange={(e) => cambia(setAlGiorno)(e.target.value)} />
+              </label>
+            </>
+          )}
           <label>
             Prezzo{' '}
             <select value={prezzo} onChange={(e) => cambia(setPrezzo)(e.target.value)}>
@@ -233,10 +287,36 @@ export default function Home() {
               <option value="20">Fino a 20 €</option>
             </select>
           </label>
+          <div role="group" aria-label="Come vedere gli eventi" className={styles.vista}>
+            <button type="button" aria-pressed={vista === 'elenco'} onClick={() => setVista('elenco')}>
+              Elenco
+            </button>
+            <button type="button" aria-pressed={vista === 'mappa'} onClick={() => setVista('mappa')}>
+              Mappa
+            </button>
+          </div>
         </div>
       </section>
 
-      {isPending && (
+      {vista === 'mappa' && (
+        <>
+          {caricoMappa && <p role="status">Carico la mappa…</p>}
+          {erroreMappa && <p role="alert" className={styles.errore}>Non riesco a caricare la mappa. Riprova tra poco.</p>}
+          {punti && punti.length === 0 && <p className={styles.vuoto}>Nessun evento da mostrare sulla mappa. Prova a cambiare i filtri.</p>}
+          {punti && punti.length > 0 && (
+            <>
+              <p role="status" className={styles.contaPunti}>
+                {punti.length} {punti.length === 1 ? 'evento' : 'eventi'} sulla mappa. Tocca una puntina per vedere i dettagli.
+              </p>
+              <Suspense fallback={<p>Carico la mappa…</p>}>
+                <MappaEventi punti={punti} />
+              </Suspense>
+            </>
+          )}
+        </>
+      )}
+
+      {vista === 'elenco' && isPending && (
         <>
           <p role="status" className={styles.nascostoAgliOcchi}>
             Carico gli eventi…
@@ -248,7 +328,7 @@ export default function Home() {
           </ul>
         </>
       )}
-      {isError && (
+      {vista === 'elenco' && isError && (
         <p role="alert" className={styles.errore}>
           Non riesco a caricare gli eventi.{' '}
           <button type="button" onClick={() => refetch()}>
@@ -256,17 +336,17 @@ export default function Home() {
           </button>
         </p>
       )}
-      {data && eventi.length === 0 && (
+      {vista === 'elenco' && data && eventi.length === 0 && (
         <p className={styles.vuoto}>Nessun evento trovato. Prova a cambiare i filtri{utente ? ' o pubblica il primo!' : '.'}</p>
       )}
-      {eventi.length > 0 && (
+      {vista === 'elenco' && eventi.length > 0 && (
         <ul className={styles.elenco} aria-busy={isFetching}>
           {eventi.map((evento) => (
             <SchedaEvento key={evento.id} evento={evento} />
           ))}
         </ul>
       )}
-      {data && data.totalePagine > 1 && (
+      {vista === 'elenco' && data && data.totalePagine > 1 && (
         <nav className={styles.pagine} aria-label="Pagine">
           <Pulsante variante="secondario" disabled={pagina === 0} onClick={() => setPagina(pagina - 1)}>
             ← Prima

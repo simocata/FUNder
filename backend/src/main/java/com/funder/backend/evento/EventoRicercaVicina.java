@@ -38,6 +38,11 @@ class EventoRicercaVicina {
                    OR CASE WHEN e.fine IS NOT NULL THEN e.fine >= CAST(:dal AS timestamptz)
                            ELSE e.inizio >= CAST(:dalMenoDurata AS timestamptz) END)
               AND (CAST(:al AS timestamptz) IS NULL OR e.inizio <= CAST(:al AS timestamptz))
+              AND (CAST(:parola AS text) IS NULL
+                   OR lower(e.titolo) LIKE CAST(:parola AS text) ESCAPE '\\'
+                   OR lower(e.luogo) LIKE CAST(:parola AS text) ESCAPE '\\'
+                   OR lower(e.indirizzo) LIKE CAST(:parola AS text) ESCAPE '\\'
+                   OR lower(coalesce(e.descrizione, '')) LIKE CAST(:parola AS text) ESCAPE '\\')
               AND (:senzaCategorie OR EXISTS (
                      SELECT 1 FROM evento_categoria ec JOIN categoria c ON c.id = ec.categoria_id
                      WHERE ec.evento_id = e.id AND c.slug IN (:categorie)))
@@ -45,7 +50,7 @@ class EventoRicercaVicina {
 
     private final NamedParameterJdbcTemplate jdbc;
 
-    Risultato cerca(List<String> categorie, BigDecimal prezzoMax, Instant dal, Instant al, Instant adesso,
+    Risultato cerca(List<String> categorie, BigDecimal prezzoMax, Instant dal, Instant al, String parola, Instant adesso,
                     double lat, double lng, double raggioKm, int pagina, int dimensione) {
         boolean senzaCategorie = categorie == null || categorie.isEmpty();
         var parametri = new MapSqlParameterSource()
@@ -59,6 +64,7 @@ class EventoRicercaVicina {
                 .addValue("dalMenoDurata", dal == null ? null : data(dal.minus(EventoRicerca.DURATA_PRESUNTA)),
                         Types.TIMESTAMP_WITH_TIMEZONE)
                 .addValue("al", data(al), Types.TIMESTAMP_WITH_TIMEZONE)
+                .addValue("parola", parola, Types.VARCHAR)
                 .addValue("senzaCategorie", senzaCategorie)
                 .addValue("categorie", senzaCategorie ? List.of("-") : categorie)
                 .addValue("limite", dimensione)

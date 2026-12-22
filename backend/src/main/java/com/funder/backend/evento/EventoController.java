@@ -43,11 +43,32 @@ public class EventoController {
             @RequestParam(required = false) BigDecimal prezzoMax,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant dal,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant al,
+            @RequestParam(required = false) String q,
             @RequestParam(required = false) Double lat,
             @RequestParam(required = false) Double lng,
             @RequestParam(required = false) Double raggioKm,
             @RequestParam(defaultValue = "0") int pagina) {
-        return eventoService.cerca(categorie, prezzoMax, dal, al, lat, lng, raggioKm, pagina);
+        return eventoService.cerca(categorie, prezzoMax, dal, al, q, lat, lng, raggioKm, pagina);
+    }
+
+    /** Gli stessi filtri dell'elenco, ma per la mappa: tutti i puntini (fino a 300) senza pagine. */
+    @GetMapping("/api/eventi/mappa")
+    public List<EventoService.PuntoMappa> mappa(
+            @RequestParam(required = false) List<String> categorie,
+            @RequestParam(required = false) BigDecimal prezzoMax,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant dal,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant al,
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) Double lat,
+            @RequestParam(required = false) Double lng,
+            @RequestParam(required = false) Double raggioKm) {
+        return eventoService.cercaPerMappa(categorie, prezzoMax, dal, al, q, lat, lng, raggioKm);
+    }
+
+    /** In fondo a un evento: altri eventi simili (stesse categorie). */
+    @GetMapping("/api/eventi/{id}/simili")
+    public List<EventoResponse> simili(@PathVariable long id) {
+        return eventoService.simili(id);
     }
 
     @GetMapping("/api/eventi/{id}")
