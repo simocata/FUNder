@@ -106,6 +106,7 @@ export default function DettaglioEvento() {
               </a>
             </p>
           )}
+          <Iscrizione evento={evento} />
           <Suspense fallback={<p>Carico la mappa…</p>}>
             <Mappa latitudine={evento.latitudine} longitudine={evento.longitudine} descrizione={`Mappa: ${evento.luogo}`} />
           </Suspense>
@@ -137,7 +138,6 @@ export default function DettaglioEvento() {
             <Statistiche evento={evento} />
           </div>
           <CiVado evento={evento} />
-          <Iscrizione evento={evento} />
           <p className={styles.organizzatore}>
             Organizzato da{' '}
             <Link to={`/@${evento.organizzatore.username}`}>

@@ -3,89 +3,124 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router'
 import * as api from '../../api/eventi.js'
 import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
-import Pulsante from '../Pulsante/Pulsante.jsx'
 import styles from './Iscrizione.module.css'
 
 const SEI_ORE = 6 * 60 * 60 * 1000
+const MAX_PERSONE = 10
+const persone = (n) => `${n} ${n === 1 ? 'persona' : 'persone'}`
 
-// Iscrizione all'evento dal sito: posti, lista d'attesa e, per chi organizza, l'elenco con il file CSV.
+// Iscrizione all'evento dal sito: un riquadro con i posti, la scelta delle persone e, dopo, la conferma.
 export default function Iscrizione({ evento }) {
   const { utente } = useAutenticazione()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const [persone, setPersone] = useState(null)
+  const [scelte, setScelte] = useState(null) // null = quelle già date (o 1)
   const chiave = ['iscrizione', String(evento.id), utente?.username]
 
   const { data } = useQuery({ queryKey: chiave, queryFn: () => api.iscrizione(evento.id), enabled: evento.iscrizioniAperte })
   const rileggi = () => queryClient.invalidateQueries({ queryKey: ['iscrizione', String(evento.id)] })
-  const iscrivi = useMutation({ mutationFn: (n) => api.iscriviti(evento.id, n), onSuccess: rileggi })
-  const disdici = useMutation({ mutationFn: () => api.disdici(evento.id), onSuccess: rileggi })
+  const iscrivi = useMutation({
+    mutationFn: (n) => api.iscriviti(evento.id, n),
+    onSuccess: () => {
+      setScelte(null)
+      return rileggi()
+    },
+  })
+  const disdici = useMutation({
+    mutationFn: () => api.disdici(evento.id),
+    onSuccess: () => {
+      setScelte(null)
+      return rileggi()
+    },
+  })
 
   if (!evento.iscrizioniAperte || !data) return null
   const termine = new Date(evento.fine ?? new Date(evento.inizio).getTime() + SEI_ORE)
   const finito = termine < new Date()
   const mia = data.mia
-  const restanti = data.postiMassimi == null ? null : Math.max(data.postiMassimi - data.occupati, 0)
+  const numero = scelte ?? mia?.persone ?? 1
+  const cambiato = mia && numero !== mia.persone
+  const limitati = data.postiMassimi != null
+  const restanti = limitati ? Math.max(data.postiMassimi - data.occupati, 0) : null
+  const pieno = restanti === 0
   const errore = iscrivi.error ?? disdici.error
+  const occupato = iscrivi.isPending || disdici.isPending
 
-  function invia(e) {
-    e.preventDefault()
+  function invia() {
     if (!utente) return navigate('/accedi')
-    iscrivi.mutate(persone ?? mia?.persone ?? 1)
+    iscrivi.mutate(numero)
   }
 
   return (
-    <section className={styles.iscrizione} aria-label="Iscrizione">
-      <h2>Iscrizione</h2>
-      <p className={styles.posti}>
-        {restanti === null ? (
-          <>
-            <strong>{data.occupati}</strong> {data.occupati === 1 ? 'persona iscritta' : 'persone iscritte'} · posti illimitati
-          </>
-        ) : restanti > 0 ? (
-          <>
-            <strong>{restanti}</strong> {restanti === 1 ? 'posto libero' : 'posti liberi'} su {data.postiMassimi}
-          </>
-        ) : (
-          <>
-            <strong>Posti finiti</strong> ({data.postiMassimi}){data.inAttesa > 0 && ` · ${data.inAttesa} in lista d'attesa`}
-          </>
-        )}
-      </p>
+    <section className={styles.iscrizione} aria-labelledby="titolo-iscrizione">
+      <div className={styles.testa}>
+        <h2 id="titolo-iscrizione">Iscriviti all'evento</h2>
+        <span className={`${styles.badge} ${pieno ? styles.pieno : ''}`}>
+          {!limitati ? 'Posti illimitati' : pieno ? 'Posti finiti' : restanti === 1 ? 'Ultimo posto!' : `Ancora ${restanti} posti`}
+        </span>
+      </div>
+
+      {limitati && (
+        <div className={styles.posti}>
+          <div className={styles.binario} role="progressbar" aria-label="Posti occupati" aria-valuemin={0} aria-valuemax={data.postiMassimi} aria-valuenow={Math.min(data.occupati, data.postiMassimi)}>
+            <div className={`${styles.riempimento} ${pieno ? styles.pieno : ''}`} style={{ width: `${Math.min((data.occupati / data.postiMassimi) * 100, 100)}%` }} />
+          </div>
+          <p>
+            {data.occupati} su {data.postiMassimi} posti occupati
+            {data.inAttesa > 0 && ` · ${data.inAttesa} in lista d'attesa`}
+          </p>
+        </div>
+      )}
+      {!limitati && data.occupati > 0 && <p className={styles.sottile}>{persone(data.occupati)} già {data.occupati === 1 ? 'iscritta' : 'iscritte'}</p>}
 
       {mia && (
-        <p className={styles.stato} role="status">
-          {mia.inAttesa
-            ? `Sei in lista d'attesa (posizione ${mia.posizione}) per ${mia.persone} ${mia.persone === 1 ? 'persona' : 'persone'}. Ti scriviamo se si libera un posto.`
-            : `Sei iscritto per ${mia.persone} ${mia.persone === 1 ? 'persona' : 'persone'}.`}
-        </p>
+        <div className={`${styles.conferma} ${mia.inAttesa ? styles.attesa : ''}`} role="status">
+          <span className={styles.segno} aria-hidden="true">
+            {mia.inAttesa ? '…' : '✓'}
+          </span>
+          <div>
+            <strong>{mia.inAttesa ? `Sei in lista d'attesa (posizione ${mia.posizione})` : 'Sei iscritto'}</strong>
+            <span>
+              {persone(mia.persone)}
+              {mia.inAttesa ? ". Se si libera un posto ti iscriviamo e ti scriviamo." : '. Ti abbiamo mandato un\'email di conferma.'}
+            </span>
+          </div>
+        </div>
       )}
 
-      {!finito && (
-        <form onSubmit={invia} className={styles.modulo}>
-          <label>
-            Persone (con eventuali bambini)
-            <select value={persone ?? mia?.persone ?? 1} onChange={(e) => setPersone(Number(e.target.value))}>
-              {Array.from({ length: 10 }, (_, i) => i + 1).map((n) => (
-                <option key={n} value={n}>
-                  {n}
-                </option>
-              ))}
-            </select>
-          </label>
-          <Pulsante type="submit" disabled={iscrivi.isPending}>
-            {mia ? 'Aggiorna' : restanti === 0 ? "Mettimi in lista d'attesa" : 'Iscriviti'}
-          </Pulsante>
-          {mia && (
-            <Pulsante type="button" variante="secondario" disabled={disdici.isPending} onClick={() => disdici.mutate()}>
-              Disdici
-            </Pulsante>
-          )}
-        </form>
+      {finito ? (
+        <p className={styles.sottile}>L'evento è finito: non ci si può più iscrivere.</p>
+      ) : (
+        <div className={styles.azioni}>
+          <div className={styles.persone}>
+            <span id="etichetta-persone">Quante persone?</span>
+            <div className={styles.contatore} role="group" aria-labelledby="etichetta-persone">
+              <button type="button" aria-label="Una persona in meno" disabled={numero <= 1 || occupato} onClick={() => setScelte(numero - 1)}>
+                −
+              </button>
+              <output aria-live="polite">{numero}</output>
+              <button type="button" aria-label="Una persona in più" disabled={numero >= MAX_PERSONE || occupato} onClick={() => setScelte(numero + 1)}>
+                +
+              </button>
+            </div>
+            <small>Con eventuali bambini</small>
+          </div>
+          <div className={styles.pulsanti}>
+            {(!mia || cambiato) && (
+              <button type="button" className={styles.principale} disabled={occupato} onClick={invia}>
+                {mia ? 'Salva il cambiamento' : pieno ? "Mettimi in lista d'attesa" : 'Iscriviti'}
+              </button>
+            )}
+            {mia && (
+              <button type="button" className={styles.disdici} disabled={occupato} onClick={() => disdici.mutate()}>
+                Disdici
+              </button>
+            )}
+          </div>
+        </div>
       )}
-      {!finito && !mia && <p className={styles.nota}>Iscrivendoti, nome ed email del tuo account vanno a chi organizza.</p>}
-      {finito && <p className={styles.nota}>L'evento è finito.</p>}
-      {errore && <p role="alert">{errore.message}</p>}
+      {!mia && !finito && <p className={styles.sottile}>Iscrivendoti, nome ed email del tuo account vanno a chi organizza l'evento.</p>}
+      {errore && <p role="alert" className={styles.errore}>{errore.message}</p>}
 
       {data.iscritti && (
         <details className={styles.elenco}>
@@ -98,7 +133,8 @@ export default function Iscrizione({ evento }) {
                 <li key={i.username}>
                   <Link to={`/@${i.username}`}>{i.nome || `@${i.username}`}</Link>
                   <span>
-                    {i.persone} {i.inAttesa ? '· in attesa' : ''}
+                    {persone(i.persone)}
+                    {i.inAttesa ? ' · in attesa' : ''}
                   </span>
                 </li>
               ))}

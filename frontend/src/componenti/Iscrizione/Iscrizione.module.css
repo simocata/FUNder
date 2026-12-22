@@ -1,48 +1,213 @@
 .iscrizione {
-  margin: 14px 0;
-  padding-top: 12px;
-  border-top: 1px dashed var(--bordo);
+  display: grid;
+  gap: 14px;
+  margin: 24px 0;
+  padding: 22px;
+  background: var(--superficie);
+  border: 1px solid var(--bordo);
+  border-left: 5px solid var(--accento);
+  border-radius: var(--raggio-grande);
 }
 
-.iscrizione h2 {
-  margin: 0 0 8px;
-  font-size: 1.05rem;
+.testa {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
 }
 
-.posti,
-.stato,
-.nota {
-  margin: 6px 0;
-  font-size: 0.9rem;
+.testa h2 {
+  margin: 0;
+  font-size: 1.3rem;
 }
 
-.nota {
-  color: var(--testo-tenue);
-  font-size: 0.82rem;
-}
-
-.stato {
-  font-weight: 600;
+.badge {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--accento-tenue);
   color: var(--accento);
+  font-size: 0.88rem;
+  font-weight: 700;
 }
 
-.modulo {
+.badge.pieno {
+  background: none;
+  border: 1px solid var(--accento);
+}
+
+.posti p,
+.sottile {
+  margin: 6px 0 0;
+  color: var(--testo-tenue);
+  font-size: 0.88rem;
+}
+
+.sottile {
+  margin: 0;
+}
+
+.binario {
+  height: 12px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--accento-tenue);
+}
+
+.riempimento {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accento);
+  transition: width 0.4s ease;
+}
+
+.conferma {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border: 1px solid #2fbf71;
+  border-radius: var(--raggio);
+  background: rgba(47, 191, 113, 0.12);
+}
+
+.conferma > div {
+  display: grid;
+  gap: 2px;
+  font-size: 0.92rem;
+}
+
+.conferma span:not(.segno) {
+  color: var(--testo-tenue);
+}
+
+.segno {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #2fbf71;
+  color: #08210f;
+  font-weight: 800;
+}
+
+.conferma.attesa {
+  border-color: #f0803c;
+  background: rgba(240, 128, 60, 0.12);
+}
+
+.attesa .segno {
+  background: #f0803c;
+  color: #2a1204;
+}
+
+:root[data-tema='chiaro'] .conferma {
+  border-color: #14703f;
+}
+
+:root[data-tema='chiaro'] .conferma.attesa {
+  border-color: #a8470f;
+}
+
+.azioni {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 8px;
-  margin-top: 8px;
+  justify-content: space-between;
+  gap: 14px 24px;
 }
 
-.modulo label {
+.persone {
   display: grid;
   gap: 4px;
-  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.persone small {
   color: var(--testo-tenue);
+  font-weight: 400;
+}
+
+.contatore {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  border: 1px solid var(--bordo);
+  border-radius: 999px;
+}
+
+.contatore button {
+  width: 46px;
+  height: 46px;
+  border: 0;
+  background: none;
+  color: var(--testo);
+  font-size: 1.4rem;
+  cursor: pointer;
+}
+
+.contatore button:hover:not(:disabled) {
+  color: var(--accento);
+}
+
+.contatore button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.contatore output {
+  min-width: 36px;
+  text-align: center;
+  font-size: 1.3rem;
+  font-weight: 800;
+}
+
+.pulsanti {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.principale,
+.disdici {
+  min-height: 48px;
+  padding: 0 24px;
+  border-radius: var(--raggio);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.principale {
+  border: 0;
+  background: var(--accento);
+  color: var(--su-accento);
+}
+
+.principale:hover:not(:disabled) {
+  background: var(--accento-forte);
+}
+
+.disdici {
+  border: 1px solid var(--bordo);
+  background: none;
+  color: var(--testo);
+}
+
+.principale:disabled,
+.disdici:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.errore {
+  margin: 0;
+  color: var(--accento);
 }
 
 .elenco {
-  margin-top: 10px;
   font-size: 0.9rem;
 }
 
@@ -71,4 +236,10 @@
 .scarica {
   display: inline-block;
   margin-top: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .riempimento {
+    transition: none;
+  }
 }
