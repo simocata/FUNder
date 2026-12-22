@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, Navigate, useLocation, useNavigate } from 'react-router'
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
 import Campo from '../../componenti/Campo/Campo.jsx'
 import PulsanteGoogle from '../../componenti/PulsanteGoogle/PulsanteGoogle.jsx'
@@ -8,8 +8,11 @@ import styles from '../../componenti/Modulo/Modulo.module.css'
 import { useTitolo } from '../../utilita/useTitolo.js'
 
 export default function Accedi() {
-  useTitolo('Accedi')
   const { utente, accedi } = useAutenticazione()
+  const [parametri] = useSearchParams()
+  // /accedi?aggiungi=1 dal menu dell'account: si entra con un secondo account senza uscire dal primo
+  const aggiungi = parametri.get('aggiungi') === '1' && Boolean(utente)
+  useTitolo(aggiungi ? 'Aggiungi un account' : 'Accedi')
   const navigate = useNavigate()
   const posizione = useLocation()
   const [identificativo, setIdentificativo] = useState('')
@@ -17,16 +20,18 @@ export default function Accedi() {
   const [errore, setErrore] = useState(null)
   const [invioInCorso, setInvioInCorso] = useState(false)
 
-  // Chi è già dentro non ha bisogno di questa pagina
-  if (utente) return <Navigate to="/" replace />
+  // Chi è già dentro non ha bisogno di questa pagina (tranne per aggiungere un account)
+  if (utente && !aggiungi) return <Navigate to="/" replace />
 
   async function invia(evento) {
     evento.preventDefault()
     setErrore(null)
     setInvioInCorso(true)
     try {
-      await accedi(identificativo, password)
-      navigate(posizione.state?.da ?? '/', { replace: true })
+      await accedi(identificativo, password, { aggiungi })
+      // Con un account in più il sito riparte da zero, così non resta niente dell'account di prima
+      if (aggiungi) window.location.assign('/')
+      else navigate(posizione.state?.da ?? '/', { replace: true })
     } catch (e) {
       setErrore(e.message)
       setInvioInCorso(false)
@@ -35,7 +40,13 @@ export default function Accedi() {
 
   return (
     <main className={styles.pagina}>
-      <h1>Accedi</h1>
+      <h1>{aggiungi ? 'Aggiungi un account' : 'Accedi'}</h1>
+      {aggiungi && (
+        <p className={styles.spiegazione}>
+          Entra con un altro account (per esempio quello della tua associazione). Resterai dentro anche come @
+          {utente.username}: potrai passare dall&apos;uno all&apos;altro dal menu in alto, senza password.
+        </p>
+      )}
       <form onSubmit={invia} className={styles.modulo}>
         {errore && (
           <p role="alert" className={styles.erroreGenerale}>
@@ -61,13 +72,21 @@ export default function Accedi() {
           {invioInCorso ? 'Accesso in corso…' : 'Accedi'}
         </Pulsante>
       </form>
-      <PulsanteGoogle dopo={posizione.state?.da ?? '/'} />
+      <PulsanteGoogle dopo={aggiungi ? '/' : (posizione.state?.da ?? '/')} aggiungi={aggiungi} />
       <p className={styles.link}>
         <Link to="/password-dimenticata">Password dimenticata?</Link>
       </p>
-      <p className={styles.link}>
-        Non hai un account? <Link to="/registrati">Registrati</Link>
-      </p>
+      {aggiungi ? (
+        <p className={styles.link}>
+          L&apos;account non c&apos;è ancora? <Link to="/registrati?aggiungi=1">Crealo</Link>
+          {' · '}
+          <Link to="/">Annulla</Link>
+        </p>
+      ) : (
+        <p className={styles.link}>
+          Non hai un account? <Link to="/registrati">Registrati</Link>
+        </p>
+      )}
     </main>
   )
 }

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Link, Navigate } from 'react-router'
+import { Link, Navigate, useSearchParams } from 'react-router'
 import * as api from '../../api/auth.js'
 import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
 import Campo from '../../componenti/Campo/Campo.jsx'
@@ -14,8 +14,12 @@ import { useTitolo } from '../../utilita/useTitolo.js'
 const oggi = () => new Date().toLocaleDateString('sv-SE')
 
 export default function Registrati() {
-  useTitolo('Registrati')
   const { utente, accedi } = useAutenticazione()
+  const [parametri] = useSearchParams()
+  // /registrati?aggiungi=1 da «Aggiungi un account»: si crea un secondo account (es. dell'associazione)
+  // e lo si collega a quello con cui si è già dentro
+  const [aggiungi] = useState(() => parametri.get('aggiungi') === '1' && Boolean(utente))
+  useTitolo(aggiungi ? 'Crea un altro account' : 'Registrati')
   const [dati, setDati] = useState({ email: '', password: '', username: '', dataNascita: '', accettoTermini: false })
   const [errore, setErrore] = useState(null) // { campo, messaggio }
   const [invioInCorso, setInvioInCorso] = useState(false)
@@ -42,7 +46,7 @@ export default function Registrati() {
   const erroreDi = (campo) => (errore?.campo === campo ? errore.messaggio : null)
 
   // Se la registrazione è fatta, la persona resta dentro: l'email la conferma quando vuole
-  if (utente && !registrato) return <Navigate to="/" replace />
+  if (utente && !registrato && !aggiungi) return <Navigate to="/" replace />
 
   async function invia(evento) {
     evento.preventDefault()
@@ -51,7 +55,7 @@ export default function Registrati() {
     try {
       await api.registrati({ ...dati, email: dati.email.trim(), username: dati.username.trim() })
       setRegistrato(true)
-      await accedi(dati.email.trim(), dati.password)
+      await accedi(dati.email.trim(), dati.password, { aggiungi })
     } catch (e) {
       setErrore({ campo: e.campo, messaggio: e.message })
       setInvioInCorso(false)
@@ -67,7 +71,8 @@ export default function Registrati() {
           indirizzo: ti servirà per pubblicare eventi.
         </p>
         <p className={styles.link}>
-          <Link to="/">Vai alla home</Link>
+          {/* Con un account in più il sito riparte da zero (niente dati dell'account di prima) */}
+          {aggiungi ? <a href="/">Vai alla home</a> : <Link to="/">Vai alla home</Link>}
         </p>
       </main>
     )
@@ -79,7 +84,13 @@ export default function Registrati() {
 
   return (
     <main className={styles.pagina}>
-      <h1>Registrati</h1>
+      <h1>{aggiungi ? 'Crea un altro account' : 'Registrati'}</h1>
+      {aggiungi && (
+        <p className={styles.spiegazione}>
+          Per esempio quello della tua associazione, con un&apos;email diversa. Resterai dentro anche come @
+          {utente?.username}: dal menu in alto passerai dall&apos;uno all&apos;altro.
+        </p>
+      )}
       <form onSubmit={invia} className={styles.modulo}>
         {erroreGenerale && (
           <p role="alert" className={styles.erroreGenerale}>
@@ -148,9 +159,9 @@ export default function Registrati() {
           {invioInCorso ? 'Registrazione in corso…' : 'Crea account'}
         </Pulsante>
       </form>
-      <PulsanteGoogle />
+      <PulsanteGoogle aggiungi={aggiungi} />
       <p className={styles.link}>
-        Hai già un account? <Link to="/accedi">Accedi</Link>
+        Hai già un account? <Link to={aggiungi ? '/accedi?aggiungi=1' : '/accedi'}>Accedi</Link>
       </p>
     </main>
   )

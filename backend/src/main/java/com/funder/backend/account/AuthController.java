@@ -36,6 +36,7 @@ public class AuthController {
 
     private final AccountService accountService;
     private final GestoreSessione gestoreSessione;
+    private final AccountCollegatiService accountCollegati;
     private final Limitatore limitatore;
 
     @PostMapping("/registrazione")
@@ -64,10 +65,11 @@ public class AuthController {
         Account account = accountService.autentica(richiesta.identificativo(), richiesta.password());
         limitatore.restituisci(Regola.LOGIN_INDIRIZZO, indirizzo);
         limitatore.azzera(Regola.LOGIN_ACCOUNT, chi);
-        gestoreSessione.avvia(account.getId(), account.permesso(), httpRichiesta, httpRisposta);
+        accountCollegati.accedi(account, richiesta.aggiungiAccount(), httpRichiesta, httpRisposta);
         return MioAccountResponse.da(account);
     }
 
+    /** Esce da TUTTI gli account collegati in questo browser (per uno solo: /api/me/account-collegati/esci). */
     @PostMapping("/logout")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void logout(HttpServletRequest httpRichiesta, HttpServletResponse httpRisposta) {
