@@ -4,7 +4,7 @@
 # Le impostazioni (database, email, ...) si passano come variabili d'ambiente: vedi docs/ONLINE.md.
 
 # ── 1. Costruisce il sito React (npm run build → cartella dist) ──
-FROM node:22-alpine AS sito
+FROM node:26-alpine AS sito
 WORKDIR /sito
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
