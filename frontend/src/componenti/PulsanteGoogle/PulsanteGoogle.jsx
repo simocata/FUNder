@@ -25,7 +25,8 @@ function caricaScript() {
 }
 
 // "Continua con Google". Non si vede se il backend non ha l'ID cliente di Google (vedi docs/GOOGLE.md).
-export default function PulsanteGoogle({ dopo = '/' }) {
+// aggiungi: da «Aggiungi un account» (il sito poi si ricarica con il nuovo account)
+export default function PulsanteGoogle({ dopo = '/', aggiungi = false }) {
   const { accediConGoogle } = useAutenticazione()
   const navigate = useNavigate()
   const contenitore = useRef(null)
@@ -44,8 +45,9 @@ export default function PulsanteGoogle({ dopo = '/' }) {
           callback: async ({ credential }) => {
             setErrore(null)
             try {
-              await accediConGoogle(credential)
-              navigate(dopo, { replace: true })
+              await accediConGoogle({ credenziale: credential, aggiungi })
+              if (aggiungi) window.location.assign(dopo)
+              else navigate(dopo, { replace: true })
             } catch (e) {
               setErrore(e.message)
             }
@@ -63,7 +65,7 @@ export default function PulsanteGoogle({ dopo = '/' }) {
     return () => {
       annullato = true
     }
-  }, [clientId, accediConGoogle, navigate, dopo])
+  }, [clientId, accediConGoogle, navigate, dopo, aggiungi])
 
   if (!clientId) return null
   return (

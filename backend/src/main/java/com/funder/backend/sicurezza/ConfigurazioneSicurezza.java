@@ -59,6 +59,8 @@ public class ConfigurazioneSicurezza {
                 .requestMatchers(HttpMethod.GET, "/api/me").authenticated()
                 .requestMatchers(HttpMethod.POST, "/api/me/completa-registrazione").authenticated()
                 .requestMatchers(HttpMethod.DELETE, "/api/me").authenticated()
+                // Cambio account: anche chi non ha ancora finito la registrazione con Google può tornare a un altro account
+                .requestMatchers("/api/me/account-collegati", "/api/me/account-collegati/**").authenticated()
                 .anyRequest().hasAnyRole("UTENTE", "ADMIN"))
 
             // Protezione CSRF con cookie XSRF-TOKEN (vedi SpaCsrfTokenRequestHandler)

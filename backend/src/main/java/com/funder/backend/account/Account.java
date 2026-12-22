@@ -64,6 +64,13 @@ public class Account {
     private boolean mostraPartecipazioni;
     private String copertina;
     private boolean registrazioneCompletata;
+
+    /**
+     * Sale quando tutte le sessioni dell'account vengono chiuse (vedi GestoreSessione.chiudiTutte).
+     * Lo scrive solo il database: Hibernate non lo sovrascrive mai con un valore vecchio.
+     */
+    @Column(insertable = false, updatable = false)
+    private int versioneSessione;
     private Instant terminiAccettatiIl;
 
     @Column(nullable = false, updatable = false)
