@@ -57,8 +57,12 @@ class RicercaVicinaTest {
     }
 
     @Test
-    void iSuggerimentiSonoSoloPerChiECollegato() throws Exception {
-        mvc.perform(get("/api/geocodifica/suggerimenti?q=Duomo")).andExpect(status().isUnauthorized());
+    void iSuggerimentiSonoPerTuttiAncheSenzaLogin() throws Exception {
+        // Servono al campo «Dove» della home, che usa anche chi non è registrato
+        when(suggeritore.suggerisci("Duomo")).thenReturn(java.util.List.of(
+                new com.funder.backend.geocodifica.Suggeritore.Suggerimento("Duomo di Milano", "Piazza del Duomo, Milano", 45.4641, 9.1919)));
+        mvc.perform(get("/api/geocodifica/suggerimenti?q=Duomo")).andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$[0].nome").value("Duomo di Milano"));
     }
 
     Account organizzatore;

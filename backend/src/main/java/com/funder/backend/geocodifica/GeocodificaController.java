@@ -31,7 +31,7 @@ public class GeocodificaController {
                 ErroreApplicazione.nonTrovato("LUOGO_NON_TROVATO", "Non trovo questo luogo: prova a scriverlo in un altro modo"));
     }
 
-    /** I luoghi da proporre mentre si scrive. Solo per chi è collegato: serve a chi pubblica. */
+    /** I luoghi da proporre mentre si scrive (modulo evento e campo «Dove» della home). Pubblico, con un limite per indirizzo. */
     @GetMapping("/suggerimenti")
     public List<Suggeritore.Suggerimento> suggerimenti(@RequestParam("q") String testo, HttpServletRequest richiesta) {
         String pulito = testo.strip();

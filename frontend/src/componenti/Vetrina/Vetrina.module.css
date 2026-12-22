@@ -1,7 +1,9 @@
 .fascia {
   position: relative;
+  z-index: 1; /* il menu dei luoghi del campo «Dove» si apre sopra il resto della pagina */
   isolation: isolate;
-  overflow: clip;
+  /* Taglia di lato (le polaroid), ma non in basso: il menu dei luoghi deve poter sporgere */
+  overflow: clip visible;
   padding: 56px max(16px, (100% - 1120px) / 2) 40px;
   color: var(--testo);
 }
@@ -9,6 +11,7 @@
 .alone {
   position: absolute;
   inset: -10%;
+  clip-path: inset(8.34% 0); /* lo sfocato non esce sopra e sotto la fascia (inset -10% = 1/12 della sua altezza) */
   z-index: -1;
   width: 120%;
   height: 120%;
