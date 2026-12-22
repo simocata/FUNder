@@ -34,6 +34,16 @@ export default function Iscrizione({ evento }) {
     },
   })
 
+  // Check-in all'ingresso: chi organizza spunta chi arriva (si salva subito)
+  async function spunta(username, presente) {
+    queryClient.setQueryData(chiave, (d) => d && { ...d, iscritti: d.iscritti.map((i) => (i.username === username ? { ...i, presente } : i)) })
+    try {
+      await api.segnaPresente(evento.id, username, presente)
+    } catch {
+      rileggi()
+    }
+  }
+
   if (!evento.iscrizioniAperte || !data) return null
   const termine = new Date(evento.fine ?? new Date(evento.inizio).getTime() + SEI_ORE)
   const finito = termine < new Date()
@@ -128,17 +138,30 @@ export default function Iscrizione({ evento }) {
           {data.iscritti.length === 0 ? (
             <p>Ancora nessuno.</p>
           ) : (
-            <ul>
-              {data.iscritti.map((i) => (
-                <li key={i.username}>
-                  <Link to={`/@${i.username}`}>{i.nome || `@${i.username}`}</Link>
-                  <span>
-                    {persone(i.persone)}
-                    {i.inAttesa ? ' · in attesa' : ''}
-                  </span>
-                </li>
-              ))}
-            </ul>
+            <>
+              <p className={styles.sottile}>
+                Check-in: spunta chi arriva all’ingresso ({data.iscritti.filter((i) => i.presente).length} arrivati su{' '}
+                {data.iscritti.filter((i) => !i.inAttesa).length}).
+              </p>
+              <ul>
+                {data.iscritti.map((i) => (
+                  <li key={i.username}>
+                    {i.inAttesa ? (
+                      <Link to={`/@${i.username}`}>{i.nome || `@${i.username}`}</Link>
+                    ) : (
+                      <label className={styles.checkin}>
+                        <input type="checkbox" checked={i.presente} onChange={(e) => spunta(i.username, e.target.checked)} />
+                        {i.nome || `@${i.username}`}
+                      </label>
+                    )}
+                    <span>
+                      {persone(i.persone)}
+                      {i.inAttesa ? ' (in attesa)' : ''}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
           <a className={styles.scarica} href={`/api/eventi/${evento.id}/iscrizioni.csv`} download>
             Scarica l'elenco (CSV per Excel)

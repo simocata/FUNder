@@ -6,6 +6,9 @@ import * as api from '../../api/profili.js'
 import { ErroreApi } from '../../api/client.js'
 import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
 import Avatar from '../../componenti/Avatar/Avatar.jsx'
+import CodiceQr from '../../componenti/CodiceQr/CodiceQr.jsx'
+import Finestra from '../../componenti/Finestra/Finestra.jsx'
+import { useTitolo } from '../../utilita/useTitolo.js'
 import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
 import SchedaEvento from '../../componenti/SchedaEvento/SchedaEvento.jsx'
 import NonTrovata from '../NonTrovata/NonTrovata.jsx'
@@ -26,6 +29,8 @@ function ProfiloDi({ username }) {
   const queryClient = useQueryClient()
   const [pagina, setPagina] = useState(0)
   const [errore, setErrore] = useState(null)
+  const [elenco, setElenco] = useState(null) // 'seguaci' | 'seguiti' | null
+  const [vediPassati, setVediPassati] = useState(false)
 
   // Il profilo cambia se si è loggati o no (loSeguo): la chiave include l'utente
   const chiave = ['profilo', username, utente?.id ?? null]
@@ -41,6 +46,14 @@ function ProfiloDi({ username }) {
     enabled: Boolean(profilo),
   })
 
+  const { data: passati } = useQuery({
+    queryKey: ['eventiProfilo', username, 'passati'],
+    queryFn: () => api.eventiPassati(username, 0),
+    enabled: Boolean(profilo) && vediPassati,
+  })
+
+  useTitolo(profilo ? profilo.nome || `@${profilo.username}` : error ? 'Profilo non trovato' : null)
+
   const cambiaSegui = useMutation({
     mutationFn: (loSeguo) => (loSeguo ? api.nonSeguire(username) : api.segui(username)),
     onSuccess: () => {
@@ -50,7 +63,15 @@ function ProfiloDi({ username }) {
     onError: (e) => setErrore(e.message),
   })
 
-  if (isPending) return <main className={styles.pagina}>Carico il profilo…</main>
+  if (isPending)
+    return (
+      <main className={styles.pagina} aria-busy="true">
+        <p className={home.nascostoAgliOcchi} role="status">
+          Carico il profilo…
+        </p>
+        <div className={styles.copertinaVuota} aria-hidden="true" />
+      </main>
+    )
   if (error) {
     const nonEsiste = error instanceof ErroreApi && error.stato === 404
     return (
@@ -64,28 +85,55 @@ function ProfiloDi({ username }) {
 
   return (
     <main className={styles.pagina}>
+      {profilo.copertina ? (
+        <img src={profilo.copertina} alt="" className={styles.copertina} />
+      ) : (
+        <div className={styles.copertinaVuota} aria-hidden="true" />
+      )}
       <header className={styles.intestazione}>
-        <Avatar foto={profilo.foto} nome={profilo.nome || profilo.username} dimensione={96} />
+        <span className={styles.fotoProfilo}>
+          <Avatar foto={profilo.foto} nome={profilo.nome || profilo.username} dimensione={112} />
+        </span>
         <div className={styles.dati}>
           <h1 className={styles.nome}>{profilo.nome || `@${profilo.username}`}<Spunta verificato={profilo.verificato} /></h1>
           {profilo.nome && <p className={styles.username}>@{profilo.username}</p>}
           <p className={styles.conteggi}>
-            <strong>{profilo.seguaci}</strong> {profilo.seguaci === 1 ? 'seguace' : 'seguaci'} ·{' '}
-            <strong>{profilo.seguiti}</strong> {profilo.seguiti === 1 ? 'seguito' : 'seguiti'}
+            <button type="button" className={styles.conteggio} onClick={() => setElenco('seguaci')}>
+              <strong>{profilo.seguaci}</strong> {profilo.seguaci === 1 ? 'seguace' : 'seguaci'}
+            </button>
+            <button type="button" className={styles.conteggio} onClick={() => setElenco('seguiti')}>
+              <strong>{profilo.seguiti}</strong> {profilo.seguiti === 1 ? 'seguito' : 'seguiti'}
+            </button>
+            {profilo.eventiPubblicati > 0 && (
+              <span className={styles.conteggio}>
+                <strong>{profilo.eventiPubblicati}</strong> {profilo.eventiPubblicati === 1 ? 'evento pubblicato' : 'eventi pubblicati'}
+              </span>
+            )}
           </p>
+          {profilo.categorie.length > 0 && (
+            <p className={styles.categorie}>
+              Organizza soprattutto:{' '}
+              {profilo.categorie.map((c) => (
+                <span key={c}>{c}</span>
+              ))}
+            </p>
+          )}
         </div>
       </header>
       {profilo.bio && <p className={styles.bio}>{profilo.bio}</p>}
       {profilo.link && (
         <p>
-          <a href={profilo.link} target="_blank" rel="noopener noreferrer nofollow">
-            {profilo.link.replace(/^https?:\/\//, '')} ↗
+          <a href={profilo.link} target="_blank" rel="noopener noreferrer nofollow" className={styles.social}>
+            <IconaSito link={profilo.link} />
+            {nomeSito(profilo.link)}
           </a>
         </p>
       )}
       <div className={styles.azioni}>
         {profilo.sonoIo ? (
-          <Link to="/impostazioni">Modifica profilo</Link>
+          <Link to="/impostazioni" className={styles.modifica}>
+            Modifica profilo
+          </Link>
         ) : utente ? (
           <Pulsante
             variante={profilo.loSeguo ? 'secondario' : 'primario'}
@@ -102,6 +150,7 @@ function ProfiloDi({ username }) {
             Accedi per seguire
           </Link>
         )}
+        <CodiceQr link={`${window.location.origin}/@${profilo.username}`} nomeFile={`funder-${profilo.username}`} etichetta="Codice QR del profilo" />
       </div>
       {errore && (
         <p role="alert" className={home.errore}>
@@ -110,7 +159,18 @@ function ProfiloDi({ username }) {
       )}
 
       <h2>Prossimi eventi</h2>
-      {eventi && eventi.contenuto.length === 0 && <p className={home.vuoto}>Nessun evento in programma.</p>}
+      {eventi && eventi.contenuto.length === 0 && (
+        <div className={home.vuoto}>
+          <p className={home.vuotoTitolo}>Nessun evento in programma</p>
+          {profilo.sonoIo ? (
+            <p>
+              <Link to="/eventi/nuovo">Pubblica il tuo primo evento</Link>: chi ti segue riceverà un avviso.
+            </p>
+          ) : (
+            <p>{profilo.loSeguo ? 'Ti avviseremo quando ne pubblica uno.' : 'Seguilo: ti avviseremo quando ne pubblica uno.'}</p>
+          )}
+        </div>
+      )}
       {eventi && eventi.contenuto.length > 0 && (
         <ul className={home.elenco}>
           {eventi.contenuto.map((evento) => (
@@ -131,6 +191,117 @@ function ProfiloDi({ username }) {
           </Pulsante>
         </nav>
       )}
+
+      {profilo.eventiPubblicati > 0 && (
+        <section className={styles.passati} aria-labelledby="titolo-passati">
+          <h2 id="titolo-passati">Eventi passati</h2>
+          {!vediPassati ? (
+            <Pulsante variante="secondario" onClick={() => setVediPassati(true)}>
+              Mostra gli eventi passati
+            </Pulsante>
+          ) : passati && passati.contenuto.length === 0 ? (
+            <p className={styles.tenue}>Ancora nessun evento passato.</p>
+          ) : (
+            passati && (
+              <ul className={home.elenco}>
+                {passati.contenuto.map((evento) => (
+                  <SchedaEvento key={evento.id} evento={evento} />
+                ))}
+              </ul>
+            )
+          )}
+        </section>
+      )}
+
+      <Finestra aperta={elenco !== null} onChiudi={() => setElenco(null)} titolo={elenco === 'seguiti' ? 'Segue' : 'Seguaci'}>
+        <ElencoProfili username={profilo.username} tipo={elenco} onScelto={() => setElenco(null)} />
+      </Finestra>
     </main>
+  )
+}
+
+// Chi segue questo profilo, o chi segue lui
+function ElencoProfili({ username, tipo, onScelto }) {
+  const { data, isPending, isError } = useQuery({
+    queryKey: ['profilo', username, tipo],
+    queryFn: () => (tipo === 'seguiti' ? api.seguiti(username) : api.seguaci(username)),
+  })
+  if (isPending) return <p role="status">Carico…</p>
+  if (isError) return <p role="alert">Non riesco a caricare l’elenco. Riprova tra poco.</p>
+  if (data.length === 0) return <p className={styles.tenue}>{tipo === 'seguiti' ? 'Non segue ancora nessuno.' : 'Ancora nessun seguace.'}</p>
+  return (
+    <ul className={styles.elencoProfili}>
+      {data.map((p) => (
+        <li key={p.username}>
+          <Link to={`/@${p.username}`} onClick={onScelto}>
+            <Avatar foto={p.foto} dimensione={40} />
+            <span>
+              <strong>
+                {p.nome || `@${p.username}`}
+                <Spunta verificato={p.verificato} />
+              </strong>
+              {p.nome && <small>@{p.username}</small>}
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+// Il nome del sito del link, senza "https://www." (Instagram, Facebook... con il loro nome)
+const SITI = [
+  [/(^|\.)instagram\.com$/, 'Instagram'],
+  [/(^|\.)facebook\.com$/, 'Facebook'],
+  [/(^|\.)tiktok\.com$/, 'TikTok'],
+  [/(^|\.)(youtube\.com|youtu\.be)$/, 'YouTube'],
+  [/(^|\.)(x\.com|twitter\.com)$/, 'X'],
+  [/(^|\.)linkedin\.com$/, 'LinkedIn'],
+]
+
+function sitoDi(link) {
+  try {
+    const host = new URL(link).hostname.replace(/^www\./, '')
+    return { host, nome: SITI.find(([re]) => re.test(host))?.[1] ?? null }
+  } catch {
+    return { host: link, nome: null }
+  }
+}
+
+function nomeSito(link) {
+  const { host, nome } = sitoDi(link)
+  return nome ?? host
+}
+
+function IconaSito({ link }) {
+  const { nome } = sitoDi(link)
+  const props = { viewBox: '0 0 24 24', width: 18, height: 18, fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true }
+  if (nome === 'Instagram')
+    return (
+      <svg {...props}>
+        <rect x="3" y="3" width="18" height="18" rx="5" />
+        <circle cx="12" cy="12" r="4" />
+        <circle cx="17.5" cy="6.5" r="0.6" fill="currentColor" />
+      </svg>
+    )
+  if (nome === 'Facebook')
+    return (
+      <svg {...props}>
+        <path d="M15 3h-2.5A3.500 3.500 0 0 0 9 6.500V10H6.500v3.500H9V21h3.500v-7.500H15l.5-3.500h-3V7a1 1 0 0 1 1-1H15Z" />
+      </svg>
+    )
+  if (nome === 'YouTube')
+    return (
+      <svg {...props}>
+        <rect x="2.500" y="5" width="19" height="14" rx="4" />
+        <path d="m10 9 5 3-5 3Z" fill="currentColor" />
+      </svg>
+    )
+  // Un mappamondo per tutti gli altri siti
+  return (
+    <svg {...props}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M3 12h18M12 3c2.500 3 2.500 15 0 18M12 3c-2.500 3-2.500 15 0 18" />
+    </svg>
   )
 }

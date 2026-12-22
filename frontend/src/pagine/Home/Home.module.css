@@ -149,17 +149,64 @@
   gap: 8px;
 }
 
-/* La casella con la lente dentro, a destra */
+/* Una sola barra: "Cosa" e "Dove" affiancate, la lente a destra */
 .barra {
   position: relative;
-  flex: 1 1 220px;
-  max-width: 340px;
+  display: flex;
+  flex: 1 1 420px;
+  max-width: 560px;
+  padding-right: 52px;
+  border-radius: var(--raggio);
+  background: #fff;
+}
+
+.campoCosa,
+.campoDove {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 6px 14px 4px;
+}
+
+.campoCosa {
+  flex: 1.4 1 0;
+}
+
+.campoDove {
+  flex: 1 1 0;
+  border-left: 1px solid #ddd6e6;
+}
+
+.etichettaBarra {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #5b4a6b;
 }
 
 .cittaForm input {
   width: 100%;
-  padding-right: 54px;
-  border-color: transparent;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  outline: none;
+}
+
+.barra:focus-within {
+  outline: 3px solid var(--accento);
+  outline-offset: 2px;
+}
+
+@media (max-width: 600px) {
+  .barra {
+    flex-direction: column;
+    flex-basis: 100%;
+  }
+
+  .campoDove {
+    border-left: 0;
+    border-top: 1px solid #ddd6e6;
+  }
 }
 
 .lente {
@@ -187,9 +234,9 @@
   cursor: default;
 }
 
-/* Sulla fascia chiara la casella bianca ha bisogno di un contorno */
-:root[data-tema='chiaro'] .cittaForm input {
-  border-color: var(--bordo);
+/* Sulla fascia chiara la barra bianca ha bisogno di un contorno */
+:root[data-tema='chiaro'] .barra {
+  box-shadow: 0 0 0 1px var(--bordo);
 }
 
 .vicino :focus-visible {
@@ -282,4 +329,71 @@
 .contaPunti {
   margin: 12px 0 0;
   color: var(--testo-tenue);
+}
+
+.parolaAttiva {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-weight: 600;
+}
+
+.parolaAttiva button {
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--bordo);
+  background: var(--superficie);
+  color: var(--testo);
+  cursor: pointer;
+}
+
+/* L'elenco a gruppi di giorni */
+.gruppo + .gruppo {
+  margin-top: 12px;
+}
+
+.nomeGruppo {
+  margin: 24px 0 -4px;
+  font-size: 1.15rem;
+}
+
+.vuotoTitolo {
+  margin-top: 0;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--testo);
+}
+
+/* Le righe speciali (Per te, Popolari, Dai profili che segui): si scorrono di lato */
+.striscia {
+  margin-bottom: 28px;
+}
+
+.striscia h2 {
+  margin-bottom: 4px;
+}
+
+.sottotitolo {
+  margin: 0 0 4px;
+  color: var(--testo-tenue);
+  font-size: 0.92rem;
+}
+
+.scorri {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: min(280px, 78%);
+  gap: 16px;
+  margin: 12px 0 0;
+  padding: 0 0 12px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin;
+}
+
+.scorri > li {
+  scroll-snap-align: start;
 }

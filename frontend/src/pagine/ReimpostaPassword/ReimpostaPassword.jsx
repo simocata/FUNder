@@ -5,9 +5,11 @@ import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
 import Campo from '../../componenti/Campo/Campo.jsx'
 import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
 import styles from '../../componenti/Modulo/Modulo.module.css'
+import { useTitolo } from '../../utilita/useTitolo.js'
 
 // La pagina del link "nuova password": /reimposta-password?token=...
 export default function ReimpostaPassword() {
+  useTitolo('Nuova password')
   const [parametri] = useSearchParams()
   const token = parametri.get('token')
   const { dimentica } = useAutenticazione()

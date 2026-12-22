@@ -1,0 +1,114 @@
+.radice {
+  position: relative;
+}
+
+.bottone {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--testo);
+  cursor: pointer;
+}
+
+.bottone:hover {
+  background: var(--accento-tenue);
+}
+
+.pallino {
+  position: absolute;
+  top: 4px;
+  right: 2px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--accento);
+  color: var(--su-accento);
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+.pannello {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: -60px;
+  z-index: 20;
+  width: min(360px, calc(100vw - 24px));
+  max-height: min(70vh, 520px);
+  overflow-y: auto;
+  padding: 8px;
+  background: var(--superficie);
+  border: 1px solid var(--bordo);
+  border-radius: var(--raggio);
+  box-shadow: var(--ombra);
+}
+
+.pannello[hidden] {
+  display: none;
+}
+
+.titolo {
+  margin: 6px 10px 8px;
+  font-size: 1.05rem;
+}
+
+.vuoto {
+  margin: 0 10px 10px;
+  color: var(--testo-tenue);
+  font-size: 0.92rem;
+}
+
+.elenco {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.elenco a,
+.elenco li > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px;
+  border-radius: 8px;
+  color: var(--testo);
+  text-decoration: none;
+  font-size: 0.93rem;
+  line-height: 1.4;
+}
+
+.elenco a:hover {
+  background: var(--accento-tenue);
+}
+
+.elenco time {
+  font-size: 0.8rem;
+  color: var(--testo-tenue);
+}
+
+.nuova a,
+.nuova > div {
+  background: var(--accento-tenue);
+}
+
+.scelte {
+  display: block;
+  margin: 6px 10px 4px;
+  font-size: 0.85rem;
+}
+
+@media (max-width: 600px) {
+  .pannello {
+    position: fixed;
+    top: 64px;
+    right: 12px;
+  }
+}

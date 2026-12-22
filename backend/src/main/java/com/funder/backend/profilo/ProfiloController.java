@@ -50,6 +50,21 @@ public class ProfiloController {
 
     // ── Segui (solo loggati) ──
 
+    @GetMapping("/api/profili/{username}/seguaci")
+    public java.util.List<SegueRepository.ProfiloBreve> seguaci(@PathVariable String username) {
+        return profiloService.seguaci(username);
+    }
+
+    @GetMapping("/api/profili/{username}/seguiti")
+    public java.util.List<SegueRepository.ProfiloBreve> seguiti(@PathVariable String username) {
+        return profiloService.seguiti(username);
+    }
+
+    @GetMapping("/api/profili/{username}/passati")
+    public Pagina<EventoResponse> passati(@PathVariable String username, @RequestParam(defaultValue = "0") int pagina) {
+        return profiloService.passati(username, pagina);
+    }
+
     @PostMapping("/api/profili/{username}/segui")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void segui(@PathVariable String username, Authentication autenticazione) {
@@ -79,6 +94,25 @@ public class ProfiloController {
     @PutMapping(value = "/api/me/foto", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public MioAccountResponse cambiaFoto(@RequestPart("foto") MultipartFile foto, Authentication autenticazione) {
         return profiloService.cambiaFoto(chi(autenticazione), foto);
+    }
+
+    @PutMapping(value = "/api/me/copertina", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public MioAccountResponse cambiaCopertina(@RequestPart("foto") MultipartFile foto, Authentication autenticazione) {
+        return profiloService.cambiaCopertina(Long.parseLong(autenticazione.getName()), foto);
+    }
+
+    @DeleteMapping("/api/me/copertina")
+    public MioAccountResponse togliCopertina(Authentication autenticazione) {
+        return profiloService.togliCopertina(Long.parseLong(autenticazione.getName()));
+    }
+
+    public record AvvisiRequest(Boolean nuoviEventi, Boolean promemoria, Boolean riepilogo, Boolean mostraPartecipazioni) {
+    }
+
+    @PatchMapping("/api/me/avvisi")
+    public MioAccountResponse avvisi(@RequestBody AvvisiRequest richiesta, Authentication autenticazione) {
+        return profiloService.avvisi(Long.parseLong(autenticazione.getName()), richiesta.nuoviEventi(),
+                richiesta.promemoria(), richiesta.riepilogo(), richiesta.mostraPartecipazioni());
     }
 
     @DeleteMapping("/api/me/foto")

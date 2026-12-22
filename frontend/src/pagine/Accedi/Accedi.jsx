@@ -5,8 +5,10 @@ import Campo from '../../componenti/Campo/Campo.jsx'
 import PulsanteGoogle from '../../componenti/PulsanteGoogle/PulsanteGoogle.jsx'
 import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
 import styles from '../../componenti/Modulo/Modulo.module.css'
+import { useTitolo } from '../../utilita/useTitolo.js'
 
 export default function Accedi() {
+  useTitolo('Accedi')
   const { utente, accedi } = useAutenticazione()
   const navigate = useNavigate()
   const posizione = useLocation()

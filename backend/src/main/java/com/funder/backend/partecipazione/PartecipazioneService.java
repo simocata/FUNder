@@ -54,6 +54,34 @@ public class PartecipazioneService {
         return new Situazione(evento.attiva(), conti[0], conti[1], conti[2], mia, partecipanti);
     }
 
+    /** Una faccia tra "chi ci va": solo di chi ha scelto di mostrarsi (Impostazioni). */
+    public record Faccia(String username, String nome, String foto) {
+    }
+
+    public record ChiCiVa(long totale, List<Faccia> persone) {
+    }
+
+    /** Quante persone ci vanno ("Ci vado" + iscritti) e le prime facce di chi ha scelto di farsi vedere. */
+    @Transactional(readOnly = true)
+    public ChiCiVa chiCiVa(long eventoId) {
+        trova(eventoId, null, false);
+        long totale = db.sql("""
+                        select (select count(*) from partecipazione where evento_id = :e and risposta = 'SI')
+                             + (select coalesce(sum(persone), 0) from iscrizione where evento_id = :e and not in_attesa)""")
+                .param("e", eventoId).query(Long.class).single();
+        List<Faccia> persone = db.sql("""
+                        select a.username, a.nome, a.foto from account a
+                        where a.mostra_partecipazioni and not a.sospeso and a.username is not null and a.id in (
+                          select account_id from partecipazione where evento_id = :e and risposta = 'SI'
+                          union select account_id from iscrizione where evento_id = :e and not in_attesa)
+                        order by a.foto is null, a.id limit 6""")
+                .param("e", eventoId)
+                .query((r, n) -> new Faccia(r.getString(1), r.getString(2),
+                        r.getString(3) == null ? null : "/media/" + r.getString(3)))
+                .list();
+        return new ChiCiVa(totale, persone);
+    }
+
     @Transactional
     public void rispondi(long eventoId, long chi, String risposta) {
         if (risposta == null || !RISPOSTE.contains(risposta)) {

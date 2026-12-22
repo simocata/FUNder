@@ -81,6 +81,42 @@
 
 }
 
+/* "+ Pubblica": l'azione principale di chi ha fatto login, sempre a portata */
+.menu .pubblica {
+  gap: 6px;
+  padding: 0 16px;
+  border-radius: var(--raggio);
+  background: var(--accento);
+  color: var(--su-accento);
+  font-weight: 700;
+}
+
+.menu .pubblica:hover {
+  background: var(--accento-forte);
+  color: var(--su-accento);
+}
+
+.pubblica > span:first-child {
+  font-size: 1.3rem;
+  line-height: 1;
+}
+
+@media (max-width: 600px) {
+  .tema {
+    display: none;
+  }
+
+  .menu .pubblica {
+    width: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .testoPubblica {
+    display: none;
+  }
+}
+
 /* Zone da toccare comode: almeno 44px di altezza */
 .logo,
 .menu > a {

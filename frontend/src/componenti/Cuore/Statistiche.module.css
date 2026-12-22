@@ -30,3 +30,8 @@
   overflow: hidden;
   clip-path: inset(50%);
 }
+
+.ciVanno {
+  color: var(--testo);
+  font-weight: 600;
+}

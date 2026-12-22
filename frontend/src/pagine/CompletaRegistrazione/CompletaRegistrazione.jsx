@@ -7,11 +7,13 @@ import Campo from '../../componenti/Campo/Campo.jsx'
 import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
 import styles from '../../componenti/Modulo/Modulo.module.css'
 import { useRitardo } from '../../utilita/useRitardo.js'
+import { useTitolo } from '../../utilita/useTitolo.js'
 
 const oggi = () => new Date().toLocaleDateString('sv-SE')
 
 // L'ultimo passo per chi è entrato con Google: username, data di nascita, termini.
 export default function CompletaRegistrazione() {
+  useTitolo('Completa la registrazione')
   const { utente, caricamento, impostaUtente } = useAutenticazione()
   const navigate = useNavigate()
   const [dati, setDati] = useState({ username: '', dataNascita: '', accettoTermini: false })

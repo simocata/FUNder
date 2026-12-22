@@ -149,3 +149,8 @@ main button:not([class]) {
     transition: none !important;
   }
 }
+
+/* Saltando a un punto della pagina (#avvisi, #partecipa...) non finisce sotto l'intestazione fissa */
+main [id] {
+  scroll-margin-top: 130px;
+}

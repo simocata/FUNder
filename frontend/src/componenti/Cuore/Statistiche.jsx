@@ -3,7 +3,7 @@ import styles from './Statistiche.module.css'
 
 const icona = { viewBox: '0 0 24 24', width: 17, height: 17, fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true }
 
-// Aperto a tutti o a posti limitati, quanti cuori, quante visite.
+// Aperto a tutti o a posti limitati, quanti cuori, quante persone ci vanno.
 export default function Statistiche({ evento }) {
   return (
     <span className={styles.statistiche}>
@@ -22,14 +22,18 @@ export default function Statistiche({ evento }) {
         {evento.cuori}
         <span className={styles.nascostoAgliOcchi}> cuori</span>
       </span>
-      <span title="Quante volte è stato visto">
-        <svg {...icona}>
-          <path d="M2 12s3.6-7 10-7 10 7 10 7-3.600 7-10 7S2 12 2 12Z" />
-          <circle cx="12" cy="12" r="3" />
-        </svg>
-        {evento.visite}
-        <span className={styles.nascostoAgliOcchi}> visite</span>
-      </span>
+      {/* Le visite interessano chi organizza (le vede nella sua dashboard); a chi cerca serve sapere chi ci va */}
+      {evento.ciVanno > 0 && (
+        <span title="Quante persone ci vanno" className={styles.ciVanno}>
+          <svg {...icona}>
+            <circle cx="9" cy="8" r="3.5" />
+            <path d="M2.5 20a6.500 6.500 0 0 1 13 0" />
+            <path d="M16 4.600a3.500 3.500 0 0 1 0 6.800M18.500 14.500A6.500 6.500 0 0 1 21.500 20" />
+          </svg>
+          {evento.ciVanno}
+          <span className={styles.nascostoAgliOcchi}> ci vanno</span>
+        </span>
+      )}
     </span>
   )
 }

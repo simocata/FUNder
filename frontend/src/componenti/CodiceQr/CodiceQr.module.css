@@ -1,0 +1,39 @@
+.pulsante {
+  padding: 8px 14px;
+  border: 1px solid var(--bordo);
+  border-radius: var(--raggio);
+  background: var(--superficie);
+  color: var(--testo);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pulsante:hover {
+  border-color: var(--accento);
+}
+
+.spiega {
+  color: var(--testo-tenue);
+  font-size: 0.92rem;
+}
+
+.qr {
+  display: block;
+  width: min(320px, 100%);
+  height: auto;
+  margin: 8px auto 16px;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.scarica {
+  display: block;
+  padding: 12px;
+  border-radius: var(--raggio);
+  background: var(--accento);
+  color: var(--su-accento);
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+}

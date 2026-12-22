@@ -143,3 +143,9 @@
     grid-column: 1 / -1;
   }
 }
+
+.tema {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
