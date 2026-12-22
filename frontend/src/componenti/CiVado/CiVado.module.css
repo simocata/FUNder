@@ -1,0 +1,75 @@
+.civado {
+  margin: 14px 0;
+  padding-top: 12px;
+  border-top: 1px dashed var(--bordo);
+}
+
+.civado h2 {
+  margin: 0 0 8px;
+  font-size: 1.05rem;
+}
+
+.scelte {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.scelta {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--bordo);
+  border-radius: 999px;
+  background: none;
+  color: var(--testo);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.scelta:hover {
+  border-color: var(--accento);
+}
+
+.scelta[aria-pressed='true'] {
+  background: var(--accento);
+  border-color: var(--accento);
+  color: var(--su-accento);
+}
+
+.numeri {
+  margin: 8px 0 0;
+  color: var(--testo-tenue);
+  font-size: 0.9rem;
+}
+
+.numeri strong {
+  color: var(--testo);
+}
+
+.elenco {
+  margin-top: 8px;
+  font-size: 0.9rem;
+}
+
+.elenco summary {
+  cursor: pointer;
+}
+
+.elenco ul {
+  display: grid;
+  gap: 4px;
+  padding: 0;
+  margin: 8px 0 0;
+  list-style: none;
+}
+
+.elenco li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.elenco li span {
+  color: var(--testo-tenue);
+}

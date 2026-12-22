@@ -60,11 +60,14 @@ public record EventoRequest(
         @Size(max = 3, message = "Puoi scegliere al massimo 3 categorie")
         List<@NotNull(message = "Categoria non valida") Long> categorie,
 
-        Boolean postiLimitati) { // non scritto = aperto a tutti
+        Boolean postiLimitati, // non scritto = aperto a tutti
+
+        Boolean chiediPartecipazione) { // non scritto = niente sondaggio "Ci vado"
 
     /** Toglie gli spazi ai lati dei testi; un campo facoltativo vuoto vale "non scritto". */
     public EventoRequest {
         postiLimitati = Boolean.TRUE.equals(postiLimitati);
+        chiediPartecipazione = Boolean.TRUE.equals(chiediPartecipazione);
         titolo = titolo == null ? null : titolo.strip();
         luogo = luogo == null ? null : luogo.strip();
         indirizzo = indirizzo == null ? null : indirizzo.strip();

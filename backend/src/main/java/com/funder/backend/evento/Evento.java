@@ -64,6 +64,7 @@ public class Evento {
     private String linkEsterno;
     private boolean visibile = true;
     private boolean postiLimitati;
+    private boolean chiediPartecipazione;
 
     // Le visite le aumenta solo il database (vedi EventoRepository.contaVisita): salvando l'evento non si toccano
     @Column(insertable = false, updatable = false)

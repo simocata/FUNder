@@ -31,6 +31,7 @@ const vuoto = {
   linkEsterno: '',
   categorie: [],
   postiLimitati: false,
+  chiediPartecipazione: true,
 }
 
 // Pubblica un evento nuovo (/eventi/nuovo) oppure modifica uno esistente (/eventi/:id/modifica).
@@ -82,6 +83,7 @@ function daEvento(evento) {
     linkEsterno: evento.linkEsterno ?? '',
     categorie: evento.categorie.map((c) => c.id),
     postiLimitati: evento.postiLimitati,
+    chiediPartecipazione: evento.chiediPartecipazione,
   }
 }
 
@@ -254,6 +256,7 @@ function FormEvento({ id, iniziale, fotoIniziali, utente }) {
       linkEsterno: dati.linkEsterno,
       categorie: dati.categorie,
       postiLimitati: dati.postiLimitati,
+      chiediPartecipazione: dati.chiediPartecipazione,
     })
   }
 
@@ -334,6 +337,10 @@ function FormEvento({ id, iniziale, fotoIniziali, utente }) {
             </label>
           ))}
         </fieldset>
+        <label style={{ display: 'flex', gap: 8, alignItems: 'center', minHeight: 36 }}>
+          <input type="checkbox" checked={dati.chiediPartecipazione} onChange={(e) => cambia('chiediPartecipazione')(e.target.checked)} />
+          Chiedi chi viene (sondaggio «Ci vado», con l'elenco di chi risponde per te)
+        </label>
         <Campo etichetta="Link (facoltativo)" tipo="url" valore={dati.linkEsterno} onChange={cambia('linkEsterno')} errore={erroreDi('linkEsterno')} maxLength={500} aiuto="Es. https://… per biglietti o informazioni" />
         <fieldset>
           <legend>

@@ -373,6 +373,7 @@ public class EventoService {
         evento.setPrezzo(richiesta.prezzo());
         evento.setLinkEsterno(richiesta.linkEsterno());
         evento.setPostiLimitati(richiesta.postiLimitati());
+        evento.setChiediPartecipazione(richiesta.chiediPartecipazione());
         evento.getCategorie().clear();
         evento.getCategorie().addAll(categorie);
     }
