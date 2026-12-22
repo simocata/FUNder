@@ -76,6 +76,16 @@ public class Evento {
     @Formula("(select count(*) from preferito p where p.evento_id = id)")
     private long cuori;
 
+    /** Chi ci va: "Ci vado" del sondaggio + persone iscritte (senza la lista d'attesa). */
+    @Formula("""
+            ((select count(*) from partecipazione p where p.evento_id = id and p.risposta = 'SI')
+             + (select coalesce(sum(i.persone), 0) from iscrizione i where i.evento_id = id and not i.in_attesa))""")
+    private long ciVanno;
+
+    /** I posti già presi dagli iscritti (per "Ultimi posti" ed "Esaurito"). */
+    @Formula("(select coalesce(sum(i.persone), 0) from iscrizione i where i.evento_id = id and not i.in_attesa)")
+    private long postiOccupati;
+
     @Column(nullable = false, updatable = false)
     private Instant creatoIl = Instant.now();
 

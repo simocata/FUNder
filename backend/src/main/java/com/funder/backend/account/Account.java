@@ -56,6 +56,13 @@ public class Account {
     private boolean sospeso;
     /** Organizzatore verificato dall'admin (la spunta accanto al nome). */
     private boolean verificato;
+
+    // Avvisi per email (la campanella sul sito c'è sempre) e privacy di "chi ci va"
+    private boolean avvisiNuoviEventi = true;
+    private boolean avvisiPromemoria = true;
+    private boolean avvisiRiepilogo = true;
+    private boolean mostraPartecipazioni;
+    private String copertina;
     private boolean registrazioneCompletata;
     private Instant terminiAccettatiIl;
 

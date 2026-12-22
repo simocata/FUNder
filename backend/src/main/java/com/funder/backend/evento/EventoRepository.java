@@ -74,4 +74,48 @@ public interface EventoRepository extends JpaRepository<Evento, Long>, JpaSpecif
             on conflict (evento_id, giorno) do update set conteggio = visita_giorno.conteggio + 1
             """, nativeQuery = true)
     void contaVisitaDiOggi(long eventoId);
+
+    // ── Popolari e "Per te" (restituiscono solo gli id, nell'ordine giusto) ──
+
+    /** I più apprezzati tra adesso e "fino": cuori + 2 per ogni "Ci vado" + le persone iscritte. */
+    @Query(value = """
+            select e.id from evento e join account a on a.id = e.organizzatore_id
+            where e.visibile and not a.sospeso and e.inizio > :adesso and e.inizio < :fino
+            order by (select count(*) from preferito p where p.evento_id = e.id)
+                     + 2 * (select count(*) from partecipazione p where p.evento_id = e.id and p.risposta = 'SI')
+                     + (select coalesce(sum(i.persone), 0) from iscrizione i where i.evento_id = e.id and not i.in_attesa) desc,
+                     e.inizio
+            limit :quanti
+            """, nativeQuery = true)
+    List<Long> idPopolari(Instant adesso, Instant fino, int quanti);
+
+    /**
+     * "Per te": i prossimi eventi delle 3 categorie che una persona guarda di più (cuori, "Ci vado", iscrizioni),
+     * esclusi i suoi e quelli che ha già salvato.
+     */
+    @Query(value = """
+            with gusti as (
+              select ec.categoria_id from evento_categoria ec
+              where ec.evento_id in (select evento_id from preferito where account_id = :io
+                                     union all select evento_id from partecipazione where account_id = :io and risposta in ('SI', 'FORSE')
+                                     union all select evento_id from iscrizione where account_id = :io)
+              group by ec.categoria_id order by count(*) desc limit 3)
+            select e.id from evento e join account a on a.id = e.organizzatore_id
+            where e.visibile and not a.sospeso and e.inizio > :adesso and e.organizzatore_id <> :io
+              and e.id not in (select evento_id from preferito where account_id = :io)
+              and exists (select 1 from evento_categoria ec where ec.evento_id = e.id and ec.categoria_id in (select categoria_id from gusti))
+            order by e.inizio
+            limit :quanti
+            """, nativeQuery = true)
+    List<Long> idPerTe(long io, Instant adesso, int quanti);
+
+    /** Gli eventi già finiti di un organizzatore, i più recenti prima (per il profilo). */
+    @EntityGraph(attributePaths = "organizzatore")
+    @Query("""
+            select e from Evento e
+            where e.organizzatore.id = :organizzatoreId and e.visibile = true
+              and coalesce(e.fine, e.inizio) < :adesso
+            order by e.inizio desc
+            """)
+    Page<Evento> passatiDi(Long organizzatoreId, Instant adesso, Pageable pagina);
 }

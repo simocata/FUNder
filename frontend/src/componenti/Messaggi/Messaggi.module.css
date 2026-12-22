@@ -1,0 +1,33 @@
+.contenitore {
+  position: fixed;
+  left: 50%;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  z-index: 50;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.messaggio {
+  margin: 0;
+  padding: 12px 20px;
+  border-radius: 999px;
+  background: var(--testo);
+  color: var(--sfondo, #111);
+  font-weight: 600;
+  box-shadow: var(--ombra);
+  white-space: nowrap;
+  animation: arriva 0.25s ease-out;
+}
+
+@keyframes arriva {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .messaggio {
+    animation: none;
+  }
+}

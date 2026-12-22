@@ -32,12 +32,14 @@ public class IscrizioneService {
     private static final DateTimeFormatter QUANDO_BREVE = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ROMA);
 
     private final JdbcClient db;
+    private final com.funder.backend.avvisi.AvvisiService avvisi;
     private final ApplicationEventPublisher eventi;
 
     @Value("${funder.sito.indirizzo}")
     private String indirizzoSito;
 
-    public record Iscritto(String username, String nome, String email, int persone, boolean inAttesa, Instant creatoIl) {
+    public record Iscritto(String username, String nome, String email, int persone, boolean inAttesa, Instant creatoIl,
+                           boolean presente) {
     }
 
     public record Mia(int persone, boolean inAttesa, int posizione) {
@@ -86,13 +88,29 @@ public class IscrizioneService {
 
     private List<Iscritto> elenco(long eventoId) {
         return db.sql("""
-                        select a.username, a.nome, a.email, i.persone, i.in_attesa, i.creato_il
+                        select a.username, a.nome, a.email, i.persone, i.in_attesa, i.creato_il, i.presente
                         from iscrizione i join account a on a.id = i.account_id
                         where i.evento_id = ? order by i.in_attesa, i.creato_il""")
                 .param(eventoId)
                 .query((r, n) -> new Iscritto(r.getString(1), r.getString(2), r.getString(3), r.getInt(4),
-                        r.getBoolean(5), r.getObject(6, OffsetDateTime.class).toInstant()))
+                        r.getBoolean(5), r.getObject(6, OffsetDateTime.class).toInstant(), r.getBoolean(7)))
                 .list();
+    }
+
+    /** Check-in all'ingresso: chi organizza spunta chi è arrivato (o toglie la spunta). */
+    @Transactional
+    public void segnaPresente(long eventoId, String username, boolean presente, long chi, boolean admin) {
+        Evento evento = trova(eventoId, chi, admin, false);
+        if (!admin && chi != evento.organizzatoreId()) {
+            throw ErroreApplicazione.vietato("NON_TUO", "Solo chi organizza l'evento fa il check-in");
+        }
+        int cambiate = db.sql("""
+                        update iscrizione set presente = ? where evento_id = ? and not in_attesa
+                          and account_id = (select id from account where username = ?)""")
+                .params(presente, eventoId, username).update();
+        if (cambiate == 0) {
+            throw ErroreApplicazione.nonTrovato("ISCRIZIONE_NON_TROVATA", "Questa persona non è iscritta all'evento");
+        }
     }
 
     // ── Iscriversi e disdire ──
@@ -161,6 +179,8 @@ public class IscrizioneService {
             if (evento == null) {
                 evento = trova(eventoId, null, true, false);
             }
+            avvisi.notifica(chi.account(), "Si è liberato un posto: ora sei iscritto a «%s»".formatted(evento.titolo()),
+                    "/eventi/" + eventoId);
             email(chi.account(), "Si è liberato un posto: " + evento.titolo(), evento,
                     "si è liberato un posto: ora sei iscritto per %d %s.".formatted(chi.persone(), chi.persone() == 1 ? "persona" : "persone"));
         }

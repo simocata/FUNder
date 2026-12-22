@@ -1,0 +1,44 @@
+.chiCiVa {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.chiCiVa p {
+  margin: 0;
+}
+
+.chiCiVa p span {
+  color: var(--testo-tenue);
+}
+
+.facce {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.facce li + li {
+  margin-left: -10px;
+}
+
+.facce a {
+  display: block;
+  border: 2px solid var(--superficie);
+  border-radius: 50%;
+}
+
+.facce img {
+  display: block;
+  border-radius: 50%;
+}
+
+.nascostoAgliOcchi {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

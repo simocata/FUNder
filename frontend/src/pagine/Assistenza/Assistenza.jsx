@@ -4,9 +4,11 @@ import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
 import Campo from '../../componenti/Campo/Campo.jsx'
 import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
 import styles from '../../componenti/Modulo/Modulo.module.css'
+import { useTitolo } from '../../utilita/useTitolo.js'
 
 // "Scrivici": il messaggio finisce nella dashboard dell'admin, che risponde per email.
 export default function Assistenza() {
+  useTitolo('Assistenza')
   const { utente } = useAutenticazione()
   const [dati, setDati] = useState({ email: utente?.email ?? '', oggetto: '', testo: '' })
   const [errore, setErrore] = useState(null) // { campo, messaggio }

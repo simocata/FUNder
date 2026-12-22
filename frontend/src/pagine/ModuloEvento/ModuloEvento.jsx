@@ -7,9 +7,11 @@ import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
 import Campo from '../../componenti/Campo/Campo.jsx'
 import CampoLuogo from '../../componenti/CampoLuogo/CampoLuogo.jsx'
 import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
+import SchedaEvento from '../../componenti/SchedaEvento/SchedaEvento.jsx'
 import styles from '../../componenti/Modulo/Modulo.module.css'
 import stiliFoto from './ModuloEvento.module.css'
 import { inputDaIso, isoDaInput } from '../../utilita/date.js'
+import { useTitolo } from '../../utilita/useTitolo.js'
 
 // La mappa (e la libreria Leaflet) si scarica solo quando serve
 const Mappa = lazy(() => import('../../componenti/Mappa/Mappa.jsx'))
@@ -17,6 +19,37 @@ const Mappa = lazy(() => import('../../componenti/Mappa/Mappa.jsx'))
 const MAX_CATEGORIE = 3
 const MAX_FOTO = 3
 const MAX_BYTE_FOTO = 5 * 1024 * 1024
+
+// La bozza di un evento nuovo resta in questo browser: chiudendo la pagina per sbaglio non si perde niente
+// (le foto no: sono file, vanno riscelte)
+const CHIAVE_BOZZA = 'funder:bozza-evento'
+
+function leggiBozza() {
+  try {
+    const bozza = JSON.parse(localStorage.getItem(CHIAVE_BOZZA))
+    return bozza && typeof bozza === 'object' && bozza.titolo !== undefined ? { ...vuoto, ...bozza } : null
+  } catch {
+    return null
+  }
+}
+
+function salvaBozza(dati) {
+  try {
+    const qualcosa = dati.titolo || dati.descrizione || dati.luogo || dati.indirizzo || dati.inizio
+    if (qualcosa) localStorage.setItem(CHIAVE_BOZZA, JSON.stringify(dati))
+    else localStorage.removeItem(CHIAVE_BOZZA)
+  } catch {
+    // memoria del browser piena o bloccata: niente bozza
+  }
+}
+
+function cancellaBozza() {
+  try {
+    localStorage.removeItem(CHIAVE_BOZZA)
+  } catch {
+    // niente
+  }
+}
 
 const vuoto = {
   titolo: '',
@@ -42,6 +75,7 @@ export default function ModuloEvento() {
   const { id } = useParams()
   const modifica = id !== undefined
   const { utente } = useAutenticazione()
+  useTitolo(modifica ? 'Modifica evento' : 'Pubblica un evento')
   // "Duplica": /eventi/nuovo?copiaDa=ID parte da un evento già pubblicato (del tutto uguale, tranne la data)
   const [parametri] = useSearchParams()
   const copiaDa = modifica ? null : parametri.get('copiaDa')
@@ -108,7 +142,11 @@ function FormEvento({ id, iniziale, fotoIniziali, fotoDaCopiare = [], copiaDi = 
   const modifica = id !== undefined
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const [dati, setDati] = useState(iniziale)
+  // Un evento nuovo (non una copia) riparte dalla bozza, se c'è
+  const usaBozza = !modifica && !copiaDi
+  const [bozzaRipresa, setBozzaRipresa] = useState(() => usaBozza && leggiBozza() !== null)
+  const [dati, setDati] = useState(() => (usaBozza && leggiBozza()) || iniziale)
+  const [sopra, setSopra] = useState(false) // una foto trascinata sopra la zona delle foto
   const [errore, setErrore] = useState(null) // { campo, messaggio }
   const [posizione, setPosizione] = useState('')
   const [cercando, setCercando] = useState(false)
@@ -157,6 +195,19 @@ function FormEvento({ id, iniziale, fotoIniziali, fotoDaCopiare = [], copiaDi = 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // La bozza si salva da sola mezzo secondo dopo l'ultima modifica
+  useEffect(() => {
+    if (!usaBozza) return
+    const attesa = setTimeout(() => salvaBozza(dati), 500)
+    return () => clearTimeout(attesa)
+  }, [dati, usaBozza])
+
+  function ricomincia() {
+    cancellaBozza()
+    setDati(vuoto)
+    setBozzaRipresa(false)
+  }
+
   // Le anteprime sono indirizzi temporanei del browser: li rilasciamo quando si esce dalla pagina
   useEffect(() => () => anteprime.current.forEach((url) => URL.revokeObjectURL(url)), [])
 
@@ -168,6 +219,7 @@ function FormEvento({ id, iniziale, fotoIniziali, fotoDaCopiare = [], copiaDi = 
         ? api.modificaEvento(id, corpo, nuoveFoto.map((f) => f.file), fotoTenute.map((f) => f.id))
         : api.creaEvento(corpo, nuoveFoto.map((f) => f.file)),
     onSuccess: (evento) => {
+      if (usaBozza) cancellaBozza()
       queryClient.setQueryData(['evento', String(evento.id)], evento)
       queryClient.invalidateQueries({ queryKey: ['eventi'] })
       queryClient.invalidateQueries({ queryKey: ['mieiEventi'] })
@@ -191,7 +243,17 @@ function FormEvento({ id, iniziale, fotoIniziali, fotoDaCopiare = [], copiaDi = 
   function aggiungiFoto(evento) {
     const scelte = Array.from(evento.target.files)
     evento.target.value = '' // si può riscegliere lo stesso file
-    const posti = MAX_FOTO - fotoTenute.length - nuoveFoto.length
+    aggiungiFile(scelte)
+  }
+
+  // Foto trascinate dal computer sulla zona delle foto
+  function lasciaFoto(evento) {
+    evento.preventDefault()
+    setSopra(false)
+    aggiungiFile(Array.from(evento.dataTransfer.files))
+  }
+
+  function aggiungiFile(scelte) {    const posti = MAX_FOTO - fotoTenute.length - nuoveFoto.length
     const valide = []
     let messaggio = null
     for (const file of scelte) {
@@ -306,14 +368,41 @@ function FormEvento({ id, iniziale, fotoIniziali, fotoDaCopiare = [], copiaDi = 
     })
   }
 
+  // L'anteprima: la scheda come la vedranno gli altri nell'elenco, aggiornata mentre si scrive
+  const inizioAnteprima = dati.inizio && !Number.isNaN(new Date(dati.inizio).getTime()) ? new Date(dati.inizio).toISOString() : new Date().toISOString()
+  const anteprima = {
+    id: 0,
+    titolo: dati.titolo.trim() || 'Il titolo del tuo evento',
+    inizio: inizioAnteprima,
+    luogo: dati.luogo.trim() || 'Il luogo',
+    prezzo: dati.prezzo === '' || Number.isNaN(Number(dati.prezzo)) ? 0 : Number(dati.prezzo),
+    categorie: (categorie ?? []).filter((c) => dati.categorie.includes(c.id)),
+    foto: [...fotoTenute, ...nuoveFoto.map((f) => ({ miniatura: f.anteprima }))].slice(0, 1),
+    cuori: 0,
+    ciVanno: 0,
+    postiLimitati: dati.postiLimitati,
+    iscrizioniAperte: false,
+    visibile: true,
+    creatoIl: new Date().toISOString(),
+    distanzaKm: null,
+  }
+
   const erroreGenerale = errore && !errore.campo ? errore.messaggio : null
   // Errori su campi che non hanno una casella propria (es. un codice senza campo) li mostriamo in alto
   const campiConCasella = ['titolo', 'descrizione', 'inizio', 'fine', 'luogo', 'indirizzo', 'latitudine', 'longitudine', 'prezzo', 'linkEsterno', 'categorie', 'foto', 'postiMassimi', 'ripetizioni']
   const erroreAltrove = errore?.campo && !campiConCasella.includes(errore.campo) ? errore.messaggio : null
 
   return (
-    <main className={styles.pagina}>
+    <main className={stiliFoto.pagina}>
       <h1>{modifica ? 'Modifica evento' : 'Pubblica un evento'}</h1>
+      {bozzaRipresa && (
+        <p role="status" className={stiliFoto.bozza}>
+          Abbiamo ripreso la bozza che non avevi ancora pubblicato (le foto vanno scelte di nuovo).{' '}
+          <button type="button" onClick={ricomincia}>
+            Ricomincia da zero
+          </button>
+        </p>
+      )}
       {copiaDi && (
         <p role="status" className={styles.link}>
           Stai copiando «{copiaDi}»: scegli la nuova data e cambia quello che serve.
@@ -324,12 +413,15 @@ function FormEvento({ id, iniziale, fotoIniziali, fotoDaCopiare = [], copiaDi = 
           Per pubblicare devi prima confermare la tua email: apri il link che ti abbiamo scritto.
         </p>
       )}
-      <form ref={modulo} onSubmit={invia} className={styles.modulo} noValidate>
+      <div className={stiliFoto.impaginazione}>
+      <form ref={modulo} onSubmit={invia} className={`${styles.modulo} ${stiliFoto.modulo}`} noValidate>
         {(erroreGenerale || erroreAltrove) && (
           <p role="alert" className={styles.erroreGenerale} tabIndex={-1} data-errore>
             {erroreGenerale || erroreAltrove}
           </p>
         )}
+        <section className={stiliFoto.sezione} aria-labelledby="passo-1">
+        <h2 id="passo-1"><span aria-hidden="true">1</span> Cos’è</h2>
         <Campo etichetta="Titolo" valore={dati.titolo} onChange={cambia('titolo')} errore={erroreDi('titolo')} maxLength={100} required />
         <Campo
           etichetta="Descrizione (facoltativa)"
@@ -339,6 +431,9 @@ function FormEvento({ id, iniziale, fotoIniziali, fotoDaCopiare = [], copiaDi = 
           errore={erroreDi('descrizione')}
           maxLength={2000}
         />
+        </section>
+        <section className={stiliFoto.sezione} aria-labelledby="passo-2">
+        <h2 id="passo-2"><span aria-hidden="true">2</span> Quando</h2>
         <Campo etichetta="Inizio" tipo="datetime-local" valore={dati.inizio} onChange={cambia('inizio')} errore={erroreDi('inizio')} required />
         <Campo
           etichetta="Fine (facoltativa)"
@@ -369,9 +464,12 @@ function FormEvento({ id, iniziale, fotoIniziali, fotoDaCopiare = [], copiaDi = 
             )}
           </fieldset>
         )}
+        </section>
+        <section className={stiliFoto.sezione} aria-labelledby="passo-3">
+        <h2 id="passo-3"><span aria-hidden="true">3</span> Dove</h2>
         <CampoLuogo etichetta="Nome del luogo" valore={dati.luogo} onChange={cambia('luogo')} onScelta={(voce) => scegliLuogo(voce, true)} errore={erroreDi('luogo')} maxLength={100} aiuto="Es. Pub Da Mario" required />
         <CampoLuogo etichetta="Indirizzo" valore={dati.indirizzo} onChange={cambia('indirizzo')} onScelta={(voce) => scegliLuogo(voce, false)} errore={erroreDi('indirizzo')} maxLength={200} aiuto="Es. Via Roma 12, Milano" required />
-        <section aria-label="Posizione sulla mappa">
+        <div aria-label="Posizione sulla mappa" role="group">
           <p className={styles.link}>
             <Pulsante type="button" variante="secondario" onClick={trovaSullaMappa} disabled={cercando}>
               {cercando ? 'Cerco…' : 'Trova sulla mappa'}
@@ -395,7 +493,10 @@ function FormEvento({ id, iniziale, fotoIniziali, fotoDaCopiare = [], copiaDi = 
               {erroreDi('latitudine') || erroreDi('longitudine')}
             </p>
           )}
+        </div>
         </section>
+        <section className={stiliFoto.sezione} aria-labelledby="passo-4">
+        <h2 id="passo-4"><span aria-hidden="true">4</span> Prezzo e partecipazione</h2>
         <Campo etichetta="Prezzo in € (0 se è gratis)" tipo="number" step="0.01" min="0" valore={dati.prezzo} onChange={cambia('prezzo')} errore={erroreDi('prezzo')} required />
         <fieldset>
           <legend>Chi può partecipare</legend>
@@ -429,6 +530,9 @@ function FormEvento({ id, iniziale, fotoIniziali, fotoDaCopiare = [], copiaDi = 
           )}
           {erroreDi('iscrizione') && <p role="alert" className={styles.erroreGenerale}>{erroreDi('iscrizione')}</p>}
         </fieldset>
+        </section>
+        <section className={stiliFoto.sezione} aria-labelledby="passo-5">
+        <h2 id="passo-5"><span aria-hidden="true">5</span> Foto, categorie e link</h2>
         <Campo etichetta="Link (facoltativo)" tipo="url" valore={dati.linkEsterno} onChange={cambia('linkEsterno')} errore={erroreDi('linkEsterno')} maxLength={500} aiuto="Es. https://… per biglietti o informazioni" />
         <fieldset>
           <legend>
@@ -453,7 +557,19 @@ function FormEvento({ id, iniziale, fotoIniziali, fotoDaCopiare = [], copiaDi = 
             ))}
           </ul>
           {fotoTenute.length + nuoveFoto.length < MAX_FOTO && (
-            <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={aggiungiFoto} aria-label="Aggiungi foto" />
+            <label
+              className={`${stiliFoto.zonaFoto} ${sopra ? stiliFoto.sopra : ''}`}
+              onDragOver={(e) => {
+                e.preventDefault()
+                setSopra(true)
+              }}
+              onDragLeave={() => setSopra(false)}
+              onDrop={lasciaFoto}
+            >
+              <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={aggiungiFoto} className={stiliFoto.nascostoAgliOcchi} />
+              <strong>Trascina qui le foto</strong>
+              <span>oppure tocca per sceglierle (JPEG, PNG o WebP)</span>
+            </label>
           )}
           {erroreDi('foto') && (
             <p role="alert" className={styles.erroreGenerale} tabIndex={-1} data-errore>
@@ -461,16 +577,15 @@ function FormEvento({ id, iniziale, fotoIniziali, fotoDaCopiare = [], copiaDi = 
             </p>
           )}
         </fieldset>
-        <p />
         <fieldset>
           <legend>Categorie (da 1 a {MAX_CATEGORIE})</legend>
           {(categorie ?? []).map((c) => {
             const scelta = dati.categorie.includes(c.id)
             const casellaDisattivata = !scelta && dati.categorie.length >= MAX_CATEGORIE
             return (
-              <label key={c.id} style={{ display: 'inline-flex', gap: 6, marginRight: 16, minHeight: 36, alignItems: 'center' }}>
+              <label key={c.id} className={stiliFoto.chip}>
                 <input type="checkbox" checked={scelta} disabled={casellaDisattivata} onChange={() => alternaCategoria(c.id)} />
-                {c.nome}
+                <span>{c.nome}</span>
               </label>
             )
           })}
@@ -480,11 +595,19 @@ function FormEvento({ id, iniziale, fotoIniziali, fotoDaCopiare = [], copiaDi = 
             </p>
           )}
         </fieldset>
-        <p />
+        </section>
         <Pulsante type="submit" disabled={invio.isPending}>
           {invio.isPending ? 'Salvo…' : modifica ? 'Salva le modifiche' : 'Pubblica'}
         </Pulsante>
       </form>
+      <aside className={stiliFoto.anteprimaLive} aria-label="Anteprima">
+        <h2>Anteprima</h2>
+        <p>Così apparirà nell’elenco degli eventi.</p>
+        <ul inert className={stiliFoto.schedaFinta}>
+          <SchedaEvento evento={anteprima} />
+        </ul>
+      </aside>
+      </div>
       <p className={styles.link}>
         <Link to={modifica ? `/eventi/${id}` : '/'}>Annulla</Link>
       </p>

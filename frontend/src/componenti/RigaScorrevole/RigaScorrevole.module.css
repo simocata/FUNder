@@ -1,0 +1,58 @@
+.contenitore {
+  position: relative;
+}
+
+.riga {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: min(280px, 78%);
+  gap: 16px;
+  margin: 12px 0 0;
+  padding: 0 0 12px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.riga > li {
+  scroll-snap-align: start;
+}
+
+.freccia {
+  position: absolute;
+  top: 40%;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0 0 4px;
+  border: 1px solid var(--bordo);
+  border-radius: 50%;
+  background: var(--superficie);
+  color: var(--testo);
+  font-size: 1.8rem;
+  line-height: 1;
+  box-shadow: var(--ombra);
+  cursor: pointer;
+  translate: 0 -50%;
+}
+
+.freccia:hover {
+  border-color: var(--accento);
+}
+
+.sinistra {
+  left: -14px;
+}
+
+.destra {
+  right: -14px;
+}
+
+/* Sul telefono si scorre col dito: le frecce non servono */
+@media (hover: none) {
+  .freccia {
+    display: none;
+  }
+}

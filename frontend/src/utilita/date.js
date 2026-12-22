@@ -91,3 +91,40 @@ export function intervalloDate(dalGiorno, alGiorno) {
   if (al) al.setHours(23, 59, 59, 999)
   return { dal: dal ?? undefined, al: al ?? undefined }
 }
+
+// "5 minuti fa", "ieri", "3 giorni fa": per gli avvisi della campanella
+export function tempoFa(iso, adesso = new Date()) {
+  const secondi = Math.round((adesso - new Date(iso)) / 1000)
+  const rtf = new Intl.RelativeTimeFormat('it-IT', { numeric: 'auto' })
+  if (secondi < 60) return 'adesso'
+  if (secondi < 3600) return rtf.format(-Math.floor(secondi / 60), 'minute')
+  if (secondi < 86400) return rtf.format(-Math.floor(secondi / 3600), 'hour')
+  if (secondi < 30 * 86400) return rtf.format(-Math.floor(secondi / 86400), 'day')
+  return new Intl.DateTimeFormat('it-IT', { day: 'numeric', month: 'long' }).format(new Date(iso))
+}
+
+function inizioGiorno(data) {
+  const d = new Date(data)
+  d.setHours(0, 0, 0, 0)
+  return d
+}
+
+// Il gruppo di un evento nell'elenco della home: "Oggi", "Domani", "Questo weekend",
+// "Questa settimana", "Prossima settimana", poi "Più avanti".
+export function gruppoDelGiorno(iso, adesso = new Date()) {
+  const data = new Date(iso)
+  const oggi = inizioGiorno(adesso)
+  const giorni = Math.round((inizioGiorno(data) - oggi) / 86400000)
+  if (giorni <= 0) return 'Oggi'
+  if (giorni === 1) return 'Domani'
+  // Lunedì = 0 ... domenica = 6
+  const giornoSettimana = (oggi.getDay() + 6) % 7
+  const allaDomenica = 6 - giornoSettimana
+  if (giorni <= allaDomenica) {
+    const giornoEvento = (data.getDay() + 6) % 7
+    return giornoEvento >= 5 ? 'Questo weekend' : 'Questa settimana'
+  }
+  if (giorni <= allaDomenica + 7) return 'Prossima settimana'
+  // Tutto il resto in un'unica riga, così la home non diventa lunghissima
+  return 'Più avanti'
+}

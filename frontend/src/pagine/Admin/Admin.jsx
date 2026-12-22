@@ -10,6 +10,7 @@ import Messaggi from './Messaggi.jsx'
 import Panoramica from './Panoramica.jsx'
 import Segnalazioni from './Segnalazioni.jsx'
 import styles from './Admin.module.css'
+import { useTitolo } from '../../utilita/useTitolo.js'
 
 // Chiave, nome, disegnino (24×24) e, se serve, il numero da mostrare nel pallino
 const SEZIONI = [
@@ -24,6 +25,7 @@ const SEZIONI = [
 // Il pannello dell'amministratore. Per gli altri la pagina "non esiste"
 // (il vero blocco però è nel backend: qui è solo cortesia).
 export default function Admin() {
+  useTitolo('Dashboard admin')
   const { utente } = useAutenticazione()
   return utente?.ruolo === 'ADMIN' ? <Dashboard /> : <NonTrovata />
 }

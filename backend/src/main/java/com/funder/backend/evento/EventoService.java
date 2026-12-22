@@ -9,6 +9,7 @@ import com.funder.backend.comune.Pagina;
 import com.funder.backend.evento.dto.EventoRequest;
 import com.funder.backend.foto.Foto;
 import com.funder.backend.iscrizione.IscrizioneService;
+import com.funder.backend.avvisi.AvvisiService;
 import com.funder.backend.foto.FotoService;
 import com.funder.backend.evento.dto.EventoResponse;
 import java.math.BigDecimal;
@@ -58,6 +59,7 @@ public class EventoService {
     private final FotoService fotoService;
     private final EventoRicercaVicina ricercaVicina;
     private final IscrizioneService iscrizioneService;
+    private final AvvisiService avvisi;
 
     /** L'elenco pubblico con i filtri: visibili e non ancora finiti, i più vicini nel tempo prima. */
     @Transactional(readOnly = true)
@@ -204,6 +206,7 @@ public class EventoService {
             EventoResponse salvato = EventoResponse.da(eventoRepository.save(evento));
             primo = primo == null ? salvato : primo;
         }
+        avvisi.nuovoEvento(primo.id()); // chi segue riceve l'avviso una volta sola, anche per le ripetizioni
         return primo;
     }
 
@@ -228,6 +231,7 @@ public class EventoService {
             throw ErroreApplicazione.datiNonValidi("FOTO_NON_VALIDA", "Una delle foto da tenere non fa parte dell'evento", "foto");
         }
         controllaNumeroFoto(daTenere.size(), nuoveFoto.size());
+        String cambiamento = cambiamento(evento, richiesta);
         applica(evento, richiesta);
         // Più posti: chi era in lista d'attesa e ora ci sta viene iscritto (e avvisato)
         if (evento.isIscrizioniAperte()) {
@@ -247,6 +251,10 @@ public class EventoService {
         fotoService.cancellaDopoCommit(daCancellare);
         aggiungiFoto(evento, fotoService.salva(nuoveFoto));
         evento.setModificatoIl(orologio.instant());
+        if (cambiamento != null) {
+            eventoRepository.flush();
+            avvisi.eventoCambiato(evento.getId(), cambiamento);
+        }
         return EventoResponse.da(evento);
     }
 
@@ -306,6 +314,45 @@ public class EventoService {
         return Pagina.da(eventoRepository.visibiliTra(ids, PageRequest.of(numero, DIMENSIONE_PAGINA)), EventoResponse::da);
     }
 
+    /** Quanti eventi in "I più popolari" e in "Per te". */
+    static final int NUMERO_POPOLARI = 6;
+    static final int NUMERO_PER_TE = 8;
+
+    /** I più apprezzati dei prossimi 7 giorni. */
+    @Transactional(readOnly = true)
+    public List<EventoResponse> popolari() {
+        Instant adesso = orologio.instant();
+        return inOrdine(eventoRepository.idPopolari(adesso, adesso.plus(Duration.ofDays(7)), NUMERO_POPOLARI));
+    }
+
+    /** Eventi delle categorie che piacciono a questa persona (vuoto se non ha ancora salvato niente). */
+    @Transactional(readOnly = true)
+    public List<EventoResponse> perTe(long accountId) {
+        return inOrdine(eventoRepository.idPerTe(accountId, orologio.instant(), NUMERO_PER_TE));
+    }
+
+    /** Gli eventi già passati di un organizzatore (per il profilo). */
+    @Transactional(readOnly = true)
+    public Pagina<EventoResponse> passatiDi(long organizzatoreId, int pagina) {
+        return Pagina.da(eventoRepository.passatiDi(organizzatoreId, orologio.instant(),
+                PageRequest.of(Pagina.numero(pagina), DIMENSIONE_PAGINA)), EventoResponse::da);
+    }
+
+    private List<EventoResponse> inOrdine(List<Long> ids) {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        var perId = eventoRepository.findByIdIn(ids).stream()
+                .collect(Collectors.toMap(Evento::getId, e -> e));
+        return ids.stream().map(perId::get).filter(java.util.Objects::nonNull).map(EventoResponse::da).toList();
+    }
+
+    /** Il proprietario dell'evento (o 404/403): per i messaggi e il check-in. */
+    @Transactional(readOnly = true)
+    public void controllaProprietario(long id, long accountId) {
+        trovaDelProprietario(id, accountId);
+    }
+
     /** Una visita in più alla pagina dell'evento. Chi lo organizza non si conta. */
     @Transactional
     public void visita(long id, Long chiGuarda) {
@@ -314,7 +361,23 @@ public class EventoService {
         }
     }
 
+    /** Cosa cambia per chi ci va (data, ora o luogo); null se niente di importante. */
+    private static String cambiamento(Evento evento, EventoRequest richiesta) {
+        List<String> cose = new ArrayList<>();
+        if (!richiesta.inizio().equals(evento.getInizio())) {
+            cose.add("ora " + AVVISO_QUANDO.format(richiesta.inizio()));
+        }
+        if (!richiesta.luogo().equals(evento.getLuogo()) || !richiesta.indirizzo().equals(evento.getIndirizzo())) {
+            cose.add("ora è a " + richiesta.luogo() + " (" + richiesta.indirizzo() + ")");
+        }
+        return cose.isEmpty() ? null : String.join(", ", cose);
+    }
+
+    private static final java.time.format.DateTimeFormatter AVVISO_QUANDO = java.time.format.DateTimeFormatter
+            .ofPattern("EEEE d MMMM 'alle' HH:mm", java.util.Locale.ITALIAN).withZone(FUSO);
+
     private void elimina(Evento evento) {
+        avvisi.eventoCancellato(evento.getId()); // prima: dopo non si saprebbe più chi era interessato
         List<String> file = evento.getFoto().stream()
                 .flatMap(f -> java.util.stream.Stream.of(f.getPercorso(), f.getPercorsoMiniatura())).toList();
         eventoRepository.delete(evento);

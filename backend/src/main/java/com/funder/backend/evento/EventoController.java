@@ -66,6 +66,16 @@ public class EventoController {
     }
 
     /** In fondo a un evento: altri eventi simili (stesse categorie). */
+    @GetMapping("/api/eventi/popolari")
+    public List<EventoResponse> popolari() {
+        return eventoService.popolari();
+    }
+
+    @GetMapping("/api/me/per-te")
+    public List<EventoResponse> perTe(Authentication autenticazione) {
+        return eventoService.perTe(Long.parseLong(autenticazione.getName()));
+    }
+
     @GetMapping("/api/eventi/{id}/simili")
     public List<EventoResponse> simili(@PathVariable long id) {
         return eventoService.simili(id);

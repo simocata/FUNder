@@ -4,8 +4,10 @@ import * as api from '../../api/auth.js'
 import Campo from '../../componenti/Campo/Campo.jsx'
 import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
 import styles from '../../componenti/Modulo/Modulo.module.css'
+import { useTitolo } from '../../utilita/useTitolo.js'
 
 export default function PasswordDimenticata() {
+  useTitolo('Password dimenticata')
   const [email, setEmail] = useState('')
   const [messaggio, setMessaggio] = useState(null)
   const [errore, setErrore] = useState(null)

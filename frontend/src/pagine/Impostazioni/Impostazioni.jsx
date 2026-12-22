@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import * as api from '../../api/profili.js'
@@ -8,12 +8,16 @@ import SceltaAvatar from '../../componenti/Avatar/SceltaAvatar.jsx'
 import Campo from '../../componenti/Campo/Campo.jsx'
 import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
 import styles from '../../componenti/Modulo/Modulo.module.css'
+import { mostraMessaggio } from '../../utilita/messaggi.js'
+import { useTitolo } from '../../utilita/useTitolo.js'
+import stili from './Impostazioni.module.css'
 
 const MAX_BYTE_FOTO = 2 * 1024 * 1024
 
 // Le impostazioni: foto, profilo pubblico, eliminazione dell'account.
 export default function Impostazioni() {
   const { utente } = useAutenticazione()
+  useTitolo('Impostazioni')
   // Il modulo parte dai dati attuali; "key" lo ricrea se i dati cambiano da fuori
   return <ImpostazioniDi key={utente.id} utente={utente} />
 }
@@ -37,6 +41,11 @@ function ImpostazioniDi({ utente }) {
   const [password, setPassword] = useState('') // chi entra con Google non ha una password: scrive ELIMINA
   const [erroreElimina, setErroreElimina] = useState(null)
   const [eliminando, setEliminando] = useState(false)
+
+  // Arrivando da "Scegli quali email ricevere" (/impostazioni#avvisi) si va dritti a quel punto
+  useEffect(() => {
+    if (window.location.hash) document.getElementById(window.location.hash.slice(1))?.scrollIntoView()
+  }, [])
 
   const cambia = (campo) => (valore) => {
     setDati((d) => ({ ...d, [campo]: valore }))
@@ -204,6 +213,9 @@ function ImpostazioniDi({ utente }) {
         </form>
       </section>
 
+      <Copertina utente={utente} onCambiata={profiloCambiato} />
+      <Avvisi utente={utente} />
+
       <section aria-labelledby="titolo-elimina">
         <h2 id="titolo-elimina">Elimina l’account</h2>
         <details>
@@ -233,5 +245,120 @@ function ImpostazioniDi({ utente }) {
         </details>
       </section>
     </main>
+  )
+}
+
+const MAX_BYTE_COPERTINA = 5 * 1024 * 1024
+
+// La foto larga in cima al profilo pubblico
+function Copertina({ utente, onCambiata }) {
+  const { impostaUtente } = useAutenticazione()
+  const [occupato, setOccupato] = useState(false)
+  const [errore, setErrore] = useState(null)
+
+  async function esegui(azione) {
+    setErrore(null)
+    setOccupato(true)
+    try {
+      impostaUtente(await azione())
+      onCambiata()
+    } catch (e) {
+      setErrore(e.message)
+    } finally {
+      setOccupato(false)
+    }
+  }
+
+  function scegli(evento) {
+    const file = evento.target.files[0]
+    evento.target.value = ''
+    if (!file) return
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) return setErrore('Puoi usare solo foto JPEG, PNG o WebP.')
+    if (file.size > MAX_BYTE_COPERTINA) return setErrore('La copertina può pesare al massimo 5 MB.')
+    esegui(() => api.cambiaCopertina(file))
+  }
+
+  return (
+    <section aria-labelledby="titolo-copertina">
+      <h2 id="titolo-copertina">Copertina del profilo</h2>
+      {utente.copertina ? (
+        <img src={utente.copertina} alt="La tua copertina" className={stili.copertina} />
+      ) : (
+        <p>Una foto larga (meglio orizzontale) in cima al tuo profilo: il tuo locale, il tuo gruppo, il tuo quartiere.</p>
+      )}
+      <input type="file" accept="image/jpeg,image/png,image/webp" onChange={scegli} disabled={occupato} aria-label="Scegli una copertina" />{' '}
+      {utente.copertina && (
+        <Pulsante type="button" variante="secondario" onClick={() => esegui(api.togliCopertina)} disabled={occupato}>
+          Togli la copertina
+        </Pulsante>
+      )}
+      {occupato && <p role="status">Carico…</p>}
+      {errore && (
+        <p role="alert" className={styles.erroreGenerale}>
+          {errore}
+        </p>
+      )}
+    </section>
+  )
+}
+
+const SCELTE = [
+  ['nuoviEventi', 'avvisiNuoviEventi', 'Nuovi eventi dei profili che segui', 'Un’email quando qualcuno che segui pubblica un evento.'],
+  ['promemoria', 'avvisiPromemoria', 'Promemoria il giorno prima', 'Per gli eventi a cui hai messo il cuore o detto «Ci vado».'],
+  ['riepilogo', 'avvisiRiepilogo', 'Il weekend in arrivo', 'Ogni giovedì, i 5 eventi più amati del fine settimana.'],
+]
+
+// Quali email ricevere (nella campanella gli avvisi arrivano comunque) e chi vede che partecipi
+function Avvisi({ utente }) {
+  const { impostaUtente } = useAutenticazione()
+  const [occupato, setOccupato] = useState(false)
+
+  async function cambia(campo, valore) {
+    setOccupato(true)
+    try {
+      impostaUtente(await api.cambiaAvvisi({ [campo]: valore }))
+      mostraMessaggio('Salvato')
+    } catch (e) {
+      mostraMessaggio(e.message)
+    } finally {
+      setOccupato(false)
+    }
+  }
+
+  return (
+    <>
+      <section aria-labelledby="titolo-avvisi" id="avvisi">
+        <h2 id="titolo-avvisi">Email che vuoi ricevere</h2>
+        <p className={stili.tenue}>Gli avvisi nella campanella arrivano sempre; qui scegli quali ricevere anche per email.</p>
+        {!utente.emailVerificata && (
+          <p className={stili.tenue}>Le email partono solo dopo che hai confermato il tuo indirizzo.</p>
+        )}
+        {SCELTE.map(([campo, chiave, titolo, spiega]) => (
+          <label key={campo} className={stili.scelta}>
+            <span>
+              <strong>{titolo}</strong>
+              <small>{spiega}</small>
+            </span>
+            <input type="checkbox" role="switch" checked={utente[chiave]} disabled={occupato} onChange={(e) => cambia(campo, e.target.checked)} />
+          </label>
+        ))}
+      </section>
+      <section aria-labelledby="titolo-privacy">
+        <h2 id="titolo-privacy">Privacy</h2>
+        <label className={stili.scelta}>
+          <span>
+            <strong>Mostra la mia foto tra chi partecipa</strong>
+            <small>Sugli eventi a cui ti iscrivi o dici «Ci vado», gli altri vedono la tua foto e il tuo nome tra «chi ci va». Se è spento, conti solo nel numero.</small>
+          </span>
+          <input
+            type="checkbox"
+            role="switch"
+            checked={utente.mostraPartecipazioni}
+            disabled={occupato}
+            onChange={(e) => cambia('mostraPartecipazioni', e.target.checked)}
+          />
+        </label>
+      </section>
+    </>
   )
 }

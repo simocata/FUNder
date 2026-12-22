@@ -21,3 +21,36 @@
 .cuore[aria-pressed='true'] {
   color: #e0264c;
 }
+
+/* Il "battito" quando si mette il cuore (due nomi uguali così l'animazione riparte a ogni clic) */
+.cuore[data-battito='1'] svg {
+  animation: battito1 0.45s ease-out;
+}
+
+.cuore[data-battito='0'][aria-pressed='true'] svg {
+  animation: battito0 0.45s ease-out;
+}
+
+@keyframes battito1 {
+  30% {
+    transform: scale(1.35);
+  }
+  60% {
+    transform: scale(0.9);
+  }
+}
+
+@keyframes battito0 {
+  30% {
+    transform: scale(1.35);
+  }
+  60% {
+    transform: scale(0.9);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cuore svg {
+    animation: none !important;
+  }
+}

@@ -16,3 +16,18 @@ export const cambiaFoto = (file) => {
 }
 export const togliFoto = () => del('/api/me/foto')
 export const eliminaAccount = (conferma) => del('/api/me', conferma)
+
+export const seguaci = (username) => get(`/api/profili/${encodeURIComponent(username)}/seguaci`)
+export const seguiti = (username) => get(`/api/profili/${encodeURIComponent(username)}/seguiti`)
+export const eventiPassati = (username, pagina = 0) =>
+  get(`/api/profili/${encodeURIComponent(username)}/passati?pagina=${pagina}`)
+
+export const cambiaCopertina = (file) => {
+  const form = new FormData()
+  form.append('foto', file)
+  return put('/api/me/copertina', form)
+}
+export const togliCopertina = () => del('/api/me/copertina')
+
+// Scelte sugli avvisi email: { nuoviEventi, promemoria, riepilogo, mostraPartecipazioni } (solo quelle da cambiare)
+export const cambiaAvvisi = (scelte) => patch('/api/me/avvisi', scelte)

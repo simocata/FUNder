@@ -1,5 +1,6 @@
 package com.funder.backend.profilo.dto;
 
+import java.util.List;
 import com.funder.backend.account.Account;
 
 /**
@@ -16,10 +17,15 @@ public record ProfiloResponse(
         long seguiti,
         Boolean loSeguo,
         boolean sonoIo,
-        boolean verificato) {
+        boolean verificato,
+        String copertina,
+        long eventiPubblicati,
+        List<String> categorie) {
 
-    public static ProfiloResponse da(Account a, long seguaci, long seguiti, Boolean loSeguo, boolean sonoIo) {
+    public static ProfiloResponse da(Account a, long seguaci, long seguiti, Boolean loSeguo, boolean sonoIo,
+                                     long eventiPubblicati, List<String> categorie) {
         return new ProfiloResponse(a.getUsername(), a.getNome(), a.getFoto() == null ? null : "/media/" + a.getFoto(),
-                a.getBio(), a.getLink(), seguaci, seguiti, loSeguo, sonoIo, a.isVerificato());
+                a.getBio(), a.getLink(), seguaci, seguiti, loSeguo, sonoIo, a.isVerificato(),
+                a.getCopertina() == null ? null : "/media/" + a.getCopertina(), eventiPubblicati, categorie);
     }
 }

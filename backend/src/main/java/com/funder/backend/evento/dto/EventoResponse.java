@@ -29,6 +29,8 @@ public record EventoResponse(
         Integer postiMassimi,
         long cuori,
         long visite,
+        long ciVanno,
+        long postiOccupati,
         List<CategoriaResponse> categorie,
         List<FotoResponse> foto,
         OrganizzatoreResponse organizzatore,
@@ -48,6 +50,7 @@ public record EventoResponse(
                 evento.getFine(), evento.getLuogo(), evento.getIndirizzo(), evento.getLatitudine(),
                 evento.getLongitudine(), evento.getPrezzo(), evento.getLinkEsterno(), evento.isVisibile(),
                 evento.isPostiLimitati(), evento.isChiediPartecipazione(), evento.isIscrizioniAperte(), evento.getPostiMassimi(), evento.getCuori(), evento.getVisite(),
+                evento.getCiVanno(), evento.getPostiOccupati(),
                 categorie, evento.getFoto().stream().map(FotoResponse::da).toList(), OrganizzatoreResponse.da(evento.getOrganizzatore()), evento.getCreatoIl(),
                 distanzaKm == null ? null : Math.round(distanzaKm * 10) / 10.0);
     }
