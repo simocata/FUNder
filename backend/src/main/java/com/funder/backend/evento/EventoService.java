@@ -17,6 +17,7 @@ import java.net.URISyntaxException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -40,6 +41,7 @@ public class EventoService {
     /** Quanti puntini al massimo sulla mappa di tutti gli eventi. */
     static final int MAX_PUNTI_MAPPA = 300;
     static final int NUMERO_SIMILI = 4;
+    private static final java.time.ZoneId FUSO = java.time.ZoneId.of("Europe/Rome");
     /** Quanti eventi non ancora finiti può avere una persona alla volta. */
     static final int MAX_EVENTI_ATTIVI = 20;
     static final int MAX_FOTO = 3;
@@ -180,12 +182,28 @@ public class EventoService {
         }
         controllaDate(richiesta);
         controllaLink(richiesta.linkEsterno());
-        controllaLimiteEventi(accountId, adesso);
+        int volte = 1 + richiesta.ripetizioni(); // l'evento e le sue ripetizioni settimanali
+        controllaLimiteEventi(accountId, adesso, volte);
         controllaNumeroFoto(0, nuoveFoto.size());
-        Evento evento = new Evento(account);
-        applica(evento, richiesta);
-        aggiungiFoto(evento, fotoService.salva(nuoveFoto));
-        return EventoResponse.da(eventoRepository.save(evento));
+        ZonedDateTime inizio = richiesta.inizio().atZone(FUSO);
+        if (inizio.plusWeeks(volte - 1).toInstant().isAfter(adesso.plus(MASSIMO_ANTICIPO))) {
+            throw ErroreApplicazione.datiNonValidi("DATA_TROPPO_LONTANA",
+                    "Le ripetizioni arrivano troppo lontano: puoi pubblicare eventi fino a 5 anni prima", "ripetizioni");
+        }
+        EventoResponse primo = null;
+        for (int i = 0; i < volte; i++) {
+            Evento evento = new Evento(account);
+            applica(evento, richiesta);
+            // Una settimana dopo alla stessa ora sul muro (anche se cambia l'ora legale)
+            evento.setInizio(inizio.plusWeeks(i).toInstant());
+            if (richiesta.fine() != null) {
+                evento.setFine(richiesta.fine().atZone(FUSO).plusWeeks(i).toInstant());
+            }
+            aggiungiFoto(evento, fotoService.salva(nuoveFoto)); // ogni evento ha i suoi file: cancellarne uno non tocca gli altri
+            EventoResponse salvato = EventoResponse.da(eventoRepository.save(evento));
+            primo = primo == null ? salvato : primo;
+        }
+        return primo;
     }
 
     @Transactional
@@ -351,7 +369,11 @@ public class EventoService {
     }
 
     private void controllaLimiteEventi(long accountId, Instant adesso) {
-        if (eventoRepository.contaAttivi(accountId, adesso) >= MAX_EVENTI_ATTIVI) {
+        controllaLimiteEventi(accountId, adesso, 1);
+    }
+
+    private void controllaLimiteEventi(long accountId, Instant adesso, int nuovi) {
+        if (eventoRepository.contaAttivi(accountId, adesso) + nuovi > MAX_EVENTI_ATTIVI) {
             throw ErroreApplicazione.conflitto("TROPPI_EVENTI",
                     "Hai già " + MAX_EVENTI_ATTIVI + " eventi in programma: aspetta che finiscano o cancellane qualcuno", null);
         }

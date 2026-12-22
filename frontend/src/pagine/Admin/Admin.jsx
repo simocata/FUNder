@@ -160,6 +160,14 @@ function Utenti() {
     queryFn: () => api.utenti(ricerca, pagina),
     placeholderData: keepPreviousData,
   })
+  const verifica = useMutation({
+    mutationFn: ({ id, verificato }) => api.verifica(id, verificato),
+    onSuccess: () => {
+      setErrore(null)
+      ;['admin', 'profilo', 'eventi', 'eventiProfilo', 'evento'].forEach((k) => queryClient.invalidateQueries({ queryKey: k === 'admin' ? ['admin', 'utenti'] : [k] }))
+    },
+    onError: (e) => setErrore(e.message),
+  })
   const sospendi = useMutation({
     mutationFn: ({ id, sospeso }) => api.sospendi(id, sospeso),
     onSuccess: () => {
@@ -203,11 +211,17 @@ function Utenti() {
               <strong>{u.username ? `@${u.username}` : '(registrazione incompleta)'}</strong>
               {u.ruolo === 'ADMIN' && <span className={styles.etichetta}>Admin</span>}
               {u.sospeso && <span className={styles.etichetta}>Sospeso</span>}
+              {u.verificato && <span className={styles.etichetta}>Verificato</span>}
               <div className={styles.dettaglio}>
                 {u.email}
                 {!u.emailVerificata && ' (email non confermata)'}
               </div>
             </div>
+            {u.ruolo !== 'ADMIN' && u.username && !u.sospeso && (
+              <Pulsante variante="secondario" disabled={verifica.isPending} onClick={() => verifica.mutate({ id: u.id, verificato: !u.verificato })}>
+                {u.verificato ? 'Togli la spunta' : 'Verifica'}
+              </Pulsante>
+            )}
             {u.ruolo !== 'ADMIN' && (
               <Pulsante
                 variante="secondario"

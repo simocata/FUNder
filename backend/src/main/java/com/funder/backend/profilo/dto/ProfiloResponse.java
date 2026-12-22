@@ -15,10 +15,11 @@ public record ProfiloResponse(
         long seguaci,
         long seguiti,
         Boolean loSeguo,
-        boolean sonoIo) {
+        boolean sonoIo,
+        boolean verificato) {
 
     public static ProfiloResponse da(Account a, long seguaci, long seguiti, Boolean loSeguo, boolean sonoIo) {
         return new ProfiloResponse(a.getUsername(), a.getNome(), a.getFoto() == null ? null : "/media/" + a.getFoto(),
-                a.getBio(), a.getLink(), seguaci, seguiti, loSeguo, sonoIo);
+                a.getBio(), a.getLink(), seguaci, seguiti, loSeguo, sonoIo, a.isVerificato());
     }
 }

@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import * as api from '../../api/eventi.js'
 import { cercaLuogo } from '../../api/geocodifica.js'
 import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
@@ -33,6 +33,8 @@ const vuoto = {
   postiLimitati: false,
   partecipazione: 'sondaggio', // nessuna | sondaggio | iscrizione
   postiMassimi: '',
+  ripeti: false,
+  ripetizioni: '4',
 }
 
 // Pubblica un evento nuovo (/eventi/nuovo) oppure modifica uno esistente (/eventi/:id/modifica).
@@ -40,13 +42,17 @@ export default function ModuloEvento() {
   const { id } = useParams()
   const modifica = id !== undefined
   const { utente } = useAutenticazione()
+  // "Duplica": /eventi/nuovo?copiaDa=ID parte da un evento già pubblicato (del tutto uguale, tranne la data)
+  const [parametri] = useSearchParams()
+  const copiaDa = modifica ? null : parametri.get('copiaDa')
 
   const { data: esistente, isPending, error } = useQuery({
-    queryKey: ['evento', id],
-    queryFn: () => api.dettaglioEvento(id),
-    enabled: modifica,
+    queryKey: ['evento', id ?? copiaDa],
+    queryFn: () => api.dettaglioEvento(id ?? copiaDa),
+    enabled: modifica || Boolean(copiaDa),
   })
 
+  if (copiaDa && isPending) return <main className={styles.pagina}>Carico l’evento da copiare…</main>
   if (modifica && isPending) return <main className={styles.pagina}>Carico l’evento…</main>
   if (modifica && (error || esistente.organizzatore.username !== utente.username)) {
     return (
@@ -61,10 +67,12 @@ export default function ModuloEvento() {
   // Il modulo vero e proprio parte già riempito (key: ricomincia da capo se cambia l'evento)
   return (
     <FormEvento
-      key={id ?? 'nuovo'}
+      key={id ?? `nuovo-${copiaDa}`}
       id={id}
-      iniziale={esistente ? daEvento(esistente) : vuoto}
-      fotoIniziali={esistente?.foto ?? []}
+      iniziale={esistente && modifica ? daEvento(esistente) : esistente && !error ? daCopia(esistente) : vuoto}
+      fotoIniziali={modifica ? (esistente?.foto ?? []) : []}
+      fotoDaCopiare={!modifica && esistente && !error ? esistente.foto : []}
+      copiaDi={!modifica && esistente && !error ? esistente.titolo : null}
       utente={utente}
     />
   )
@@ -86,10 +94,17 @@ function daEvento(evento) {
     postiLimitati: evento.postiLimitati,
     partecipazione: evento.iscrizioniAperte ? 'iscrizione' : evento.chiediPartecipazione ? 'sondaggio' : 'nessuna',
     postiMassimi: evento.postiMassimi == null ? '' : String(evento.postiMassimi),
+    ripeti: false,
+    ripetizioni: '4',
   }
 }
 
-function FormEvento({ id, iniziale, fotoIniziali, utente }) {
+// Una copia: tutto uguale, ma la data va scelta di nuovo
+function daCopia(evento) {
+  return { ...daEvento(evento), inizio: '', fine: '' }
+}
+
+function FormEvento({ id, iniziale, fotoIniziali, fotoDaCopiare = [], copiaDi = null, utente }) {
   const modifica = id !== undefined
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -115,6 +130,32 @@ function FormEvento({ id, iniziale, fotoIniziali, utente }) {
   useEffect(() => {
     if (!utente.emailVerificata) queryClient.invalidateQueries({ queryKey: ['io'] })
   }, [utente.emailVerificata, queryClient])
+
+  // Duplicando, anche le foto passano al nuovo evento: le scarichiamo e le trattiamo come foto appena scelte
+  useEffect(() => {
+    let annullato = false
+    Promise.all(
+      fotoDaCopiare.map(async (f) => {
+        const risposta = await fetch(f.url)
+        const blob = await risposta.blob()
+        return new File([blob], `foto-${f.id}.jpg`, { type: blob.type || 'image/jpeg' })
+      }),
+    )
+      .then((file) => {
+        if (annullato) return
+        const nuove = file.map((f) => {
+          const anteprima = URL.createObjectURL(f)
+          anteprime.current.push(anteprima)
+          return { file: f, anteprima }
+        })
+        setNuoveFoto(nuove)
+      })
+      .catch(() => {}) // se non si riesce, si sceglieranno a mano
+    return () => {
+      annullato = true
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   // Le anteprime sono indirizzi temporanei del browser: li rilasciamo quando si esce dalla pagina
   useEffect(() => () => anteprime.current.forEach((url) => URL.revokeObjectURL(url)), [])
@@ -261,17 +302,23 @@ function FormEvento({ id, iniziale, fotoIniziali, utente }) {
       chiediPartecipazione: dati.partecipazione === 'sondaggio',
       iscrizione: dati.partecipazione === 'iscrizione',
       postiMassimi: dati.partecipazione === 'iscrizione' && dati.postiMassimi !== '' ? Number(dati.postiMassimi) : null,
+      ripetizioni: !modifica && dati.ripeti ? Number(dati.ripetizioni) || 0 : 0,
     })
   }
 
   const erroreGenerale = errore && !errore.campo ? errore.messaggio : null
   // Errori su campi che non hanno una casella propria (es. un codice senza campo) li mostriamo in alto
-  const campiConCasella = ['titolo', 'descrizione', 'inizio', 'fine', 'luogo', 'indirizzo', 'latitudine', 'longitudine', 'prezzo', 'linkEsterno', 'categorie', 'foto', 'postiMassimi']
+  const campiConCasella = ['titolo', 'descrizione', 'inizio', 'fine', 'luogo', 'indirizzo', 'latitudine', 'longitudine', 'prezzo', 'linkEsterno', 'categorie', 'foto', 'postiMassimi', 'ripetizioni']
   const erroreAltrove = errore?.campo && !campiConCasella.includes(errore.campo) ? errore.messaggio : null
 
   return (
     <main className={styles.pagina}>
       <h1>{modifica ? 'Modifica evento' : 'Pubblica un evento'}</h1>
+      {copiaDi && (
+        <p role="status" className={styles.link}>
+          Stai copiando «{copiaDi}»: scegli la nuova data e cambia quello che serve.
+        </p>
+      )}
       {!utente.emailVerificata && (
         <p role="alert" className={styles.erroreGenerale}>
           Per pubblicare devi prima confermare la tua email: apri il link che ti abbiamo scritto.
@@ -301,6 +348,27 @@ function FormEvento({ id, iniziale, fotoIniziali, utente }) {
           errore={erroreDi('fine')}
           min={dati.inizio || undefined}
         />
+        {!modifica && (
+          <fieldset>
+            <legend>Si ripete?</legend>
+            <label>
+              <input type="checkbox" checked={dati.ripeti} onChange={(e) => cambia('ripeti')(e.target.checked)} /> Ripeti ogni settimana, alla stessa ora
+            </label>
+            {dati.ripeti && (
+              <Campo
+                etichetta="Quante altre volte?"
+                tipo="number"
+                min="1"
+                max="12"
+                step="1"
+                valore={dati.ripetizioni}
+                onChange={cambia('ripetizioni')}
+                errore={erroreDi('ripetizioni')}
+                aiuto={`Verranno pubblicati ${1 + (Number(dati.ripetizioni) || 0)} eventi in tutto, uno a settimana. Poi ognuno si modifica o si cancella da solo.`}
+              />
+            )}
+          </fieldset>
+        )}
         <CampoLuogo etichetta="Nome del luogo" valore={dati.luogo} onChange={cambia('luogo')} onScelta={(voce) => scegliLuogo(voce, true)} errore={erroreDi('luogo')} maxLength={100} aiuto="Es. Pub Da Mario" required />
         <CampoLuogo etichetta="Indirizzo" valore={dati.indirizzo} onChange={cambia('indirizzo')} onScelta={(voce) => scegliLuogo(voce, false)} errore={erroreDi('indirizzo')} maxLength={200} aiuto="Es. Via Roma 12, Milano" required />
         <section aria-label="Posizione sulla mappa">

@@ -66,6 +66,14 @@ public class AdminService {
         return UtenteAdminResponse.da(account);
     }
 
+    @Transactional
+    public UtenteAdminResponse verifica(long accountId, boolean verificato) {
+        Account account = accountRepository.findById(accountId)
+                .orElseThrow(() -> ErroreApplicazione.nonTrovato("UTENTE_NON_TROVATO", "Questo utente non esiste"));
+        account.setVerificato(verificato);
+        return UtenteAdminResponse.da(account);
+    }
+
     // ── Categorie ──
 
     @Transactional(readOnly = true)

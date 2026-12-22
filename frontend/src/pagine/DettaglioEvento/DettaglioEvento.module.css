@@ -139,13 +139,24 @@
 
 .azioni {
   display: flex;
-  gap: 12px;
-  align-items: center;
+  gap: 8px;
+  align-items: stretch;
   margin-top: 20px;
 }
 
+/* I tre pulsanti restano in fila e si dividono la larghezza, senza uscire dal riquadro */
+.azioni > * {
+  flex: 1 1 0;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 8px;
+  text-align: center;
+}
+
 .modifica {
-  padding: 10px 18px;
+  padding: 10px 8px;
   border-radius: var(--raggio);
   background: var(--accento);
   color: var(--su-accento);

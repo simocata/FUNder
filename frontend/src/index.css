@@ -116,6 +116,11 @@ input[type='checkbox'] {
   accent-color: var(--accento);
 }
 
+/* Un fieldset di suo non si restringe sotto il contenuto: sul telefono faceva uscire il modulo dallo schermo */
+fieldset {
+  min-width: 0;
+}
+
 input[type='file'] {
   font: inherit;
   max-width: 100%;

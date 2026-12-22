@@ -6,6 +6,7 @@ export const cancellaEvento = (id) => del(`/api/admin/eventi/${id}`)
 
 export const utenti = (q, pagina = 0) =>
   get(`/api/admin/utenti?pagina=${pagina}${q ? `&q=${encodeURIComponent(q)}` : ''}`)
+export const verifica = (id, verificato) => patch(`/api/admin/utenti/${id}/verificato`, { verificato })
 export const sospendi = (id, sospeso) => patch(`/api/admin/utenti/${id}/sospensione`, { sospeso })
 
 export const categorie = () => get('/api/admin/categorie')

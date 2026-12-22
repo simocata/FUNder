@@ -5,6 +5,7 @@ import com.funder.backend.admin.dto.CategoriaAdminResponse;
 import com.funder.backend.admin.dto.CategoriaRequest;
 import com.funder.backend.admin.dto.SospensioneRequest;
 import com.funder.backend.admin.dto.UtenteAdminResponse;
+import com.funder.backend.admin.dto.VerificaRequest;
 import com.funder.backend.admin.dto.VisibilitaRequest;
 import com.funder.backend.comune.Pagina;
 import com.funder.backend.evento.EventoService;
@@ -66,6 +67,12 @@ public class AdminController {
     public UtenteAdminResponse sospendi(@PathVariable long id, @Valid @RequestBody SospensioneRequest richiesta,
                                         Authentication autenticazione) {
         return adminService.sospendi(Long.parseLong(autenticazione.getName()), id, richiesta.sospeso());
+    }
+
+    /** Mette o toglie la spunta "organizzatore verificato". */
+    @PatchMapping("/utenti/{id}/verificato")
+    public UtenteAdminResponse verifica(@PathVariable long id, @Valid @RequestBody VerificaRequest richiesta) {
+        return adminService.verifica(id, richiesta.verificato());
     }
 
     @GetMapping("/categorie")
