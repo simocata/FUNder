@@ -161,12 +161,24 @@ export default function Home() {
   const eventi = data?.contenuto ?? []
   // L'elenco a gruppi: "Oggi", "Domani", "Questo weekend", ... (gli eventi arrivano già in ordine di data;
   // cercando "vicino a me" sono in ordine di distanza, e allora niente gruppi)
-  const gruppi = []
+  const perGiorno = []
   for (const evento of eventi) {
     const nome = vicino ? 'Vicino a te' : gruppoDelGiorno(evento.inizio)
-    if (gruppi.at(-1)?.nome !== nome) gruppi.push({ nome, eventi: [] })
-    gruppi.at(-1).eventi.push(evento)
+    if (perGiorno.at(-1)?.nome !== nome) perGiorno.push({ nome, nomi: [nome], eventi: [] })
+    perGiorno.at(-1).eventi.push(evento)
   }
+  // Una riga con 1-2 schede sembra vuota: si unisce alla successiva ("Oggi, domani e questo weekend")
+  const gruppi = []
+  for (const g of perGiorno) {
+    const ultimo = gruppi.at(-1)
+    if (ultimo && ultimo.eventi.length < MINIMO_PER_RIGA) {
+      ultimo.nomi.push(g.nome)
+      ultimo.eventi.push(...g.eventi)
+    } else {
+      gruppi.push({ ...g, nomi: [...g.nomi], eventi: [...g.eventi] })
+    }
+  }
+  for (const g of gruppi) g.nome = unisciNomi(g.nomi)
 
   return (
     <main>
@@ -415,6 +427,16 @@ export default function Home() {
       </div>
     </main>
   )
+}
+
+const MINIMO_PER_RIGA = 3
+
+// ["Oggi", "Domani", "Questo weekend"] → "Oggi, domani e questo weekend"
+function unisciNomi(nomi) {
+  const [primo, ...altri] = nomi
+  if (altri.length === 0) return primo
+  const minuscoli = altri.map((n) => n.charAt(0).toLowerCase() + n.slice(1))
+  return [primo, ...minuscoli.slice(0, -1)].join(', ') + ' e ' + minuscoli.at(-1)
 }
 
 // Una riga di schede che si scorre di lato (sul telefono col dito). Non si vede se è vuota.
