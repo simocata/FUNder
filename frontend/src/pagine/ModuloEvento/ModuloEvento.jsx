@@ -31,6 +31,8 @@ const vuoto = {
   linkEsterno: '',
   categorie: [],
   postiLimitati: false,
+  partecipazione: 'sondaggio', // nessuna | sondaggio | iscrizione
+  postiMassimi: '',
 }
 
 // Pubblica un evento nuovo (/eventi/nuovo) oppure modifica uno esistente (/eventi/:id/modifica).
@@ -82,6 +84,8 @@ function daEvento(evento) {
     linkEsterno: evento.linkEsterno ?? '',
     categorie: evento.categorie.map((c) => c.id),
     postiLimitati: evento.postiLimitati,
+    partecipazione: evento.iscrizioniAperte ? 'iscrizione' : evento.chiediPartecipazione ? 'sondaggio' : 'nessuna',
+    postiMassimi: evento.postiMassimi == null ? '' : String(evento.postiMassimi),
   }
 }
 
@@ -254,12 +258,15 @@ function FormEvento({ id, iniziale, fotoIniziali, utente }) {
       linkEsterno: dati.linkEsterno,
       categorie: dati.categorie,
       postiLimitati: dati.postiLimitati,
+      chiediPartecipazione: dati.partecipazione === 'sondaggio',
+      iscrizione: dati.partecipazione === 'iscrizione',
+      postiMassimi: dati.partecipazione === 'iscrizione' && dati.postiMassimi !== '' ? Number(dati.postiMassimi) : null,
     })
   }
 
   const erroreGenerale = errore && !errore.campo ? errore.messaggio : null
   // Errori su campi che non hanno una casella propria (es. un codice senza campo) li mostriamo in alto
-  const campiConCasella = ['titolo', 'descrizione', 'inizio', 'fine', 'luogo', 'indirizzo', 'latitudine', 'longitudine', 'prezzo', 'linkEsterno', 'categorie', 'foto']
+  const campiConCasella = ['titolo', 'descrizione', 'inizio', 'fine', 'luogo', 'indirizzo', 'latitudine', 'longitudine', 'prezzo', 'linkEsterno', 'categorie', 'foto', 'postiMassimi']
   const erroreAltrove = errore?.campo && !campiConCasella.includes(errore.campo) ? errore.messaggio : null
 
   return (
@@ -333,6 +340,26 @@ function FormEvento({ id, iniziale, fotoIniziali, utente }) {
               {etichetta}
             </label>
           ))}
+        </fieldset>
+        <fieldset>
+          <legend>Chi partecipa</legend>
+          {[
+            ['nessuna', 'Niente'],
+            ['sondaggio', "Sondaggio «Ci vado» (non vincolante)"],
+            ['iscrizione', 'Iscrizione dal sito (senza pagamenti)'],
+          ].map(([valore, etichetta]) => (
+            <label key={valore} style={{ display: 'flex', gap: 8, alignItems: 'center', minHeight: 36 }}>
+              <input type="radio" name="partecipazione" checked={dati.partecipazione === valore} onChange={() => cambia('partecipazione')(valore)} />
+              {etichetta}
+            </label>
+          ))}
+          {dati.partecipazione === 'iscrizione' && (
+            <>
+              <Campo etichetta="Posti massimi (lascia vuoto se sono illimitati)" tipo="number" min="1" max="5000" step="1" valore={dati.postiMassimi} onChange={cambia('postiMassimi')} errore={erroreDi('postiMassimi')} aiuto="Finiti i posti, chi si iscrive va in lista d'attesa. Ti arriva un riepilogo il giorno prima, e dalla dashboard scarichi l'elenco in CSV." />
+              <p className={styles.link}>Chi si iscrive vede che nome ed email del suo account arrivano a te.</p>
+            </>
+          )}
+          {erroreDi('iscrizione') && <p role="alert" className={styles.erroreGenerale}>{erroreDi('iscrizione')}</p>}
         </fieldset>
         <Campo etichetta="Link (facoltativo)" tipo="url" valore={dati.linkEsterno} onChange={cambia('linkEsterno')} errore={erroreDi('linkEsterno')} maxLength={500} aiuto="Es. https://… per biglietti o informazioni" />
         <fieldset>

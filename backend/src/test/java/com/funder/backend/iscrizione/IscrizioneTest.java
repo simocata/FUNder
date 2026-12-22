@@ -1,0 +1,145 @@
+package com.funder.backend.iscrizione;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.funder.backend.PuliziaSessioni;
+import com.funder.backend.account.Account;
+import com.funder.backend.account.AccountRepository;
+import com.funder.backend.email.EmailDaInviare;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@RecordApplicationEvents
+@ExtendWith(PuliziaSessioni.class)
+@Transactional
+class IscrizioneTest {
+
+    @Autowired MockMvc mvc;
+    @Autowired AccountRepository accountRepository;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired IscrizioneService servizio;
+    @Autowired ApplicationEvents eventiRegistrati;
+
+    private Account account(String username, String nome) {
+        Account a = Account.nuovo(username + "@funder.test", "hash", username, LocalDate.of(1990, 1, 1));
+        a.setNome(nome);
+        return accountRepository.saveAndFlush(a);
+    }
+
+    private long evento(long organizzatore, Integer posti, String inizio) {
+        return jdbc.queryForObject("""
+                insert into evento (organizzatore_id, titolo, inizio, luogo, indirizzo, latitudine, longitudine, iscrizioni_aperte, posti_massimi)
+                values (?, 'Laboratorio', %s, 'Sala', 'Via Roma 1', 45.46, 9.19, true, ?) returning id""".formatted(inizio),
+                Long.class, organizzatore, posti);
+    }
+
+    private void iscrivi(Account chi, long evento, int persone) throws Exception {
+        mvc.perform(put("/api/eventi/" + evento + "/iscrizione").with(user(String.valueOf(chi.getId())).roles("UTENTE")).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"persone\":" + persone + "}")).andExpect(status().isNoContent());
+    }
+
+    private void disdici(Account chi, long evento) throws Exception {
+        mvc.perform(delete("/api/eventi/" + evento + "/iscrizione").with(user(String.valueOf(chi.getId())).roles("UTENTE")).with(csrf()))
+                .andExpect(status().isNoContent());
+    }
+
+    private long email() {
+        return eventiRegistrati.stream(EmailDaInviare.class).count();
+    }
+
+    @Test
+    void postiIllimitatiElencoECsv() throws Exception {
+        Account organizza = account("organizza.i", "Org");
+        Account anna = account("anna.i", "=CMD()");
+        Account luca = account("luca.i", "Luca");
+        long id = evento(organizza.getId(), null, "now() + interval '5 days'");
+
+        mvc.perform(put("/api/eventi/" + id + "/iscrizione").with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{\"persone\":1}"))
+                .andExpect(status().isUnauthorized());
+        iscrivi(anna, id, 3);
+        iscrivi(luca, id, 1);
+        iscrivi(luca, id, 2); // cambia il numero di persone, non crea un doppione
+        mvc.perform(put("/api/eventi/" + id + "/iscrizione").with(user(String.valueOf(luca.getId())).roles("UTENTE")).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"persone\":11}")).andExpect(status().isBadRequest());
+        assertThat(email()).isEqualTo(2); // una conferma a testa
+
+        mvc.perform(get("/api/eventi/" + id + "/iscrizione").with(user(String.valueOf(luca.getId())).roles("UTENTE")))
+                .andExpect(jsonPath("$.occupati").value(5)).andExpect(jsonPath("$.mia.persone").value(2))
+                .andExpect(jsonPath("$.mia.inAttesa").value(false)).andExpect(jsonPath("$.iscritti").doesNotExist());
+        mvc.perform(get("/api/eventi/" + id + "/iscrizione").with(user(String.valueOf(organizza.getId())).roles("UTENTE")))
+                .andExpect(jsonPath("$.iscritti.length()").value(2));
+
+        // Il CSV lo scarica solo chi organizza
+        mvc.perform(get("/api/eventi/" + id + "/iscrizioni.csv").with(user(String.valueOf(luca.getId())).roles("UTENTE"))).andExpect(status().isForbidden());
+        String csv = new String(mvc.perform(get("/api/eventi/" + id + "/iscrizioni.csv").with(user(String.valueOf(organizza.getId())).roles("UTENTE")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray(), StandardCharsets.UTF_8);
+        assertThat(csv).startsWith("\uFEFFNome;Username;Email;Persone;Stato;Iscritto il");
+        assertThat(csv).contains("\"anna.i\";\"anna.i@funder.test\";3;Iscritto");
+        assertThat(csv).contains("\"'=CMD()\""); // niente formule in Excel
+    }
+
+    @Test
+    void postiMassimiEListaDAttesa() throws Exception {
+        Account organizza = account("organizza.j", "Org");
+        Account anna = account("anna.j", "Anna");
+        Account luca = account("luca.j", "Luca");
+        Account mario = account("mario.j", "Mario");
+        long id = evento(organizza.getId(), 3, "now() + interval '5 days'");
+
+        iscrivi(anna, id, 2);
+        iscrivi(luca, id, 2); // non ci sta: in attesa
+        iscrivi(mario, id, 1); // ci starebbe, ma non passa avanti a Luca
+        mvc.perform(get("/api/eventi/" + id + "/iscrizione").with(user(String.valueOf(mario.getId())).roles("UTENTE")))
+                .andExpect(jsonPath("$.occupati").value(2)).andExpect(jsonPath("$.inAttesa").value(2))
+                .andExpect(jsonPath("$.mia.inAttesa").value(true)).andExpect(jsonPath("$.mia.posizione").value(2));
+        // Anna non può passare a 4 persone: i posti sono 3
+        mvc.perform(put("/api/eventi/" + id + "/iscrizione").with(user(String.valueOf(anna.getId())).roles("UTENTE")).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"persone\":4}")).andExpect(status().isConflict());
+        long prima = email();
+
+        // Anna disdice: salgono Luca (2) e Mario (1)
+        disdici(anna, id);
+        mvc.perform(get("/api/eventi/" + id + "/iscrizione").with(user(String.valueOf(mario.getId())).roles("UTENTE")))
+                .andExpect(jsonPath("$.occupati").value(3)).andExpect(jsonPath("$.inAttesa").value(0))
+                .andExpect(jsonPath("$.mia.inAttesa").value(false));
+        assertThat(email() - prima).isEqualTo(2);
+    }
+
+    @Test
+    void promemoriaAgliIscrittiERiepilogoAChiOrganizza() throws Exception {
+        Account organizza = account("organizza.k", "Org");
+        Account anna = account("anna.k", "Anna");
+        long vicino = evento(organizza.getId(), null, "now() + interval '10 hours'");
+        long lontano = evento(organizza.getId(), null, "now() + interval '5 days'");
+        iscrivi(anna, vicino, 2);
+        iscrivi(anna, lontano, 1);
+        long prima = email();
+
+        servizio.inviaPromemoria();
+        assertThat(email() - prima).isEqualTo(2); // Anna e chi organizza, solo per l'evento di domani
+        servizio.inviaPromemoria();
+        assertThat(email() - prima).isEqualTo(2); // una volta sola
+        assertThat(eventiRegistrati.stream(EmailDaInviare.class).filter(e -> e.oggetto().startsWith("Riepilogo")).findFirst().orElseThrow().testo())
+                .contains("2 persone in tutto");
+    }
+}

@@ -40,3 +40,13 @@ export const preferiti = (pagina = 0) => get(`/api/me/preferiti?pagina=${pagina}
 export const mettiCuore = (id) => put(`/api/eventi/${id}/preferito`)
 export const togliCuore = (id) => del(`/api/eventi/${id}/preferito`)
 export const contaVisita = (id) => post(`/api/eventi/${id}/visita`)
+
+// "Ci vado": le risposte alla domanda "chi viene?" (risposta: 'SI' | 'FORSE' | 'NO')
+export const partecipazione = (id) => get(`/api/eventi/${id}/partecipazione`)
+export const rispondi = (id, risposta) => put(`/api/eventi/${id}/partecipazione`, { risposta })
+export const ritira = (id) => del(`/api/eventi/${id}/partecipazione`)
+
+// Iscrizione dal sito, con posti e lista d'attesa
+export const iscrizione = (id) => get(`/api/eventi/${id}/iscrizione`)
+export const iscriviti = (id, persone) => put(`/api/eventi/${id}/iscrizione`, { persone })
+export const disdici = (id) => del(`/api/eventi/${id}/iscrizione`)

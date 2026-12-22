@@ -1,7 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { createBrowserRouter, RouterProvider } from 'react-router'
+import { createBrowserRouter, Navigate, RouterProvider } from 'react-router'
 import '@fontsource-variable/figtree'
 import '@fontsource-variable/unbounded'
 import './index.css'
@@ -54,6 +54,7 @@ const router = createBrowserRouter([
           { path: '/eventi/:id/modifica', element: <ModuloEvento /> },
           { path: '/i-miei-eventi', element: <IMieiEventi /> },
           { path: '/preferiti', element: <Preferiti /> },
+          { path: '/statistiche', element: <Navigate to="/i-miei-eventi" replace /> },
           { path: '/impostazioni', element: <Impostazioni /> },
           { path: '/admin', element: <Admin /> },
         ],

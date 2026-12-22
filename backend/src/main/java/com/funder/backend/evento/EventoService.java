@@ -8,6 +8,7 @@ import com.funder.backend.comune.ErroreApplicazione;
 import com.funder.backend.comune.Pagina;
 import com.funder.backend.evento.dto.EventoRequest;
 import com.funder.backend.foto.Foto;
+import com.funder.backend.iscrizione.IscrizioneService;
 import com.funder.backend.foto.FotoService;
 import com.funder.backend.evento.dto.EventoResponse;
 import java.math.BigDecimal;
@@ -51,6 +52,7 @@ public class EventoService {
     private final Clock orologio;
     private final FotoService fotoService;
     private final EventoRicercaVicina ricercaVicina;
+    private final IscrizioneService iscrizioneService;
 
     /** L'elenco pubblico con i filtri: visibili e non ancora finiti, i più vicini nel tempo prima. */
     @Transactional(readOnly = true)
@@ -169,6 +171,11 @@ public class EventoService {
         }
         controllaNumeroFoto(daTenere.size(), nuoveFoto.size());
         applica(evento, richiesta);
+        // Più posti: chi era in lista d'attesa e ora ci sta viene iscritto (e avvisato)
+        if (evento.isIscrizioniAperte()) {
+            eventoRepository.flush();
+            iscrizioneService.promuovi(evento.getId(), evento.getPostiMassimi());
+        }
         // Le foto non tenute si tolgono (i file solo dopo il commit); le nuove si aggiungono in coda
         List<String> daCancellare = new ArrayList<>();
         evento.getFoto().removeIf(f -> {
@@ -373,6 +380,14 @@ public class EventoService {
         evento.setPrezzo(richiesta.prezzo());
         evento.setLinkEsterno(richiesta.linkEsterno());
         evento.setPostiLimitati(richiesta.postiLimitati());
+        if (richiesta.chiediPartecipazione() && richiesta.iscrizione()) {
+            throw ErroreApplicazione.datiNonValidi("SONDAGGIO_O_ISCRIZIONE", "Scegli il sondaggio oppure l'iscrizione, non entrambi", "iscrizione");
+        }
+        evento.setChiediPartecipazione(richiesta.chiediPartecipazione());
+        evento.setIscrizioniAperte(richiesta.iscrizione());
+        evento.setPostiMassimi(richiesta.postiMassimi());
+        // Con un numero di posti, l'evento è "a posti limitati"
+        evento.setPostiLimitati(richiesta.postiLimitati() || richiesta.postiMassimi() != null);
         evento.getCategorie().clear();
         evento.getCategorie().addAll(categorie);
     }
