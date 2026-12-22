@@ -236,3 +236,50 @@
 .filtro:active {
   transform: scale(0.96);
 }
+
+.cercaParola input {
+  width: 100%;
+  max-width: 560px;
+  min-height: 46px;
+  padding: 0 16px;
+  margin-bottom: 8px;
+  border: 1px solid var(--bordo);
+  border-radius: 999px;
+  background: var(--superficie);
+  color: var(--testo);
+  font: inherit;
+}
+
+.selettori input[type='date'] {
+  margin-left: 6px;
+  font-weight: 400;
+}
+
+.vista {
+  display: inline-flex;
+  margin-left: auto;
+  border: 1px solid var(--bordo);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.vista button {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  background: none;
+  color: var(--testo);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.vista button[aria-pressed='true'] {
+  background: var(--accento);
+  color: var(--su-accento);
+}
+
+.contaPunti {
+  margin: 12px 0 0;
+  color: var(--testo-tenue);
+}

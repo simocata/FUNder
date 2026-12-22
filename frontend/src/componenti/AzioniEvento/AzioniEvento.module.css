@@ -1,0 +1,64 @@
+.azioni {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.menu {
+  border: 1px solid var(--bordo);
+  border-radius: var(--raggio);
+}
+
+.menu summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.menu summary:hover {
+  color: var(--accento);
+}
+
+.menu ul {
+  display: grid;
+  gap: 2px;
+  padding: 0 6px 6px;
+  margin: 0;
+  list-style: none;
+}
+
+.menu a,
+.voce {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--testo);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.menu a:hover,
+.voce:hover {
+  background: var(--accento-tenue);
+}
+
+.copiato {
+  margin: 0;
+  padding: 0 14px 10px;
+  color: var(--accento);
+  font-size: 0.88rem;
+}
+
+.copiato:empty {
+  display: none;
+}

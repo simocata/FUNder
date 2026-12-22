@@ -80,3 +80,14 @@ export function intervalloQuando(scelta, adesso = new Date()) {
   }
   return {}
 }
+
+// "Scegli le date": due giorni (testi tipo "2026-12-24" del campo <input type="date">), nell'ora di chi guarda.
+// Dal = dall'inizio del primo giorno; al = fino alla fine dell'ultimo (se manca, vale il primo giorno).
+export function intervalloDate(dalGiorno, alGiorno) {
+  const inizio = (giorno) => (giorno ? new Date(`${giorno}T00:00:00`) : null)
+  const dal = inizio(dalGiorno)
+  const ultimo = inizio(alGiorno || dalGiorno)
+  const al = ultimo ? new Date(ultimo.getTime()) : null
+  if (al) al.setHours(23, 59, 59, 999)
+  return { dal: dal ?? undefined, al: al ?? undefined }
+}

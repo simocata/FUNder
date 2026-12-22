@@ -25,9 +25,10 @@ final class EventoRicerca {
      * @param prezzoMax  prezzo massimo (0 = solo gratis)
      * @param dal        l'evento deve finire dopo questo momento
      * @param al         l'evento deve iniziare prima di questo momento
+     * @param parola     già pronta per il "like" (vedi {@link #perLike}): titolo, luogo, indirizzo o descrizione la contengono
      */
     static Specification<Evento> visibiliERecenti(List<String> categorie, BigDecimal prezzoMax,
-                                                  Instant dal, Instant al, Instant adesso) {
+                                                  Instant dal, Instant al, String parola, Instant adesso) {
         return (evento, query, cb) -> {
             query.distinct(true); // con più categorie lo stesso evento non deve comparire due volte
             List<Predicate> filtri = new ArrayList<>();
@@ -47,8 +48,25 @@ final class EventoRicerca {
             if (al != null) {
                 filtri.add(cb.lessThanOrEqualTo(evento.get("inizio"), al));
             }
+            if (parola != null) {
+                filtri.add(cb.or(
+                        cb.like(cb.lower(evento.get("titolo")), parola, '\\'),
+                        cb.like(cb.lower(evento.get("luogo")), parola, '\\'),
+                        cb.like(cb.lower(evento.get("indirizzo")), parola, '\\'),
+                        cb.like(cb.lower(cb.coalesce(evento.<String>get("descrizione"), "")), parola, '\\')));
+            }
             return cb.and(filtri.toArray(Predicate[]::new));
         };
+    }
+
+    /** La parola cercata pronta per il "like": niente spazi ai lati, minuscola, con % e _ resi innocui. Vuota = nessun filtro (null). */
+    static String perLike(String scritto) {
+        if (scritto == null || scritto.isBlank()) {
+            return null;
+        }
+        String pulita = scritto.strip().toLowerCase(java.util.Locale.ROOT);
+        pulita = pulita.length() > 100 ? pulita.substring(0, 100) : pulita;
+        return "%" + pulita.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
     }
 
     /** Gli eventi in programma (visibili, non finiti) di certi organizzatori: profili e "dai profili che segui". */
