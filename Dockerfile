@@ -12,7 +12,7 @@ COPY frontend/ ./
 RUN npm run build
 
 # ── 2. Costruisce il backend, con il sito dentro (src/main/resources/static) ──
-FROM eclipse-temurin:21-jdk AS backend
+FROM eclipse-temurin:25-jdk AS backend
 WORKDIR /backend
 COPY backend/mvnw backend/pom.xml ./
 COPY backend/.mvn .mvn
@@ -22,7 +22,7 @@ COPY --from=sito /sito/dist src/main/resources/static
 RUN ./mvnw -B -q package -DskipTests && cp target/backend-*.jar app.jar
 
 # ── 3. La scatola finale: solo Java (niente strumenti di costruzione) ──
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:25-jre
 # Un utente senza privilegi: se qualcuno trovasse un buco, non sarebbe "root"
 RUN groupadd --system funder && useradd --system --gid funder --home /app funder \
     && mkdir -p /data/media && chown -R funder:funder /data
