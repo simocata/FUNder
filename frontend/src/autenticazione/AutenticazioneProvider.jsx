@@ -24,33 +24,54 @@ export default function AutenticazioneProvider({ children }) {
     return () => window.removeEventListener(SESSIONE_FINITA, finita)
   }, [queryClient])
 
+  // Svuota la memoria delle risposte (niente dati dell'account di prima), ma NON le chiamate
+  // "usa e getta" (meta.unaVolta): rifarle darebbe un errore.
+  const dimenticaRisposte = () =>
+    queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== 'io' && !q.meta?.unaVolta })
+
   const accedi = useMutation({
-    mutationFn: ({ identificativo, password }) => api.accedi(identificativo, password),
-    onSuccess: (utente) => queryClient.setQueryData(CHIAVE, utente),
+    mutationFn: ({ identificativo, password, aggiungi }) => api.accedi(identificativo, password, aggiungi),
+    onSuccess: (utente, { aggiungi }) => {
+      if (aggiungi) dimenticaRisposte()
+      queryClient.setQueryData(CHIAVE, utente)
+    },
   })
 
   // Dopo "Continua con Google" il backend risponde con i dati dell'account (anche se incompleto)
   const accediConGoogle = useMutation({
-    mutationFn: api.accediConGoogle,
-    onSuccess: (utente) => queryClient.setQueryData(CHIAVE, utente),
+    mutationFn: ({ credenziale, aggiungi }) => api.accediConGoogle(credenziale, aggiungi),
+    onSuccess: (utente, { aggiungi }) => {
+      if (aggiungi) dimenticaRisposte()
+      queryClient.setQueryData(CHIAVE, utente)
+    },
   })
 
   const esci = useMutation({
     mutationFn: api.esci,
     onSuccess: () => {
       queryClient.setQueryData(CHIAVE, null)
-      // Svuota la memoria delle risposte (niente dati privati rimasti dopo il logout),
-      // ma NON le chiamate "usa e getta" (meta.unaVolta): rifarle darebbe un errore.
-      queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== 'io' && !q.meta?.unaVolta })
+      dimenticaRisposte() // niente dati privati rimasti dopo il logout
     },
   })
 
   const valore = {
     utente: data ?? null,
     caricamento: isPending,
-    accedi: (identificativo, password) => accedi.mutateAsync({ identificativo, password }),
-    accediConGoogle: accediConGoogle.mutateAsync, // sempre la stessa funzione: il pulsante Google non si ridisegna
-    esci: () => esci.mutateAsync(),
+    accedi: (identificativo, password, { aggiungi = false } = {}) =>
+      accedi.mutateAsync({ identificativo, password, aggiungi }),
+    // { credenziale, aggiungi }. Sempre la stessa funzione: il pulsante Google non si ridisegna
+    accediConGoogle: accediConGoogle.mutateAsync,
+    esci: () => esci.mutateAsync(), // esce da TUTTI gli account di questo browser
+    // Cambio account: il sito si ricarica da zero, così non resta niente dell'account di prima
+    cambiaAccount: async (id) => {
+      await api.cambiaAccount(id)
+      window.location.assign('/')
+    },
+    // Esce solo dall'account attivo: si passa al prossimo collegato (o si esce del tutto)
+    esciDaQuesto: async () => {
+      await api.esciDaQuesto()
+      window.location.assign('/')
+    },
     // Dopo la verifica dell'email o un cambio di dati: richiede di nuovo "chi sono?"
     aggiorna: () => queryClient.invalidateQueries({ queryKey: CHIAVE }),
     // Dopo aver modificato il proprio profilo il backend rimanda i dati nuovi: li mettiamo subito al posto dei vecchi

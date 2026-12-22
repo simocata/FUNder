@@ -11,7 +11,9 @@ export async function chiSono() {
 }
 
 export const registrati = (dati) => post('/api/auth/registrazione', dati)
-export const accedi = (identificativo, password) => post('/api/auth/login', { identificativo, password })
+// aggiungi=true: «Aggiungi un account» (il browser ricorda anche gli account già entrati)
+export const accedi = (identificativo, password, aggiungi = false) =>
+  post('/api/auth/login', { identificativo, password, aggiungi })
 export const esci = () => post('/api/auth/logout')
 export const usernameDisponibile = (username) =>
   get('/api/auth/username-disponibile?username=' + encodeURIComponent(username))
@@ -23,5 +25,11 @@ export const reimpostaPassword = (token, nuovaPassword) =>
 
 // Accesso con Google: la configurazione dice se c'è (clientId è null se è spento)
 export const configGoogle = () => get('/api/auth/google/config')
-export const accediConGoogle = (credenziale) => post('/api/auth/google', { credenziale })
+export const accediConGoogle = (credenziale, aggiungi = false) => post('/api/auth/google', { credenziale, aggiungi })
 export const completaRegistrazione = (dati) => post('/api/me/completa-registrazione', dati)
+
+// Cambio account stile Instagram (al massimo 5 account per browser)
+export const accountCollegati = () => get('/api/me/account-collegati')
+export const cambiaAccount = (id) => post('/api/me/account-collegati/cambia', { id })
+// Esce solo dall'account attivo: risponde con l'account a cui si passa, o null se non ne restano altri
+export const esciDaQuesto = () => post('/api/me/account-collegati/esci')

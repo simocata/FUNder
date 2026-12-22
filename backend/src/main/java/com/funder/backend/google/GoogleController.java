@@ -1,8 +1,8 @@
 package com.funder.backend.google;
 
 import com.funder.backend.account.Account;
+import com.funder.backend.account.AccountCollegatiService;
 import com.funder.backend.account.dto.MioAccountResponse;
-import com.funder.backend.sicurezza.GestoreSessione;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -22,7 +22,7 @@ public class GoogleController {
 
     private final GoogleService googleService;
     private final VerificatoreGoogle verificatore;
-    private final GestoreSessione gestoreSessione;
+    private final AccountCollegatiService accountCollegati;
 
     /** Il sito chiede: "c'è l'accesso con Google?" (clientId è null se è spento). Un ID cliente non è un segreto. */
     @GetMapping("/config")
@@ -34,7 +34,7 @@ public class GoogleController {
     public MioAccountResponse accedi(@Valid @RequestBody GoogleRequest richiesta, HttpServletRequest http,
                                      HttpServletResponse risposta) {
         Account account = googleService.accedi(richiesta.credenziale());
-        gestoreSessione.avvia(account.getId(), account.permesso(), http, risposta);
+        accountCollegati.accedi(account, Boolean.TRUE.equals(richiesta.aggiungi()), http, risposta);
         return MioAccountResponse.da(account);
     }
 
@@ -44,6 +44,7 @@ public class GoogleController {
     public record GoogleRequest(
             @NotBlank(message = "Manca il codice di Google")
             @Size(max = 4096, message = "Il codice di Google è troppo lungo")
-            String credenziale) {
+            String credenziale,
+            Boolean aggiungi) {
     }
 }

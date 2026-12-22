@@ -67,7 +67,8 @@ docker run --rm -p 8081:8080 -e DATABASE_URL=jdbc:postgresql://host.docker.inter
 - [ ] Privacy e Termini scritti davvero (oggi sono pagine "in preparazione")
 - [ ] Dominio con SPF, DKIM e DMARC; prova di una email di conferma vera
 - [ ] Backup automatici del database e del disco delle foto, e una prova di ripristino
-- [ ] Su GitHub: `main` protetto (solo PR con i controlli verdi), avvisi Dependabot accesi
+- [ ] Su GitHub: `main` protetto (solo PR con i controlli verdi)
+- [ ] Prima di andare online, e poi ogni tanto: `npm audit` nella cartella `frontend` per controllare le librerie (Dependabot è stato tolto a dicembre 2026)
 - [ ] Password dell'admin lunga e unica
 - [ ] Un controllo "il sito è acceso?" su `/actuator/health` (es. UptimeRobot) e la raccolta errori (es. Sentry)
 - [ ] Un filtro davanti al sito con limite di richieste (es. Cloudflare)

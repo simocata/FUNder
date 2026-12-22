@@ -7,6 +7,8 @@ import { cercaLuogo, cittaDi } from '../../api/geocodifica.js'
 import * as apiProfili from '../../api/profili.js'
 import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
 import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
+import { MenuLuoghi } from '../../componenti/CampoLuogo/MenuLuoghi.jsx'
+import { useMenuLuoghi } from '../../componenti/CampoLuogo/useMenuLuoghi.js'
 import RigaScorrevole from '../../componenti/RigaScorrevole/RigaScorrevole.jsx'
 import Vetrina from '../../componenti/Vetrina/Vetrina.jsx'
 import { gruppoDelGiorno, intervalloDate, intervalloQuando } from '../../utilita/date.js'
@@ -98,7 +100,18 @@ export default function Home() {
     setPagina(0)
   }
 
+  // Porta ai risultati DOPO che la pagina si è ridisegnata (con un filtro le righe speciali spariscono
+  // e i risultati salgono: scorrendo subito si finirebbe troppo in basso)
+  const vaiAiRisultati = () =>
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() =>
+        document.getElementById('risultati')?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+      ),
+    )
+
   function usaLaMiaPosizione() {
+    setCitta('')
+    setParolaCercata(parola.trim())
     if (!navigator.geolocation) {
       setMessaggioPosizione('Il tuo browser non sa dirci dove sei: scrivi una città.')
       return
@@ -109,21 +122,33 @@ export default function Home() {
         const { latitude: lat, longitude: lng } = p.coords
         cambia(setVicino)({ lat, lng, etichetta: 'la tua posizione' })
         setMessaggioPosizione('')
+        vaiAiRisultati()
         // Appena si sa il nome della città prende il posto di "la tua posizione"; se non si sa, pazienza
         cittaDi(lat, lng)
           .then(({ nome }) => setVicino((v) => (v?.lat === lat && v?.lng === lng ? { ...v, etichetta: nome } : v)))
           .catch(() => {})
       },
-      () => setMessaggioPosizione('Non riesco a leggere la tua posizione: scrivi una città qui sotto.'),
+      () => setMessaggioPosizione('Non riesco a leggere la tua posizione: scrivi una città.'),
     )
   }
+
+  // Un luogo scelto dal menu del campo «Dove»: si cerca subito lì, senza premere la lente
+  function scegliLuogo(voce) {
+    setParolaCercata(parola.trim())
+    setMessaggioPosizione('')
+    cambia(setVicino)({ lat: voce.latitudine, lng: voce.longitudine, etichetta: voce.nome || voce.indirizzo })
+    setCitta('')
+    vaiAiRisultati()
+  }
+
+  const dove = useMenuLuoghi({ valore: citta, onScelta: scegliLuogo, onPosizione: usaLaMiaPosizione, apriAlClic: true })
 
   // Il pulsante con la lente: cerca subito la parola e, se c'è, la città; poi porta ai risultati
   async function cerca(evento) {
     evento.preventDefault()
+    dove.chiudi()
     setParolaCercata(parola.trim())
     setPagina(0)
-    const vaiAiRisultati = () => document.getElementById('risultati')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     if (citta.trim().length < 3) {
       vaiAiRisultati()
       return
@@ -217,17 +242,37 @@ export default function Home() {
                     maxLength={100}
                   />
                 </label>
-                <label className={styles.campoDove}>
-                  <span className={styles.etichettaBarra}>Dove</span>
-                  <input
-                    type="text"
-                    value={citta}
-                    onChange={(e) => setCitta(e.target.value)}
-                    placeholder="Una città"
-                    enterKeyHint="search"
-                    maxLength={100}
-                  />
-                </label>
+                <div className={styles.campoDove}>
+                  <label>
+                    <span className={styles.etichettaBarra}>Dove</span>
+                    <input
+                      type="text"
+                      {...dove.casella}
+                      value={citta}
+                      onChange={(e) => {
+                        dove.scritto()
+                        setCitta(e.target.value)
+                      }}
+                      placeholder="Città o indirizzo"
+                      enterKeyHint="search"
+                      maxLength={100}
+                    />
+                  </label>
+                  {citta && (
+                    <button
+                      type="button"
+                      className={styles.svuota}
+                      aria-label="Svuota il campo Dove"
+                      onClick={() => setCitta('')}
+                    >
+                      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="9" />
+                        <path d="m9 9 6 6m0-6-6 6" />
+                      </svg>
+                    </button>
+                  )}
+                  <MenuLuoghi {...dove.menu} className={styles.menuDove} />
+                </div>
                 <button
                   type="submit"
                   className={styles.lente}
@@ -241,9 +286,6 @@ export default function Home() {
                   </svg>
                 </button>
               </div>
-              <Pulsante type="button" variante="secondario" onClick={usaLaMiaPosizione}>
-                Vicino a me
-              </Pulsante>
             </form>
           )}
           {messaggioPosizione && <p role="status">{messaggioPosizione}</p>}

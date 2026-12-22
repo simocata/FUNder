@@ -11,7 +11,7 @@ import styles from './Layout.module.css'
 
 // La cornice di tutte le pagine: intestazione con il logo e i pulsanti di accesso.
 export default function Layout() {
-  const { utente, caricamento, esci } = useAutenticazione()
+  const { utente, caricamento, esci, esciDaQuesto, cambiaAccount } = useAutenticazione()
   const { pathname } = useLocation()
   // Chi è entrato con Google deve prima finire la registrazione (privacy e termini restano leggibili)
   const incompleto = Boolean(utente) && !utente.registrazioneCompletata
@@ -31,7 +31,8 @@ export default function Layout() {
             <InterruttoreTema />
           </span>
           {caricamento ? null : incompleto ? (
-            <Pulsante variante="secondario" onClick={() => esci()}>
+            // Esce solo da questo account: se ce n'era un altro collegato, si torna a quello
+            <Pulsante variante="secondario" onClick={() => esciDaQuesto()}>
               Esci
             </Pulsante>
           ) : utente ? (
@@ -41,7 +42,12 @@ export default function Layout() {
                 <span className={styles.testoPubblica}>Pubblica</span>
               </Link>
               <Campanella />
-              <MenuAccount utente={utente} onEsci={() => esci()} />
+              <MenuAccount
+                utente={utente}
+                onEsci={() => esci()}
+                onEsciDaQuesto={() => esciDaQuesto()}
+                onCambiaAccount={cambiaAccount}
+              />
             </>
           ) : (
             <>

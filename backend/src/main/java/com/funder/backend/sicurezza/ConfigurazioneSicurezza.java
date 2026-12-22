@@ -47,7 +47,7 @@ public class ConfigurazioneSicurezza {
                 // "Dai profili che segui" è personale: va prima della regola pubblica qui sotto
                 .requestMatchers(HttpMethod.GET, "/api/eventi/seguiti").hasAnyRole("UTENTE", "ADMIN")
                 // Elenco e dettaglio degli eventi e delle categorie: pubblici (leggere non serve il login)
-                .requestMatchers(HttpMethod.GET, "/api/categorie", "/api/eventi", "/api/eventi/mappa", "/api/eventi/{id}", "/api/eventi/{id}/simili", "/condividi/{id}", "/api/eventi/{id}/partecipazione", "/api/eventi/{id}/chi-ci-va", "/api/profili/{username}/seguaci", "/api/profili/{username}/seguiti", "/api/profili/{username}/passati", "/api/eventi/{id}/iscrizione", "/api/geocodifica", "/api/geocodifica/citta", "/api/profili/{username}", "/api/profili/{username}/eventi",
+                .requestMatchers(HttpMethod.GET, "/api/categorie", "/api/eventi", "/api/eventi/mappa", "/api/eventi/{id}", "/api/eventi/{id}/simili", "/condividi/{id}", "/api/eventi/{id}/partecipazione", "/api/eventi/{id}/chi-ci-va", "/api/profili/{username}/seguaci", "/api/profili/{username}/seguiti", "/api/profili/{username}/passati", "/api/eventi/{id}/iscrizione", "/api/geocodifica", "/api/geocodifica/citta", "/api/geocodifica/suggerimenti", "/api/profili/{username}", "/api/profili/{username}/eventi",
                         "/media/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/eventi/{id}/visita", "/api/assistenza").permitAll()
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
@@ -59,6 +59,8 @@ public class ConfigurazioneSicurezza {
                 .requestMatchers(HttpMethod.GET, "/api/me").authenticated()
                 .requestMatchers(HttpMethod.POST, "/api/me/completa-registrazione").authenticated()
                 .requestMatchers(HttpMethod.DELETE, "/api/me").authenticated()
+                // Cambio account: anche chi non ha ancora finito la registrazione con Google può tornare a un altro account
+                .requestMatchers("/api/me/account-collegati", "/api/me/account-collegati/**").authenticated()
                 .anyRequest().hasAnyRole("UTENTE", "ADMIN"))
 
             // Protezione CSRF con cookie XSRF-TOKEN (vedi SpaCsrfTokenRequestHandler)

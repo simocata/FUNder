@@ -12,6 +12,9 @@ import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.session.FindByIndexNameSessionRepository;
 import org.springframework.session.Session;
 import org.springframework.stereotype.Component;
@@ -30,7 +33,12 @@ public class GestoreSessione {
     /** Il registro dei gettoni nel database (Spring Session JDBC), consultabile per nome utente. */
     private final FindByIndexNameSessionRepository<? extends Session> registro;
 
+    private final JdbcClient db;
+
     private final SecurityContextRepository repository = new HttpSessionSecurityContextRepository();
+
+    /** Nella sessione: gli account con cui questo browser ha fatto login (id → versione_sessione), in ordine. */
+    static final String ACCOUNT_COLLEGATI = "funder.accountCollegati";
 
     /** Da chiamare DOPO aver controllato la password. */
     public void avvia(long accountId, String ruolo, HttpServletRequest richiesta, HttpServletResponse risposta) {
@@ -65,8 +73,50 @@ public class GestoreSessione {
     /**
      * Chiude TUTTE le sessioni di un account, su qualsiasi dispositivo
      * (cambio password, sospensione, eliminazione dell'account).
+     * Fa salire anche la versione_sessione: nei browser dove l'account era solo "ricordato"
+     * (cambio account), non ci si potrà più passare senza rifare il login.
      */
     public void chiudiTutte(long accountId) {
+        db.sql("update account set versione_sessione = versione_sessione + 1 where id = ?")
+                .param(accountId).update();
         registro.findByPrincipalName(String.valueOf(accountId)).keySet().forEach(registro::deleteById);
+    }
+
+    /**
+     * Gli account ricordati da questa sessione (id → versione_sessione), compreso quello attivo.
+     * Vuoto se nessuno ha fatto login. Le sessioni nate prima del cambio account non hanno l'elenco:
+     * c'è solo l'account attivo, che è valido (lo controlla ControlloSessione a ogni richiesta).
+     */
+    public Map<Long, Integer> collegati(HttpServletRequest richiesta) {
+        Map<Long, Integer> collegati = new LinkedHashMap<>();
+        HttpSession sessione = richiesta.getSession(false);
+        if (sessione != null && sessione.getAttribute(ACCOUNT_COLLEGATI) instanceof Map<?, ?> salvati) {
+            salvati.forEach((id, versione) -> collegati.put((Long) id, (Integer) versione));
+        }
+        Long attivo = attivo();
+        if (attivo != null && !collegati.containsKey(attivo)) {
+            db.sql("select versione_sessione from account where id = ?").param(attivo)
+                    .query(Integer.class).optional()
+                    .ifPresent(versione -> collegati.put(attivo, versione));
+        }
+        return collegati;
+    }
+
+    /** Salva l'elenco degli account ricordati (la sessione deve esistere: si chiama dopo avvia). */
+    public void salvaCollegati(HttpServletRequest richiesta, Map<Long, Integer> collegati) {
+        richiesta.getSession().setAttribute(ACCOUNT_COLLEGATI, new LinkedHashMap<>(collegati));
+    }
+
+    /** L'id dell'account attivo in questa richiesta, o null se non c'è login. */
+    public static Long attivo() {
+        Authentication autenticazione = SecurityContextHolder.getContext().getAuthentication();
+        if (autenticazione == null || !autenticazione.isAuthenticated()) {
+            return null;
+        }
+        try {
+            return Long.parseLong(autenticazione.getName());
+        } catch (NumberFormatException e) {
+            return null; // anonimo
+        }
     }
 }

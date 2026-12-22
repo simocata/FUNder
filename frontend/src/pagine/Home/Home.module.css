@@ -173,8 +173,63 @@
 }
 
 .campoDove {
+  position: relative; /* il menu dei luoghi si apre sotto questo campo */
   flex: 1 1 0;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
   border-left: 1px solid #ddd6e6;
+}
+
+.campoDove label {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.svuota {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: #5b4a6b;
+  cursor: pointer;
+}
+
+.svuota:hover {
+  background: #f1ecf6;
+}
+
+/* Il menu dei luoghi: bianco come la barra, largo almeno quanto basta per leggere gli indirizzi */
+.campoDove .menuDove {
+  top: calc(100% + 8px);
+  left: -1px;
+  right: auto;
+  width: max(100%, 380px);
+  max-width: calc(100vw - 32px);
+  background: #fff;
+  color: #17123a;
+  border-color: #ddd6e6;
+}
+
+.campoDove .menuDove li:hover,
+.campoDove .menuDove li[aria-selected='true'] {
+  background: #f1ecf6;
+}
+
+.campoDove .menuDove li span {
+  color: #5b4a6b;
+}
+
+.campoDove .menuDove li[class*='posizione'] strong,
+.campoDove .menuDove li[class*='posizione'] span {
+  color: var(--accento);
 }
 
 .etichettaBarra {

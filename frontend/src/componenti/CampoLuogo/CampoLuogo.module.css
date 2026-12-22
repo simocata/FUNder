@@ -46,3 +46,38 @@
   color: var(--testo-tenue);
   text-align: right;
 }
+
+/* Icona (freccetta o puntina) a sinistra di ogni voce, come nei menu delle app di mappe */
+.voce {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  text-align: left;
+}
+
+.icona {
+  display: inline-flex;
+  flex: none;
+  color: var(--testo-tenue);
+}
+
+.testo {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.testo strong {
+  font-weight: 600;
+}
+
+.testo span {
+  font-size: 0.85rem;
+  color: var(--testo-tenue);
+}
+
+.posizione .icona,
+.posizione strong {
+  color: var(--accento);
+}
