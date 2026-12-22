@@ -139,6 +139,7 @@
 
 .azioni {
   display: flex;
+  flex-wrap: wrap; /* con tre pulsanti nella colonna stretta vanno a capo, non escono dal riquadro */
   gap: 12px;
   align-items: center;
   margin-top: 20px;

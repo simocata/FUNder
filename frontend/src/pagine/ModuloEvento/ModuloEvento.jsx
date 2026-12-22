@@ -94,6 +94,8 @@ function daEvento(evento) {
     postiLimitati: evento.postiLimitati,
     partecipazione: evento.iscrizioniAperte ? 'iscrizione' : evento.chiediPartecipazione ? 'sondaggio' : 'nessuna',
     postiMassimi: evento.postiMassimi == null ? '' : String(evento.postiMassimi),
+    ripeti: false,
+    ripetizioni: '4',
   }
 }
 
