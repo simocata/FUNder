@@ -2,7 +2,7 @@
 
 > Questo documento descrive **cosa** deve fare FUNder, non **come** è fatto.
 > È la nostra mappa: quando dobbiamo decidere se una cosa va fatta ora o dopo, si guarda qui.
-> Si aggiorna ogni volta che prendiamo una nuova decisione.
+> Si aggiorna ogni volta che prendiamo una nuova decisione. Ultimo aggiornamento: 23 dicembre 2026 (v0.7 del sito).
 
 ---
 
@@ -29,6 +29,7 @@ Esistono solo **due tipi di account**: **utente** e **amministratore**. Chi non 
 > **Esempio:** Simone Catalano gestisce gli eventi della Pro Loco. Si registra con username `prolocomilano` e nel profilo scrive come nome "Pro Loco di Milano".
 > Chi lo segue vede solo "Pro Loco di Milano" (@prolocomilano). Che dietro ci sia Simone non lo sa nessuno, tranne l'admin.
 > Se vuole anche un profilo personale, crea un secondo account con un'altra email (es. `simocata`, nome "Simone Catalano").
+> Con il **cambio account** (come su Instagram) entra con tutti e due nello stesso browser e passa dall'uno all'altro dal menu, senza riscrivere la password.
 
 ### Registrazione
 
@@ -71,6 +72,10 @@ Telefono e genere **non** vengono chiesti: oggi non hanno uno scopo.
   - **prezzo** (gratis / fino a X €)
   - **quando**: "stasera", "questo weekend", oppure giorni scelti da lui
 - Apre il dettaglio di un evento.
+- Cerca con **una sola barra "Cosa + Dove"**: in "Dove" compaiono i luoghi suggeriti mentre scrive e c'è "Usa la tua posizione".
+- Vede la mappa degli eventi, le righe "I più popolari" e gli eventi raggruppati per giorno.
+- Scrive all'**assistenza** con un modulo (risponde l'admin).
+- Può installare il sito sul telefono come un'app (PWA).
 - Può leggere l'informativa privacy e i termini d'uso (pagine pubbliche, richiamate dalla casella "Accetto termini e privacy").
 
 ### Utente
@@ -85,42 +90,59 @@ Telefono e genere **non** vengono chiesti: oggi non hanno uno scopo.
 - **Segue** altri profili:
   - ogni utente ha una pagina pubblica `/@username` con nome, foto, bio e i suoi eventi (la vedono anche i visitatori);
   - pulsante **Segui / Non seguire più** (solo per chi è registrato);
-  - nella home, una sezione **"Dai profili che segui"** con i loro prossimi eventi.
+  - nella home, una sezione **"Dai profili che segui"** con i loro prossimi eventi;
+  - elenco cliccabile di seguaci e seguiti, eventi passati del profilo, immagine di **copertina**.
+- Mette il **cuore** agli eventi (pagina "Preferiti") e vede la riga **"Per te"**, scelta in base ai suoi gusti.
+- Risponde **"Ci vado / Forse / No"** agli eventi che lo chiedono; se lo sceglie nelle impostazioni, la sua faccia compare tra "chi ci va".
+- Si **iscrive** agli eventi con iscrizione (anche per più persone, fino a 10); se i posti sono finiti va in lista d'attesa e sale da solo quando qualcuno si cancella.
+- **Segnala** un evento sbagliato o offensivo.
+- Riceve gli **avvisi** (campanella sul sito ed email, ognuna si può spegnere): nuovo evento da chi segue, evento cambiato o cancellato, promemoria il giorno prima, riepilogo del weekend il giovedì, messaggi di chi organizza.
+- **Cambio account:** entra con più account nello stesso browser (massimo 5) e passa dall'uno all'altro dal menu.
+- Chi organizza, in più:
+  - ripete un evento ogni settimana (fino a 12 volte) pubblicandolo una volta sola;
+  - apre le iscrizioni con un numero di posti, scarica l'elenco (CSV) e **spunta i presenti** all'ingresso;
+  - scrive a iscritti e a chi ha detto "Ci vado" (massimo 5 messaggi al giorno per evento);
+  - vede le **statistiche** dei suoi eventi (visite, cuori, "Ci vado");
+  - il modulo per pubblicare salva una **bozza** nel browser.
 
 ### Amministratore
 - Vede tutti gli eventi e tutti gli account.
 - Nasconde o cancella un evento.
 - Sospende un utente.
 - Gestisce l'elenco delle categorie.
+- Dà la **spunta "verificato"** ai profili di enti e attività reali.
+- Legge le **segnalazioni** e i messaggi all'assistenza, e risponde.
+- Vede la dashboard con i numeri del sito (utenti, eventi, visite).
 - **L'account admin non si crea dal sito**: viene creato direttamente nel database, così nessuno può registrarsi come admin.
 
 ### Regole per tenere l'app pulita (senza controllare tutto a mano)
 Visto che chiunque può pubblicare, queste regole sono importanti:
 - Email verificata prima di poter pubblicare.
 - Categorie scelte da una lista fissa, non inventate.
-- Campi con un formato preciso (data, prezzo numerico, lunghezza massima della descrizione).
+- Campi con un formato preciso (data, prezzo numerico, titolo fino a 100 caratteri, descrizione fino a 2000).
 - Niente eventi con data nel passato.
-- Un numero massimo di eventi attivi per utente.
+- Un numero massimo di eventi attivi per utente (20).
 - Gli eventi vengono pubblicati subito; l'admin interviene dopo, se serve.
 
 ---
 
 ## 4. Rimandato a dopo (roadmap)
 
-Idee già decise ma **fuori dalla prima versione**:
+Idee già decise ma **fuori dalla prima versione**. Già fatte e quindi tolte da qui: preferiti, iscrizioni ("prenotazioni"), avvisi, seguaci e seguiti, spunta "verificato", tasto "Segnala", sito installabile.
 
-- **Preferiti / prenotazioni / voti** per gli utenti registrati.
-- **Seguire, parte avanzata**: notifiche sui nuovi eventi dei profili seguiti, lista dei follower e dei seguiti visibile nel profilo.
+- **Voti** agli eventi.
+- **Biglietti a pagamento** (es. Stripe): porta obblighi (fatture, rimborsi, commissioni).
+- **Eventi da fonti esterne** (Ticketmaster, TicketOne, Comuni), messi da parte.
+- **Commenti o domande** sotto l'evento, con risposta di chi organizza.
+- **Amici**: vedere a quali eventi vanno le persone che segui.
 - **Blocco degli eventi 18+** per i minorenni nelle funzioni da registrati (es. prenotazione). Nella v1 un eventuale "18+" è solo un'informazione: la data di nascita è auto-dichiarata e i visitatori vedono tutto comunque.
 - **Pagine con più gestori** (stile Pagine di Facebook): più persone, ognuna con il proprio login, gestiscono lo stesso profilo di un ente.
 - **Lobby di gruppo**: gli amici entrano in una stanza, fanno swipe a destra (mi piace) o a sinistra (non mi piace) sugli eventi, e l'app mostra quelli che piacciono a tutti.
 - **Sondaggi** creati da chi organizza, interni all'app, per sondare il terreno.
 - **Sponsorizzazioni a pagamento**: chi paga appare più in alto.
-- **Badge "verificato"** per enti e attività reali, contro chi si finge un altro (es. si chiama "Comune di Milano" senza esserlo).
-- **Tasto "Segnala"** sugli eventi.
 - **Fiducia progressiva**: i primi eventi di un nuovo utente vanno approvati, poi diventa automatico.
 - **Posti fissi** (locali sempre aperti, non legati a una data).
-- **App installabile** (Capacitor / PWA oppure React Native). Nella v1 c'è il sito, fatto bene anche da telefono.
+- **App vera** (Capacitor oppure React Native), solo se servirà: intanto il sito si installa come PWA.
 - **"Accedi con Apple"**: da aggiungere insieme all'app per iPhone, perché Apple lo richiede alle app che offrono il login con Google.
 
 ---
@@ -136,28 +158,37 @@ Idee già decise ma **fuori dalla prima versione**:
  ACCOUNT
    email, password (cifrata, facoltativa se entra con Google),
    username (unico), data di nascita,
-   nome, foto profilo, bio, link          ← facoltativi
-   ruolo: UTENTE / ADMIN, email verificata sì/no, sospeso sì/no,
-   registrazione completata sì/no
+   nome, foto profilo, copertina, bio, link          ← facoltativi
+   ruolo: UTENTE / ADMIN, email verificata, sospeso, verificato (spunta),
+   registrazione completata, scelte sugli avvisi, mostra partecipazioni
       │                                │
       │ crea MOLTI eventi              │ segue MOLTI account
-      │ (anche zero)                   │ (molti a molti: io seguo tanti,
-      │                                │  tanti seguono me)
+      │ (anche zero)                   │ (molti a molti)
       │                                ▼
       │                             SEGUE
       │                               chi segue → chi è seguito, da quando
       ▼
  EVENTO
    titolo, descrizione, inizio, fine (facoltativa),
-   luogo (es. "Pub Da Mario"), indirizzo (es. "Via Roma 12, Milano"),
-   latitudine, longitudine (ricavate dall'indirizzo),
-   prezzo (0 = gratis), link esterno (facoltativo),
-   visibile sì/no
+   luogo, indirizzo, latitudine, longitudine,
+   prezzo (0 = gratis), link esterno (facoltativo), visibile sì/no,
+   chiede "Ci vado" sì/no, iscrizioni aperte sì/no, posti massimi
       │                         │
-      │ da 1 a 3 foto           │ una o più categorie (molti a molti)
+      │ da 1 a 3 foto           │ da 1 a 3 categorie (molti a molti)
       ▼                         ▼
  FOTO                        CATEGORIA
-   percorso del file            nome
+   percorso del file            nome, attiva sì/no
+
+ Tra un ACCOUNT e un EVENTO (una riga per coppia):
+   PREFERITO        il cuore
+   PARTECIPAZIONE   "Ci vado" / "Forse" / "No"
+   ISCRIZIONE       quante persone, in lista d'attesa, presente sì/no
+   SEGNALAZIONE     motivo, dettagli, risolta sì/no
+
+ Altro:
+   NOTIFICA              gli avvisi della campanella di un account
+   VISITA PER GIORNO     quante visite ha avuto un evento in un giorno
+   MESSAGGIO ASSISTENZA  email, oggetto, testo, risposta dell'admin
 ```
 
 **Note:**
@@ -167,6 +198,8 @@ Idee già decise ma **fuori dalla prima versione**:
 - **Le foto non vanno nel database**: si salvano come file, nel database c'è solo il percorso. Massimo 5 MB ciascuna, da 1 a 3 per evento.
 - **Le password non si salvano mai in chiaro**: vengono cifrate in modo irreversibile (hash).
 - **Niente partita IVA**, così anche associazioni, parrocchie e privati possono pubblicare.
+- **Le visite si contano senza sapere chi è**: si salva solo il totale del giorno per evento.
+- **Il cambio account non è un dato nel database**: l'elenco degli account collegati vive solo nella sessione del browser.
 - **Niente telefono, genere o SMS**: si verifica solo l'email (gratis), ed è l'unico recapito. Meno dati personali da custodire.
 
 ---
@@ -193,3 +226,5 @@ Idee già decise ma **fuori dalla prima versione**:
 - **v0.3:** tolto il ruolo esercente. Restano due tipi di account (utente e admin): ogni utente può pubblicare eventi e si presenta con il nome pubblico. Tolto anche il telefono.
 - **v0.4:** modello "tipo Instagram". Registrazione con email, password, username e data di nascita (privata, minimo 14 anni). Profilo facoltativo con un solo campo "Nome" a testo libero, foto, bio e link. Tolti nome/cognome separati e nome pubblico. Aggiunti nella v1: seguire i profili, pagina pubblica `/@username`, login con email o username, password dimenticata, eliminazione dell'account. Valutata e scartata la distinzione "profilo personale / ente".
 - **v0.5** (dalla fase di architettura): aggiunto nella v1 l'accesso con Google, con completamento di username e data di nascita al primo accesso. Password facoltativa per chi entra con Google. "Accedi con Apple" rimandato all'app per iPhone.
+- **v0.6** (dicembre 2026, dopo la prima versione): entrati nella v1 preferiti, visite, tasto "Segnala", assistenza, spunta "verificato", "Ci vado", iscrizioni con lista d'attesa e check-in, eventi ripetuti ogni settimana, avvisi (campanella ed email), copertina, seguaci e seguiti, eventi passati, "Per te", "I più popolari", statistiche per chi organizza, sito installabile (PWA). Categorie per evento: al massimo 3.
+- **v0.7** (23 dicembre 2026): cambio account stile Instagram (massimo 5 nello stesso browser); una sola barra "Cosa + Dove" con i luoghi suggeriti e "Usa la tua posizione".
