@@ -20,8 +20,8 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Gli avvisi: la campanella sul sito (tabella notifica) e le email che riportano la gente su FUNder.
  * <ul>
- *   <li>un profilo che segui pubblica un evento;</li>
- *   <li>un evento che ti interessa cambia data o luogo, o viene cancellato;</li>
+ *   <li>un profilo che segui, con la campanella accesa, pubblica un evento;</li>
+ *   <li>un evento con la campanella accesa (o a cui sei iscritto) cambia data o luogo, o viene cancellato;</li>
  *   <li>promemoria il giorno prima (a chi ha messo il cuore o ha detto "Ci vado");</li>
  *   <li>il giovedì, il riepilogo del weekend;</li>
  *   <li>i messaggi di chi organizza agli iscritti.</li>
@@ -108,7 +108,7 @@ public class AvvisiService {
                         select a.id, a.username, a.email, a.avvisi_nuovi_eventi and a.email_verificata
                         from segue s join account a on a.id = s.seguace_id
                         join evento e on e.id = :evento and e.organizzatore_id = s.seguito_id
-                        where not a.sospeso""")
+                        where s.campanella and not a.sospeso""")
                 .param("evento", eventoId).query(this::persona).list();
         String testo = "%s ha pubblicato «%s»".formatted(evento.organizzatore(), evento.titolo());
         for (Persona p : seguaci) {
@@ -128,12 +128,12 @@ public class AvvisiService {
 
     // ── Un evento che ti interessa cambia o viene cancellato ──
 
-    /** Data o luogo cambiati: avvisa iscritti, chi ha detto "Ci vado"/"Forse" e chi ha messo il cuore. */
+    /** Data o luogo cambiati: avvisa gli iscritti e chi ha la campanella dell'evento accesa. */
     @Transactional
     public void eventoCambiato(long eventoId, String cosaCambia) {
         EventoBreve evento = evento(eventoId);
         String testo = "«%s» è cambiato: %s".formatted(evento.titolo(), cosaCambia);
-        for (Persona p : interessati(eventoId, "true")) {
+        for (Persona p : campanellaAccesa(eventoId)) {
             notifica(p.id(), testo, "/eventi/" + eventoId);
             if (p.vuoleEmail()) {
                 email(p, "Cambiamento: " + evento.titolo(), """
@@ -153,7 +153,7 @@ public class AvvisiService {
     public void eventoCancellato(long eventoId) {
         EventoBreve evento = evento(eventoId);
         String testo = "«%s» di %s è stato cancellato".formatted(evento.titolo(), QUANDO.format(evento.inizio()));
-        for (Persona p : interessati(eventoId, "true")) {
+        for (Persona p : campanellaAccesa(eventoId)) {
             notifica(p.id(), testo, null);
             if (p.vuoleEmail()) {
                 email(p, "Cancellato: " + evento.titolo(), """
@@ -289,6 +289,17 @@ public class AvvisiService {
                                        union select account_id from partecipazione where evento_id = :evento and risposta in ('SI', 'FORSE')
                                        union select account_id from preferito where evento_id = :evento)"""
                         .formatted(condizioneEmail))
+                .param("evento", eventoId).query(this::persona).list();
+    }
+
+    /** Chi va avvisato se l'evento cambia o viene cancellato: gli iscritti (sempre) e chi ha la campanella accesa. */
+    private List<Persona> campanellaAccesa(long eventoId) {
+        return db.sql("""
+                        select a.id, a.username, a.email, a.email_verificata from account a
+                        where not a.sospeso
+                          and a.id <> (select organizzatore_id from evento where id = :evento)
+                          and (a.id in (select account_id from iscrizione where evento_id = :evento) or %s)"""
+                        .formatted(CampanellaEventoService.ACCESA))
                 .param("evento", eventoId).query(this::persona).list();
     }
 

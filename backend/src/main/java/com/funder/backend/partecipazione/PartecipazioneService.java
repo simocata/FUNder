@@ -58,12 +58,18 @@ public class PartecipazioneService {
     public record Faccia(String username, String nome, String foto) {
     }
 
-    public record ChiCiVa(long totale, List<Faccia> persone) {
+    /** seguiti: le persone che io seguo e ci vanno (solo da loggati, solo chi ha scelto di farsi vedere). */
+    public record ChiCiVa(long totale, List<Faccia> persone, List<Faccia> seguiti) {
     }
+
+    /** Condizione SQL: l'account "a" ci va all'evento :e ("Ci vado" o iscritto, non in lista d'attesa). */
+    private static final String CI_VA = """
+            a.id in (select account_id from partecipazione where evento_id = :e and risposta = 'SI'
+                     union select account_id from iscrizione where evento_id = :e and not in_attesa)""";
 
     /** Quante persone ci vanno ("Ci vado" + iscritti) e le prime facce di chi ha scelto di farsi vedere. */
     @Transactional(readOnly = true)
-    public ChiCiVa chiCiVa(long eventoId) {
+    public ChiCiVa chiCiVa(long eventoId, Long io) {
         trova(eventoId, null, false);
         long totale = db.sql("""
                         select (select count(*) from partecipazione where evento_id = :e and risposta = 'SI')
@@ -79,7 +85,50 @@ public class PartecipazioneService {
                 .query((r, n) -> new Faccia(r.getString(1), r.getString(2),
                         r.getString(3) == null ? null : "/media/" + r.getString(3)))
                 .list();
-        return new ChiCiVa(totale, persone);
+        List<Faccia> seguiti = io == null ? List.of() : db.sql("""
+                        select a.username, a.nome, a.foto from account a join segue s on s.seguito_id = a.id and s.seguace_id = :io
+                        where a.mostra_partecipazioni and not a.sospeso and a.username is not null and\s""" + CI_VA + """
+                        order by a.foto is null, s.creato_il desc limit 20""")
+                .param("e", eventoId).param("io", io).query(this::faccia).list();
+        return new ChiCiVa(totale, persone, seguiti);
+    }
+
+    /** Quanti eventi guardare al massimo per "ci vanno persone che segui" sulle schede. */
+    static final int MAX_EVENTI_SEGUITI = 300;
+
+    /**
+     * Per le schede: evento → fino a 3 persone che seguo e ci vanno, per gli eventi non ancora finiti.
+     * Solo chi ha scelto di farsi vedere (mostra_partecipazioni).
+     */
+    @Transactional(readOnly = true)
+    public java.util.Map<Long, List<Faccia>> seguitiCheCiVanno(long io) {
+        java.util.Map<Long, List<Faccia>> risultato = new java.util.LinkedHashMap<>();
+        db.sql("""
+                        select evento_id, username, nome, foto from (
+                          select x.evento_id, a.username, a.nome, a.foto,
+                                 row_number() over (partition by x.evento_id order by a.foto is null, a.id) as posto
+                          from (select account_id, evento_id from partecipazione where risposta = 'SI'
+                                union select account_id, evento_id from iscrizione where not in_attesa) x
+                          join segue s on s.seguito_id = x.account_id and s.seguace_id = :io
+                          join account a on a.id = x.account_id
+                          join evento e on e.id = x.evento_id
+                          join account o on o.id = e.organizzatore_id
+                          where a.mostra_partecipazioni and not a.sospeso and a.username is not null
+                            and e.visibile and not o.sospeso and not (%s)) t
+                        where posto <= 3
+                        order by evento_id
+                        limit %d""".formatted(FINITO, MAX_EVENTI_SEGUITI * 3))
+                .param("io", io)
+                .query((r, n) -> {
+                    risultato.computeIfAbsent(r.getLong(1), k -> new java.util.ArrayList<>())
+                            .add(new Faccia(r.getString(2), r.getString(3), r.getString(4) == null ? null : "/media/" + r.getString(4)));
+                    return null;
+                }).list();
+        return risultato;
+    }
+
+    private Faccia faccia(java.sql.ResultSet r, int n) throws java.sql.SQLException {
+        return new Faccia(r.getString(1), r.getString(2), r.getString(3) == null ? null : "/media/" + r.getString(3));
     }
 
     @Transactional

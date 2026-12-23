@@ -1,0 +1,34 @@
+.pulsante {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--bordo, currentColor);
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.pulsante:hover {
+  border-color: var(--accento);
+}
+
+.pulsante[aria-pressed='true'] {
+  border-color: var(--accento);
+  color: var(--accento);
+}
+
+.pulsante:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.pulsante:focus-visible {
+  outline: 2px solid var(--accento);
+  outline-offset: 2px;
+}
+

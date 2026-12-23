@@ -47,10 +47,12 @@ public class ProfiloService {
     public ProfiloResponse profilo(String username, Long chiHaChiesto) {
         Account account = trova(username);
         boolean sonoIo = chiHaChiesto != null && chiHaChiesto.equals(account.getId());
-        Boolean loSeguo = chiHaChiesto == null || sonoIo ? null : segueRepository.segue(chiHaChiesto, account.getId());
+        Boolean campanella = chiHaChiesto == null || sonoIo ? null : segueRepository.campanella(chiHaChiesto, account.getId());
+        Boolean loSeguo = chiHaChiesto == null || sonoIo ? null : campanella != null;
         return ProfiloResponse.da(account, segueRepository.contaSeguaci(account.getId()),
                 segueRepository.contaSeguiti(account.getId()), loSeguo, sonoIo,
-                segueRepository.contaEventi(account.getId()), segueRepository.categoriePrincipali(account.getId()));
+                segueRepository.contaEventi(account.getId()), segueRepository.categoriePrincipali(account.getId()),
+                campanella);
     }
 
     @Transactional(readOnly = true)
@@ -82,6 +84,19 @@ public class ProfiloService {
             throw ErroreApplicazione.datiNonValidi("SEGUI_TE_STESSO", "Non puoi seguire te stesso", null);
         }
         segueRepository.segui(chi, seguito.getId());
+    }
+
+    /** Accende o spegne la campanella di un profilo. Accenderla su un profilo che non segui lo fa anche seguire. */
+    @Transactional
+    public void campanella(long chi, String username, boolean accesa) {
+        Account seguito = trova(username);
+        if (seguito.getId().equals(chi)) {
+            throw ErroreApplicazione.datiNonValidi("SEGUI_TE_STESSO", "Non puoi seguire te stesso", null);
+        }
+        if (accesa) {
+            segueRepository.segui(chi, seguito.getId());
+        }
+        segueRepository.cambiaCampanella(chi, seguito.getId(), accesa);
     }
 
     @Transactional

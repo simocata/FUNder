@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import { EVENTO_MESSAGGIO } from '../../utilita/messaggi.js'
 import styles from './Messaggi.module.css'
 
@@ -10,8 +11,9 @@ export default function Messaggi() {
     let timer
     function arriva(e) {
       clearTimeout(timer)
-      setMessaggio({ testo: e.detail, chiave: Date.now() })
-      timer = setTimeout(() => setMessaggio(null), 3000)
+      setMessaggio({ ...e.detail, chiave: Date.now() })
+      // Con un collegamento resta un po' di più, per dare il tempo di toccarlo
+      timer = setTimeout(() => setMessaggio(null), e.detail.link ? 5000 : 3000)
     }
     window.addEventListener(EVENTO_MESSAGGIO, arriva)
     return () => {
@@ -25,6 +27,14 @@ export default function Messaggi() {
       {messaggio && (
         <p key={messaggio.chiave} className={styles.messaggio}>
           {messaggio.testo}
+          {messaggio.link && (
+            <>
+              {' · '}
+              <Link to={messaggio.link.a} className={styles.link} onClick={() => setMessaggio(null)}>
+                {messaggio.link.testo}
+              </Link>
+            </>
+          )}
         </p>
       )}
     </div>

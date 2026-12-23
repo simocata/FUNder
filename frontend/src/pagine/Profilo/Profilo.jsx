@@ -10,6 +10,8 @@ import CodiceQr from '../../componenti/CodiceQr/CodiceQr.jsx'
 import Finestra from '../../componenti/Finestra/Finestra.jsx'
 import { useTitolo } from '../../utilita/useTitolo.js'
 import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
+import PulsanteCampanella from '../../componenti/PulsanteCampanella/PulsanteCampanella.jsx'
+import { mostraMessaggio } from '../../utilita/messaggi.js'
 import SchedaEvento from '../../componenti/SchedaEvento/SchedaEvento.jsx'
 import NonTrovata from '../NonTrovata/NonTrovata.jsx'
 import home from '../Home/Home.module.css'
@@ -59,6 +61,15 @@ function ProfiloDi({ username }) {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['profilo', username] })
       queryClient.invalidateQueries({ queryKey: ['eventi', 'seguiti'] })
+    },
+    onError: (e) => setErrore(e.message),
+  })
+
+  const cambiaCampanella = useMutation({
+    mutationFn: (accesa) => (accesa ? api.accendiCampanella(username) : api.spegniCampanella(username)),
+    onSuccess: (_, accesa) => {
+      queryClient.invalidateQueries({ queryKey: ['profilo', username] })
+      mostraMessaggio(accesa ? 'Ti avviseremo a ogni suo nuovo evento' : 'Niente più avvisi dai suoi eventi')
     },
     onError: (e) => setErrore(e.message),
   })
@@ -150,6 +161,17 @@ function ProfiloDi({ username }) {
             Accedi per seguire
           </Link>
         )}
+        {utente && !profilo.sonoIo && profilo.loSeguo && (
+          <PulsanteCampanella
+            accesa={Boolean(profilo.campanella)}
+            onCambia={(accesa) => {
+              setErrore(null)
+              cambiaCampanella.mutate(accesa)
+            }}
+            occupato={cambiaCampanella.isPending}
+            etichetta="Avvisi sui suoi nuovi eventi"
+          />
+        )}
         <CodiceQr link={`${window.location.origin}/@${profilo.username}`} nomeFile={`funder-${profilo.username}`} etichetta="Codice QR del profilo" />
       </div>
       {errore && (
@@ -164,10 +186,16 @@ function ProfiloDi({ username }) {
           <p className={home.vuotoTitolo}>Nessun evento in programma</p>
           {profilo.sonoIo ? (
             <p>
-              <Link to="/eventi/nuovo">Pubblica il tuo primo evento</Link>: chi ti segue riceverà un avviso.
+              <Link to="/eventi/nuovo">Pubblica il tuo primo evento</Link>: chi ti segue con gli avvisi attivi riceverà un avviso.
             </p>
           ) : (
-            <p>{profilo.loSeguo ? 'Ti avviseremo quando ne pubblica uno.' : 'Seguilo: ti avviseremo quando ne pubblica uno.'}</p>
+            <p>
+              {profilo.campanella
+                ? 'Ti avviseremo quando ne pubblica uno.'
+                : profilo.loSeguo
+                  ? 'Attiva gli avvisi con la campanella: ti diremo quando ne pubblica uno.'
+                  : 'Seguilo e attiva gli avvisi: ti diremo quando ne pubblica uno.'}
+            </p>
           )}
         </div>
       )}

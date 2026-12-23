@@ -307,7 +307,7 @@ export default function Home() {
         <>
           <Striscia id="titolo-seguiti" titolo="Dai profili che segui" eventi={seguiti?.contenuto} />
           <Striscia id="titolo-per-te" titolo="Per te" sottotitolo="Scelti in base a quello che salvi e a dove vai" eventi={perTe} />
-          <Striscia id="titolo-popolari" titolo="I più popolari questa settimana" eventi={popolari} />
+          <Striscia id="titolo-popolari" titolo="I più popolari questa settimana" sottotitolo="I più salvati, con più «Ci vado», iscritti e visite" eventi={popolari} />
         </>
       )}
 

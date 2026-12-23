@@ -71,6 +71,12 @@ export const perTe = () => get('/api/me/per-te')
 
 // Quante persone ci vanno e le facce di chi ha scelto di farsi vedere
 export const chiCiVa = (id) => get(`/api/eventi/${id}/chi-ci-va`)
+// Evento → fino a 3 persone che seguo e ci vanno (per le schede)
+export const seguitiCiVanno = () => get('/api/me/seguiti-ci-vanno')
+// "Avvisami se cambia": { attiva, iscritto }
+export const campanellaEvento = (id) => get(`/api/eventi/${id}/campanella`)
+export const accendiCampanellaEvento = (id) => put(`/api/eventi/${id}/campanella`)
+export const spegniCampanellaEvento = (id) => del(`/api/eventi/${id}/campanella`)
 
 // Per chi organizza: messaggio a iscritti e "Ci vado", check-in all'ingresso
 export const messaggioAgliIscritti = (id, testo) => post(`/api/eventi/${id}/messaggio`, { testo })

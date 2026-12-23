@@ -1,0 +1,34 @@
+.riga {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.4rem 0 0;
+  font-size: 0.82rem;
+  color: var(--testo-tenue);
+  line-height: 1.3;
+}
+
+/* Sulla pagina dell'evento: una riga intera sotto "N persone ci vanno" */
+.grande {
+  flex-basis: 100%;
+  font-size: 0.95rem;
+  color: var(--testo);
+}
+
+.riga.grande span {
+  color: var(--testo);
+}
+
+.facce {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.facce > * + * {
+  margin-left: -8px;
+}
+
+.facce > * {
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--superficie);
+}

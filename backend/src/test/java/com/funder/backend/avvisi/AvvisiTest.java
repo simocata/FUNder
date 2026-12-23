@@ -62,7 +62,8 @@ class AvvisiTest {
     }
 
     private void segue(Account chi, Account seguito) {
-        jdbc.update("insert into segue (seguace_id, seguito_id) values (?, ?)", chi.getId(), seguito.getId());
+        // Con la campanella accesa: senza, seguire non manda avvisi (vedi CampanellaTest)
+        jdbc.update("insert into segue (seguace_id, seguito_id, campanella) values (?, ?, true)", chi.getId(), seguito.getId());
     }
 
     private long email() {

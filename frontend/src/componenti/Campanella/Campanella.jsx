@@ -76,8 +76,8 @@ export default function Campanella() {
         <h2 className={styles.titolo}>Avvisi</h2>
         {!data?.elenco.length ? (
           <p className={styles.vuoto}>
-            Qui troverai i nuovi eventi dei profili che segui, i promemoria e i cambiamenti degli eventi che ti
-            interessano.
+            Qui troverai i nuovi eventi dei profili di cui hai attivato gli avvisi, i promemoria e i cambiamenti
+            degli eventi con la 🔔 accesa.
           </p>
         ) : (
           <ul className={styles.elenco}>

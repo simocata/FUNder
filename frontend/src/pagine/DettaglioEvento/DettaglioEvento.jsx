@@ -9,6 +9,7 @@ import AzioniEvento from '../../componenti/AzioniEvento/AzioniEvento.jsx'
 import EventiSimili from '../../componenti/EventiSimili/EventiSimili.jsx'
 import Iscrizione from '../../componenti/Iscrizione/Iscrizione.jsx'
 import CiVado from '../../componenti/CiVado/CiVado.jsx'
+import CampanellaEvento from '../../componenti/PulsanteCampanella/CampanellaEvento.jsx'
 import ChiCiVa from '../../componenti/ChiCiVa/ChiCiVa.jsx'
 import CodiceQr from '../../componenti/CodiceQr/CodiceQr.jsx'
 import Galleria from '../../componenti/Galleria/Galleria.jsx'
@@ -170,6 +171,7 @@ export default function DettaglioEvento() {
           <p className={styles.prezzo}>{formattaPrezzo(evento.prezzo)}</p>
           <div className={styles.cuoreRiga}>
             <Cuore evento={evento} />
+            {utente && !mio && <CampanellaEvento idEvento={evento.id} />}
             <Statistiche evento={evento} />
           </div>
           <ChiCiVa idEvento={evento.id} />
