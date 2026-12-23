@@ -77,17 +77,25 @@ public interface EventoRepository extends JpaRepository<Evento, Long>, JpaSpecif
 
     // ── Popolari e "Per te" (restituiscono solo gli id, nell'ordine giusto) ──
 
-    /** I più apprezzati tra adesso e "fino": cuori + 2 per ogni "Ci vado" + le persone iscritte. */
+    /**
+     * I più apprezzati tra adesso e "fino". Punteggio: 1 per ogni cuore, 2 per ogni "Ci vado", 1 per ogni persona
+     * iscritta e 1 ogni 10 visite. Entrano solo gli eventi con almeno "minimo" punti: se nessuno li ha, la riga
+     * resta vuota (meglio niente che i primi eventi in ordine di data spacciati per popolari).
+     */
     @Query(value = """
-            select e.id from evento e join account a on a.id = e.organizzatore_id
-            where e.visibile and not a.sospeso and e.inizio > :adesso and e.inizio < :fino
-            order by (select count(*) from preferito p where p.evento_id = e.id)
+            select id from (
+              select e.id, e.inizio,
+                     (select count(*) from preferito p where p.evento_id = e.id)
                      + 2 * (select count(*) from partecipazione p where p.evento_id = e.id and p.risposta = 'SI')
-                     + (select coalesce(sum(i.persone), 0) from iscrizione i where i.evento_id = e.id and not i.in_attesa) desc,
-                     e.inizio
+                     + (select coalesce(sum(i.persone), 0) from iscrizione i where i.evento_id = e.id and not i.in_attesa)
+                     + e.visite / 10 as punti
+              from evento e join account a on a.id = e.organizzatore_id
+              where e.visibile and not a.sospeso and e.inizio > :adesso and e.inizio < :fino) t
+            where punti >= :minimo
+            order by punti desc, inizio
             limit :quanti
             """, nativeQuery = true)
-    List<Long> idPopolari(Instant adesso, Instant fino, int quanti);
+    List<Long> idPopolari(Instant adesso, Instant fino, int minimo, int quanti);
 
     /**
      * "Per te": i prossimi eventi delle 3 categorie che una persona guarda di più (cuori, "Ci vado", iscrizioni),

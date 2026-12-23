@@ -1,0 +1,48 @@
+.pulsante {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 44px;
+  padding: 0.5rem 0.95rem;
+  border: 1px solid var(--bordo, currentColor);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.92rem;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.pulsante:hover {
+  border-color: var(--accento);
+}
+
+.pulsante[aria-pressed='true'] {
+  border-color: var(--accento);
+  color: var(--accento);
+}
+
+.pulsante:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.pulsante:focus-visible {
+  outline: 2px solid var(--accento);
+  outline-offset: 2px;
+}
+
+.riga {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  margin: 0.75rem 0;
+}
+
+.nota {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--testo-tenue);
+}

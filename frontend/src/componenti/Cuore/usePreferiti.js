@@ -18,10 +18,12 @@ export function usePreferiti() {
 
   const cambia = useMutation({
     mutationFn: ({ id, metti }) => (metti ? api.mettiCuore(id) : api.togliCuore(id)),
-    // I numeri sotto le carte vanno riletti
+    // I numeri sotto le carte vanno riletti. "Per te" invece no: l'evento salvato resta al suo posto
+    // con il cuore pieno, e sparisce solo ricaricando la pagina (sparire subito sembrava un errore).
     onSuccess: (_, { metti }) => {
-      mostraMessaggio(metti ? 'Salvato nei preferiti' : 'Tolto dai preferiti')
-      return queryClient.invalidateQueries()
+      if (metti) mostraMessaggio('Salvato nei preferiti', { testo: 'Vedi', a: '/preferiti' })
+      else mostraMessaggio('Tolto dai preferiti')
+      return queryClient.invalidateQueries({ predicate: (q) => !(q.queryKey[0] === 'eventi' && q.queryKey[1] === 'per-te') })
     },
     onError: () => mostraMessaggio('Non sono riuscito a salvarlo: riprova'),
   })

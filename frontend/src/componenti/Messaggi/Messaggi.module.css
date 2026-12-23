@@ -31,3 +31,12 @@
     animation: none;
   }
 }
+
+/* Il contenitore lascia passare i clic; il collegamento invece si deve poter toccare */
+.link {
+  pointer-events: auto;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 6px 2px;
+}

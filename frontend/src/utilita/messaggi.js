@@ -2,8 +2,9 @@
 // mostraMessaggio(testo); li disegna il componente Messaggi, che sta nel Layout.
 export const EVENTO_MESSAGGIO = 'funder:messaggio'
 
-export function mostraMessaggio(testo) {
-  window.dispatchEvent(new CustomEvent(EVENTO_MESSAGGIO, { detail: testo }))
+// link (facoltativo): { testo: 'Vedi', a: '/preferiti' } aggiunge un collegamento al messaggio
+export function mostraMessaggio(testo, link = null) {
+  window.dispatchEvent(new CustomEvent(EVENTO_MESSAGGIO, { detail: { testo, link } }))
 }
 
 // Copia un testo e lo dice; se il browser non lo permette, lo dice lo stesso (con il link da copiare a mano)

@@ -5,6 +5,9 @@ export const eventiDelProfilo = (username, pagina = 0) =>
   get(`/api/profili/${encodeURIComponent(username)}/eventi?pagina=${pagina}`)
 export const segui = (username) => post(`/api/profili/${encodeURIComponent(username)}/segui`)
 export const nonSeguire = (username) => del(`/api/profili/${encodeURIComponent(username)}/segui`)
+// La campanella del profilo: accesa = un avviso a ogni suo nuovo evento (accenderla fa anche seguire)
+export const accendiCampanella = (username) => put(`/api/profili/${encodeURIComponent(username)}/campanella`)
+export const spegniCampanella = (username) => del(`/api/profili/${encodeURIComponent(username)}/campanella`)
 export const eventiSeguiti = (pagina = 0) => get(`/api/eventi/seguiti?pagina=${pagina}`)
 
 // Il mio profilo

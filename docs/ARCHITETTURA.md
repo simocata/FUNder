@@ -233,6 +233,7 @@ Legenda: 🔓 aperto a tutti · 👤 serve il login · 🛡️ solo admin
 | 🔓 | `GET /api/profili/{username}/eventi` · `/passati` | Prossimi eventi / eventi già fatti |
 | 🔓 | `GET /api/profili/{username}/seguaci` · `/seguiti` | Elenchi di chi segue e chi è seguito |
 | 👤 | `POST` · `DELETE /api/profili/{username}/segui` | Segui / non seguire più |
+| 👤 | `PUT` · `DELETE /api/profili/{username}/campanella` | Campanella del profilo: avvisi sui nuovi eventi (accenderla fa anche seguire) |
 
 ### Eventi e categorie (`evento/`, `categoria/`)
 
@@ -256,7 +257,9 @@ Legenda: 🔓 aperto a tutti · 👤 serve il login · 🛡️ solo admin
 | | Endpoint | A cosa serve |
 |---|---|---|
 | 🔓/👤 | `GET` · `PUT` · `DELETE /api/eventi/{id}/partecipazione` | I numeri sono per tutti; rispondere "Ci vado / Forse / No" serve il login |
-| 🔓 | `GET /api/eventi/{id}/chi-ci-va` | Numeri e facce di chi ci va (solo chi l'ha scelto) |
+| 🔓 | `GET /api/eventi/{id}/chi-ci-va` | Numeri e facce di chi ci va (solo chi l'ha scelto); da loggati anche le persone che seguo |
+| 👤 | `GET /api/me/seguiti-ci-vanno` | Per le schede: evento → fino a 3 persone che seguo e ci vanno |
+| 👤 | `GET` · `PUT` · `DELETE /api/eventi/{id}/campanella` | "Avvisami se cambia": stato, accendi, spegni |
 | 🔓/👤 | `GET` · `PUT` · `DELETE /api/eventi/{id}/iscrizione` | Posti liberi per tutti; iscriversi (persone, lista d'attesa) serve il login |
 | 👤 | `GET /api/eventi/{id}/iscrizioni.csv` | Elenco degli iscritti per chi organizza |
 | 👤 | `PUT /api/eventi/{id}/iscrizioni/{username}/presente` | Spunta all'ingresso |
@@ -505,7 +508,7 @@ Cose da decidere più avanti, quando serviranno:
 - **Pulizia degli eventi passati**: se e dopo quanto tempo cancellare eventi finiti e foto, per risparmiare spazio.
 - **Geocoding, suggerimenti e mappe a pagamento**, se il traffico crescerà oltre quello che i server gratuiti di OpenStreetMap e Photon permettono (il cambio è facile grazie alle interfacce `Geocoder` e `Suggeritore`).
 - **Testi dell'informativa privacy e dei termini d'uso**: chi li scrive e con quale aiuto.
-- ~~**Test automatici**~~ fatti: JUnit + MockMvc contro un database separato, `funder_test`, creato da solo; girano anche su GitHub a ogni PR (165 test).
+- ~~**Test automatici**~~ fatti: JUnit + MockMvc contro un database separato, `funder_test`, creato da solo; girano anche su GitHub a ogni PR (172 test).
 - **Eventi di prova** nel database di sviluppo ("Evento di test", "Test 2"): da togliere prima di andare online.
 - **TypeScript** nel frontend: da valutare più avanti.
 
@@ -526,4 +529,5 @@ Cose da decidere più avanti, quando serviranno:
 - **v0.11** (funzioni per chi cerca e per chi organizza, V12–V14): "Ci vado / Forse / No" (`partecipazione`) e iscrizioni (`iscrizione`) sono alternativi sullo stesso evento; iscrizioni con posti (1–5000), fino a 10 persone, lista d'attesa che sale da sola, email, CSV; statistiche per chi organizza; ricerca per parola e date, vista mappa (massimo 300 puntine), eventi simili, calendario e condivisione (`/condividi/{id}` con l'anteprima); eventi ripetuti ogni settimana (fino a 12 copie, avviso a chi segue una volta sola), duplica evento, spunta "verificato" data dall'admin.
 - **v0.12** (pronto per online): una sola immagine Docker, profilo `prod` (indirizzo vero dietro il proxy, cookie solo HTTPS), intestazioni di sicurezza, controlli automatici su GitHub. Istruzioni in `ONLINE.md`, verifiche in `CHECKUP_SICUREZZA.md`.
 - **v0.13** (avvisi e "effetto wow", V15): campanella (`notifica`, ultime 30) ed email per nuovo evento da chi segui, evento cambiato o cancellato, promemoria il giorno prima, riepilogo del weekend il giovedì alle 9 (5 eventi), messaggi agli iscritti (massimo 5 al giorno per evento); ogni tipo di email si spegne dalle impostazioni; "chi ci va" mostra solo chi ha scelto `mostra_partecipazioni`; copertina del profilo, seguaci e seguiti, eventi passati, presenti spuntati all'ingresso; home per giorni, "Per te" e "I più popolari"; sito installabile (PWA).
+- **v0.15** (campanella, V17): `segue.campanella` (chi seguiva già la trova accesa) decide chi riceve l'avviso dei nuovi eventi; tabella `campanella_evento` con una riga solo quando la persona tocca la campanella, altrimenti vale la regola di base (accesa con cuore o "Ci vado"/"Forse"); gli iscritti ricevono sempre gli avvisi su cambi e cancellazioni. "I più popolari": punti = cuori + 2 × "Ci vado" + iscritti + visite/10, minimo 3 punti, prossimi 7 giorni. "Ci vanno persone che segui" rispetta `mostra_partecipazioni`. Il promemoria del giorno prima e il riepilogo del giovedì non cambiano.
 - **v0.14** (cambio account e campo "Dove", V16): più account nello stesso browser (massimo 5) dentro una sola sessione, con `account.versione_sessione` per togliere gli account dopo un cambio password o una sospensione; i luoghi suggeriti diventano pubblici (limite 90 al minuto) per il campo "Dove" della home, che sostituisce il pulsante "Vicino a me" con "Usa la tua posizione". Tolto Dependabot: le librerie si aggiornano a mano.
