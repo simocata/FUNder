@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { linkGoogleCalendar, scaricaIcs } from '../../utilita/calendario.js'
+import { messaggioCondivisione } from '../../utilita/condivisione.js'
 import styles from './AzioniEvento.module.css'
 
 // "Aggiungi al calendario" e "Condividi", sotto i numeri dell'evento.
@@ -8,7 +9,8 @@ export default function AzioniEvento({ evento }) {
   const pagina = `${window.location.origin}/eventi/${evento.id}`
   // Il link da condividere passa da /condividi/ID: è la paginetta con titolo e foto per l'anteprima, poi porta all'evento
   const linkCondiviso = `${window.location.origin}/condividi/${evento.id}`
-  const testo = `${evento.titolo} — guarda su FUNder`
+  // Il messaggio con data, luogo, prezzo e un pezzo di descrizione (il link è già dentro, in fondo)
+  const messaggio = messaggioCondivisione(evento, linkCondiviso)
 
   async function copia() {
     try {
@@ -51,7 +53,7 @@ export default function AzioniEvento({ evento }) {
         <ul>
           <li>
             <a
-              href={`https://wa.me/?text=${encodeURIComponent(`${testo}\n${linkCondiviso}`)}`}
+              href={`https://wa.me/?text=${encodeURIComponent(messaggio)}`}
               target="_blank"
               rel="noopener noreferrer"
               onClick={chiudiMenu}
@@ -70,7 +72,8 @@ export default function AzioniEvento({ evento }) {
                 type="button"
                 className={styles.voce}
                 onClick={(e) => {
-                  navigator.share({ title: evento.titolo, text: testo, url: linkCondiviso }).catch(() => {})
+                  // Il link è già nel testo: passarlo anche come url lo farebbe comparire due volte in molte app
+                  navigator.share({ title: evento.titolo, text: messaggio }).catch(() => {})
                   chiudiMenu(e)
                 }}
               >
