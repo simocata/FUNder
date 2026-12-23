@@ -77,6 +77,19 @@ public class ProfiloController {
         profiloService.nonSeguire(chi(autenticazione), username);
     }
 
+    /** La campanella del profilo: accesa = un avviso a ogni suo nuovo evento. */
+    @PutMapping("/api/profili/{username}/campanella")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void accendiCampanella(@PathVariable String username, Authentication autenticazione) {
+        profiloService.campanella(chi(autenticazione), username, true);
+    }
+
+    @DeleteMapping("/api/profili/{username}/campanella")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void spegniCampanella(@PathVariable String username, Authentication autenticazione) {
+        profiloService.campanella(chi(autenticazione), username, false);
+    }
+
     @GetMapping("/api/eventi/seguiti")
     public Pagina<EventoResponse> eventiDeiSeguiti(@RequestParam(defaultValue = "0") int pagina,
                                                    Authentication autenticazione) {

@@ -4,12 +4,15 @@ import Cuore from '../Cuore/Cuore.jsx'
 import Statistiche from '../Cuore/Statistiche.jsx'
 import { etichetteEvento } from '../../utilita/etichette.js'
 import { copia } from '../../utilita/messaggi.js'
+import SeguitiCiVanno from '../SeguitiCiVanno/SeguitiCiVanno.jsx'
+import { useSeguitiCiVanno } from '../SeguitiCiVanno/useSeguitiCiVanno.js'
 import styles from './SchedaEvento.module.css'
 
 // Un evento nell'elenco: una "scheda" cliccabile.
 export default function SchedaEvento({ evento, mostraStato = false }) {
   const { giorno, mese } = giornoEMese(evento.inizio)
   const etichette = etichetteEvento(evento)
+  const seguiti = useSeguitiCiVanno()(evento.id)
   return (
     <li className={styles.scheda}>
       <Link to={`/eventi/${evento.id}`} className={styles.link}>
@@ -50,6 +53,7 @@ export default function SchedaEvento({ evento, mostraStato = false }) {
             ))}
             {mostraStato && !evento.visibile && <span className={styles.nascosto}>Nascosto</span>}
           </p>
+          <SeguitiCiVanno persone={seguiti} />
           <div className={styles.fondo}>
             <Statistiche evento={evento} />
             <span className={styles.freccia} aria-hidden="true">

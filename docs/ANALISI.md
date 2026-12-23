@@ -73,7 +73,7 @@ Telefono e genere **non** vengono chiesti: oggi non hanno uno scopo.
   - **quando**: "stasera", "questo weekend", oppure giorni scelti da lui
 - Apre il dettaglio di un evento.
 - Cerca con **una sola barra "Cosa + Dove"**: in "Dove" compaiono i luoghi suggeriti mentre scrive e c'è "Usa la tua posizione".
-- Vede la mappa degli eventi, le righe "I più popolari" e gli eventi raggruppati per giorno.
+- Vede la mappa degli eventi, gli eventi raggruppati per giorno e la riga "I più popolari" (cuori, "Ci vado", iscritti e visite dei prossimi 7 giorni; compare solo se qualche evento ha abbastanza punti).
 - Scrive all'**assistenza** con un modulo (risponde l'admin).
 - Può installare il sito sul telefono come un'app (PWA).
 - Può leggere l'informativa privacy e i termini d'uso (pagine pubbliche, richiamate dalla casella "Accetto termini e privacy").
@@ -91,12 +91,15 @@ Telefono e genere **non** vengono chiesti: oggi non hanno uno scopo.
   - ogni utente ha una pagina pubblica `/@username` con nome, foto, bio e i suoi eventi (la vedono anche i visitatori);
   - pulsante **Segui / Non seguire più** (solo per chi è registrato);
   - nella home, una sezione **"Dai profili che segui"** con i loro prossimi eventi;
+  - con la **campanella 🔔 del profilo** accesa riceve un avviso a ogni nuovo evento di quel profilo (seguire da solo non manda avvisi);
   - elenco cliccabile di seguaci e seguiti, eventi passati del profilo, immagine di **copertina**.
 - Mette il **cuore** agli eventi (pagina "Preferiti") e vede la riga **"Per te"**, scelta in base ai suoi gusti.
+- Vede **"Marta ci va"** sulle schede e sulle pagine degli eventi a cui vanno le persone che segue (solo chi ha scelto di farsi vedere).
+- Accende la **campanella 🔔 di un evento** ("Avvisami se cambia"): si accende da sola con il cuore o "Ci vado"/"Forse", e si può spegnere.
 - Risponde **"Ci vado / Forse / No"** agli eventi che lo chiedono; se lo sceglie nelle impostazioni, la sua faccia compare tra "chi ci va".
 - Si **iscrive** agli eventi con iscrizione (anche per più persone, fino a 10); se i posti sono finiti va in lista d'attesa e sale da solo quando qualcuno si cancella.
 - **Segnala** un evento sbagliato o offensivo.
-- Riceve gli **avvisi** (campanella sul sito ed email, ognuna si può spegnere): nuovo evento da chi segue, evento cambiato o cancellato, promemoria il giorno prima, riepilogo del weekend il giovedì, messaggi di chi organizza.
+- Riceve gli **avvisi** (campanella sul sito ed email, ognuna si può spegnere): nuovo evento dai profili con la 🔔 accesa, evento con la 🔔 accesa cambiato o cancellato (gli iscritti sempre), promemoria il giorno prima, riepilogo del weekend il giovedì, messaggi di chi organizza.
 - **Cambio account:** entra con più account nello stesso browser (massimo 5) e passa dall'uno all'altro dal menu.
 - Chi organizza, in più:
   - ripete un evento ogni settimana (fino a 12 volte) pubblicandolo una volta sola;
@@ -228,3 +231,4 @@ Idee già decise ma **fuori dalla prima versione**. Già fatte e quindi tolte da
 - **v0.5** (dalla fase di architettura): aggiunto nella v1 l'accesso con Google, con completamento di username e data di nascita al primo accesso. Password facoltativa per chi entra con Google. "Accedi con Apple" rimandato all'app per iPhone.
 - **v0.6** (dicembre 2026, dopo la prima versione): entrati nella v1 preferiti, visite, tasto "Segnala", assistenza, spunta "verificato", "Ci vado", iscrizioni con lista d'attesa e check-in, eventi ripetuti ogni settimana, avvisi (campanella ed email), copertina, seguaci e seguiti, eventi passati, "Per te", "I più popolari", statistiche per chi organizza, sito installabile (PWA). Categorie per evento: al massimo 3.
 - **v0.7** (23 dicembre 2026): cambio account stile Instagram (massimo 5 nello stesso browser); una sola barra "Cosa + Dove" con i luoghi suggeriti e "Usa la tua posizione".
+- **v0.8** (23 dicembre 2026): campanella per profilo e per evento al posto degli avvisi automatici; "I più popolari" con un punteggio minimo (contano anche le visite); "ci vanno persone che segui"; un evento salvato col cuore resta in "Per te" fino al ricaricamento, e il messaggio porta ai Preferiti.

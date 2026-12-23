@@ -317,12 +317,14 @@ public class EventoService {
     /** Quanti eventi in "I più popolari" e in "Per te". */
     static final int NUMERO_POPOLARI = 6;
     static final int NUMERO_PER_TE = 8;
+    /** Punti minimi per essere "popolare" (es. 3 cuori, oppure un "Ci vado" e 10 visite). */
+    static final int PUNTI_POPOLARE = 3;
 
-    /** I più apprezzati dei prossimi 7 giorni. */
+    /** I più apprezzati dei prossimi 7 giorni (solo quelli con abbastanza punti: la lista può essere vuota). */
     @Transactional(readOnly = true)
     public List<EventoResponse> popolari() {
         Instant adesso = orologio.instant();
-        return inOrdine(eventoRepository.idPopolari(adesso, adesso.plus(Duration.ofDays(7)), NUMERO_POPOLARI));
+        return inOrdine(eventoRepository.idPopolari(adesso, adesso.plus(Duration.ofDays(7)), PUNTI_POPOLARE, NUMERO_POPOLARI));
     }
 
     /** Eventi delle categorie che piacciono a questa persona (vuoto se non ha ancora salvato niente). */

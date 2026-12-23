@@ -5,7 +5,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-/** Chi segue chi (tabella "segue"). Solo quattro operazioni: niente entità, bastano poche query. */
+/** Chi segue chi (tabella "segue"), con la campanella per profilo. Niente entità, bastano poche query. */
 @Repository
 @RequiredArgsConstructor
 public class SegueRepository {
@@ -24,6 +24,17 @@ public class SegueRepository {
     void segui(long seguaceId, long seguitoId) {
         jdbc.sql("INSERT INTO segue (seguace_id, seguito_id) VALUES (?, ?) ON CONFLICT DO NOTHING")
                 .params(seguaceId, seguitoId).update();
+    }
+
+    /** La campanella su un profilo seguito (null se non lo segue). */
+    Boolean campanella(long seguaceId, long seguitoId) {
+        return jdbc.sql("SELECT campanella FROM segue WHERE seguace_id = ? AND seguito_id = ?")
+                .params(seguaceId, seguitoId).query(Boolean.class).optional().orElse(null);
+    }
+
+    void cambiaCampanella(long seguaceId, long seguitoId, boolean accesa) {
+        jdbc.sql("UPDATE segue SET campanella = ? WHERE seguace_id = ? AND seguito_id = ?")
+                .params(accesa, seguaceId, seguitoId).update();
     }
 
     void nonSeguire(long seguaceId, long seguitoId) {

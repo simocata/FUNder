@@ -29,10 +29,16 @@ public class PartecipazioneController {
         return servizio.situazione(id, chi(autenticazione), admin);
     }
 
-    /** Pubblico: quante persone ci vanno e le facce di chi ha scelto di mostrarsi. */
+    /** Pubblico: quante persone ci vanno e le facce di chi ha scelto di mostrarsi (da loggati, anche quelle che seguo). */
     @GetMapping("/api/eventi/{id}/chi-ci-va")
-    public PartecipazioneService.ChiCiVa chiCiVa(@PathVariable long id) {
-        return servizio.chiCiVa(id);
+    public PartecipazioneService.ChiCiVa chiCiVa(@PathVariable long id, Authentication autenticazione) {
+        return servizio.chiCiVa(id, chi(autenticazione));
+    }
+
+    /** Per le schede: evento → le persone che seguo e ci vanno (solo chi ha scelto di farsi vedere). */
+    @GetMapping("/api/me/seguiti-ci-vanno")
+    public java.util.Map<Long, java.util.List<PartecipazioneService.Faccia>> seguitiCheCiVanno(Authentication autenticazione) {
+        return servizio.seguitiCheCiVanno(Long.parseLong(autenticazione.getName()));
     }
 
     @PutMapping("/api/eventi/{id}/partecipazione")

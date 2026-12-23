@@ -303,7 +303,7 @@ function Copertina({ utente, onCambiata }) {
 }
 
 const SCELTE = [
-  ['nuoviEventi', 'avvisiNuoviEventi', 'Nuovi eventi dei profili che segui', 'Un’email quando qualcuno che segui pubblica un evento.'],
+  ['nuoviEventi', 'avvisiNuoviEventi', 'Nuovi eventi dei profili con la campanella', 'Un’email quando pubblica un evento un profilo di cui hai attivato gli avvisi (🔔 sul suo profilo).'],
   ['promemoria', 'avvisiPromemoria', 'Promemoria il giorno prima', 'Per gli eventi a cui hai messo il cuore o detto «Ci vado».'],
   ['riepilogo', 'avvisiRiepilogo', 'Il weekend in arrivo', 'Ogni giovedì, i 5 eventi più amati del fine settimana.'],
 ]
