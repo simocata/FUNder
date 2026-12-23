@@ -11,6 +11,7 @@ export default function AzioniEvento({ evento }) {
   const linkCondiviso = `${window.location.origin}/condividi/${evento.id}`
   // Il messaggio con data, luogo, prezzo e un pezzo di descrizione (il link è già dentro, in fondo)
   const messaggio = messaggioCondivisione(evento, linkCondiviso)
+  // Per WhatsApp usiamo api.whatsapp.com/send e non wa.me: il rimando di wa.me rovina le emoji (diventano �)
 
   async function copia() {
     try {
@@ -53,7 +54,7 @@ export default function AzioniEvento({ evento }) {
         <ul>
           <li>
             <a
-              href={`https://wa.me/?text=${encodeURIComponent(messaggio)}`}
+              href={`https://api.whatsapp.com/send?text=${encodeURIComponent(messaggio)}`}
               target="_blank"
               rel="noopener noreferrer"
               onClick={chiudiMenu}
