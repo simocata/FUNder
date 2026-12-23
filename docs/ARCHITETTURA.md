@@ -12,11 +12,14 @@
 |---|---|
 | Database | Solo **PostgreSQL** (con **PostGIS**), niente MongoDB |
 | Backend | Spring Boot a **tre strati** (controller / service / repository), **DTO**, package **per funzionalità**, **Flyway** |
-| Login | **Sessioni** con cookie (Spring Security), password con **BCrypt**, link via email usa e getta, **Accedi con Google** |
+| Login | **Sessioni** con cookie (Spring Security), password con **BCrypt**, link via email usa e getta, **Accedi con Google**, **cambio account** (fino a 5 nello stesso browser) |
 | API | REST sotto `/api/`, nomi in italiano, JSON, pagine da 20, errori in formato unico |
-| Distanza | Geocoding con **Nominatim** + puntina trascinabile, mappe **Leaflet**, ricerca con PostGIS |
+| Distanza | Geocoding con **Nominatim** + puntina trascinabile, luoghi suggeriti mentre si scrive con **Photon**, mappe **Leaflet**, ricerca con PostGIS |
+| Avvisi | Campanella (tabella `notifica`) ed email, mandate dopo il salvataggio; lavori programmati per promemoria e riepilogo |
 | Foto | File sul server (disco, poi S3), nel database solo il percorso, ridimensionate e senza dati GPS |
 | Frontend | React + **React Router**, **TanStack Query**, proxy di Vite, JavaScript, CSS Modules |
+| Online | Una sola immagine **Docker** (backend + sito già costruito), profilo `prod`, intestazioni di sicurezza (vedi `ONLINE.md`) |
+| Controlli | GitHub Actions a ogni PR: test del backend, lint e build del sito, immagine Docker |
 | Codice di prova | Resta su `sandbox/tech-test` come archivio; il codice vero riparte da `develop` |
 
 ---
@@ -76,17 +79,29 @@ Una cartella per ogni "argomento" dell'app, con dentro controller, service, repo
 
 ```
 com.funder.backend
- ├── account/      registrazione, login con email o username, verifica email,
- │                 password dimenticata, eliminazione account
- ├── profilo/      pagina pubblica /@username, modifica profilo,
- │                 segui / non seguire più
- ├── evento/       crea, modifica, cerca, filtra, "dai profili che segui"
+ ├── account/        registrazione, login con email o username, verifica email,
+ │                   password dimenticata, eliminazione, cambio account
+ ├── google/         "Continua con Google" (verifica del token di Google)
+ ├── profilo/        pagina pubblica /@username, modifica profilo, copertina,
+ │                   segui / non seguire più, seguaci e seguiti
+ ├── evento/         crea, modifica, ripeti, cerca, filtra, mappa, preferiti,
+ │                   visite, "dai profili che segui", "per te", popolari
+ ├── partecipazione/ "Ci vado / Forse / No" e "chi ci va"
+ ├── iscrizione/     iscrizioni con posti e lista d'attesa, CSV, presenti,
+ │                   messaggi agli iscritti
+ ├── avvisi/         campanella ed email (nuovo evento, cambi, promemoria,
+ │                   riepilogo del giovedì)
+ ├── dashboard/      statistiche di chi organizza
+ ├── assistenza/     segnalazioni degli eventi, messaggi all'assistenza,
+ │                   numeri della dashboard admin
  ├── categoria/
- ├── foto/         foto degli eventi e foto profilo
- ├── email/        invio delle email (verifica, nuova password)
- ├── admin/        nascondi o cancella evento, sospendi utente
- ├── sicurezza/    configurazione login e ruoli (UTENTE / ADMIN)
- └── comune/       gestione errori, configurazione
+ ├── foto/           foto degli eventi e foto profilo
+ ├── geocodifica/    Nominatim (coordinate) e Photon (luoghi suggeriti)
+ ├── email/          invio delle email
+ ├── admin/          nascondi o cancella evento, sospendi, spunta "verificato",
+ │                   categorie
+ ├── sicurezza/      login, sessioni, ruoli, limiti ai tentativi
+ └── comune/         gestione errori, configurazione
 ```
 
 ### Flyway (il diario dei lavori del database)
@@ -135,14 +150,24 @@ Regole in più:
 
 ### Accesso con Google (OAuth2 / OpenID Connect)
 
-- Pulsante **"Continua con Google"**: la persona sceglie l'account su una pagina di Google, Google rimanda a FUNder un messaggio firmato con email (già verificata) e codice dell'utente. FUNder **non vede mai** la password di Google.
+- Pulsante **"Continua con Google"** (Google Identity Services nel browser, decisione v0.8): la persona sceglie l'account in una finestra di Google, il sito riceve un messaggio firmato con email (già verificata) e codice dell'utente e lo manda a `POST /api/auth/google`, dove il backend controlla la firma. FUNder **non vede mai** la password di Google.
 - Dopo l'accesso, FUNder dà **la stessa sessione** del login normale.
 - **Primo accesso:** l'account viene creato con "registrazione completata = no" e la persona vede la pagina **"Completa la registrazione"** (username, data di nascita, termini e privacy). Finché non la completa, non può fare nulla.
 - **Email già registrata:** Google viene **collegato** all'account esistente (Google garantisce che l'email è sua).
 - **Password facoltativa:** chi entra solo con Google non ce l'ha; se la vuole, usa "password dimenticata".
 - **Nel database:** tabella `accesso_esterno` (account, fornitore = `GOOGLE`, codice dell'utente presso Google). Si identifica la persona con il codice Google, non con l'email (l'email Google può cambiare). In futuro "Accedi con Apple" sarà solo un altro fornitore.
-- **Fuori dal codice:** un progetto gratuito sulla Google Cloud Console per ottenere client ID e segreto. Il segreto **non va mai su git**: si passa con una variabile d'ambiente.
+- **Fuori dal codice:** un progetto gratuito sulla Google Cloud Console per ottenere l'ID cliente (`GOOGLE_CLIENT_ID`, variabile d'ambiente). Con questo metodo non serve il segreto. Istruzioni in `GOOGLE.md`.
 - **Ordine di lavoro:** prima il login classico funzionante, poi Google sopra. Il database è pronto per Google fin dall'inizio.
+
+### Più account nello stesso browser (cambio account)
+
+- Come su Instagram: si entra con più account (massimo **5**) e si passa dall'uno all'altro dal menu, senza password.
+- **Resta una sola sessione** (un solo cookie). Dentro la sessione c'è l'elenco degli account collegati, ognuno con il suo "numero di versione" (`account.versione_sessione`, V16). Non c'è una tabella apposta.
+- Si aggiunge un account solo con il login normale (password o Google, con `aggiungi: true`).
+- A ogni cambio l'id della sessione cambia, e il sito si ricarica da capo, così non restano in memoria dati dell'account di prima.
+- **Quando sparisce un account dall'elenco:** "chiudi tutte le sessioni" (cambio password, sospensione, eliminazione) alza il numero di versione. Se nella sessione c'è un numero vecchio, quell'account viene tolto e per riaverlo serve di nuovo la password. Sparisce anche un account sospeso o cancellato.
+- **Esci da @nome** toglie solo quell'account; **Esci da tutti gli account** chiude la sessione.
+- Endpoint: `GET /api/me/account-collegati`, `POST /api/me/account-collegati/cambia`, `POST /api/me/account-collegati/esci`.
 
 ### Chi può fare cosa
 
@@ -158,7 +183,7 @@ Regole in più:
 - **Login con email o username:** se il testo contiene "@" si cerca per email, altrimenti per username.
 - **Username:** salvato sempre **in minuscolo**, con vincolo di unicità nel database. Gli username riservati (`admin`, `funder`, `support`…) stanno in una lista nel backend.
 - **Account admin:** creato con un file Flyway o a mano nel database, mai dal sito.
-- **Eliminazione dell'account:** si cancellano davvero l'account, i suoi eventi con le foto, la foto profilo, i suoi "segui" (in entrambe le direzioni), i token e le sessioni. Per confermare si chiede la password, oppure, per chi entra solo con Google, di riscrivere lo username.
+- **Eliminazione dell'account:** si cancellano davvero l'account, i suoi eventi con le foto, la foto profilo, i suoi "segui" (in entrambe le direzioni), i token e le sessioni. Per confermare si chiede la password, oppure, per chi entra solo con Google, di scrivere **ELIMINA** (decisione v0.8).
 
 ---
 
@@ -168,17 +193,16 @@ Regole in più:
 
 Legenda: 🔓 aperto a tutti · 👤 serve il login · 🛡️ solo admin
 
-### Login e account (`account/`)
+### Login e account (`account/`, `google/`)
 
 | | Endpoint | A cosa serve |
 |---|---|---|
 | 🔓 | `POST /api/auth/registrazione` | Registrazione con email, password, username, data di nascita |
 | 🔓 | `GET /api/auth/username-disponibile?username=…` | Controllo immediato dello username mentre si scrive |
 | 🔓 | `POST /api/auth/verifica-email` | Conferma dell'email con il token del link |
-| 🔓 | `POST /api/auth/login` | Login con email o username + password |
-| 🔓 | `GET /oauth2/authorization/google` | "Continua con Google" (fornito da Spring Security) |
-| 👤 | `POST /api/auth/completa-registrazione` | Username, data di nascita e termini dopo il primo accesso con Google |
-| 👤 | `POST /api/auth/logout` | Logout |
+| 🔓 | `POST /api/auth/login` | Login con email o username + password (`aggiungi: true` = aggiungi un account) |
+| 🔓 | `GET /api/auth/google/config` · `POST /api/auth/google` | "Continua con Google": c'è l'ID cliente? / accesso con il token di Google |
+| 👤 | `POST /api/auth/logout` | Esce da tutti gli account del browser |
 | 🔓 | `POST /api/auth/password-dimenticata` | Richiesta del link per una nuova password |
 | 🔓 | `POST /api/auth/reimposta-password` | Nuova password con il token del link |
 
@@ -187,9 +211,18 @@ Legenda: 🔓 aperto a tutti · 👤 serve il login · 🛡️ solo admin
 | | Endpoint | A cosa serve |
 |---|---|---|
 | 👤 | `GET /api/me` | I miei dati (email compresa); dice anche al sito se sono loggato |
-| 👤 | `PATCH /api/me/profilo` | Modifica di nome, bio, link, username |
-| 👤 | `PUT /api/me/foto` · `DELETE /api/me/foto` | Foto profilo |
+| 👤 | `POST /api/me/completa-registrazione` | Username, data di nascita e termini dopo il primo accesso con Google |
+| 👤 | `POST /api/me/reinvia-verifica` | Manda di nuovo l'email di conferma |
+| 👤 | `PATCH /api/me/profilo` | Nome, bio, link, username |
+| 👤 | `PUT` · `DELETE /api/me/foto` | Foto profilo |
+| 👤 | `PUT` · `DELETE /api/me/copertina` | Immagine di copertina del profilo |
+| 👤 | `PATCH /api/me/avvisi` | Quali email ricevere e se mostrare la mia faccia tra "chi ci va" |
 | 👤 | `GET /api/me/eventi` | I miei eventi, anche quelli nascosti dall'admin |
+| 👤 | `GET /api/me/preferiti` · `GET /api/me/preferiti/id` | Gli eventi col cuore / solo i loro id |
+| 👤 | `GET /api/me/per-te` | La riga "Per te" |
+| 👤 | `GET /api/me/dashboard` | Le mie statistiche (visite, cuori, chi ci va) |
+| 👤 | `GET /api/me/notifiche` · `POST /api/me/notifiche/lette` | La campanella |
+| 👤 | `GET /api/me/account-collegati` · `POST …/cambia` · `POST …/esci` | Cambio account |
 | 👤 | `DELETE /api/me` | Eliminazione dell'account (con conferma) |
 
 ### Profili e "segui" (`profilo/`)
@@ -197,31 +230,58 @@ Legenda: 🔓 aperto a tutti · 👤 serve il login · 🛡️ solo admin
 | | Endpoint | A cosa serve |
 |---|---|---|
 | 🔓 | `GET /api/profili/{username}` | Pagina pubblica `/@username` |
-| 🔓 | `GET /api/profili/{username}/eventi` | Prossimi eventi di quel profilo |
-| 👤 | `POST /api/profili/{username}/segui` | Segui |
-| 👤 | `DELETE /api/profili/{username}/segui` | Non seguire più |
+| 🔓 | `GET /api/profili/{username}/eventi` · `/passati` | Prossimi eventi / eventi già fatti |
+| 🔓 | `GET /api/profili/{username}/seguaci` · `/seguiti` | Elenchi di chi segue e chi è seguito |
+| 👤 | `POST` · `DELETE /api/profili/{username}/segui` | Segui / non seguire più |
 
 ### Eventi e categorie (`evento/`, `categoria/`)
 
 | | Endpoint | A cosa serve |
 |---|---|---|
 | 🔓 | `GET /api/eventi?…filtri…` | Ricerca con filtri (vedi sotto) |
-| 🔓 | `GET /api/eventi/{id}` | Dettaglio di un evento |
+| 🔓 | `GET /api/eventi/mappa` | Gli stessi risultati come puntine (massimo 300) |
+| 🔓 | `GET /api/eventi/popolari` | "I più popolari" |
+| 🔓 | `GET /api/eventi/{id}` · `/simili` | Dettaglio e "Ti potrebbero piacere" |
+| 🔓 | `POST /api/eventi/{id}/visita` | Conta una visita (stesso indirizzo e stesso evento: una ogni mezz'ora) |
 | 👤 | `GET /api/eventi/seguiti` | "Dai profili che segui" |
-| 👤 | `POST /api/eventi` | Pubblica (solo con email verificata) |
-| 👤 | `PUT /api/eventi/{id}` | Modifica (solo il proprietario) |
-| 👤 | `DELETE /api/eventi/{id}` | Cancella (solo il proprietario) |
+| 👤 | `POST /api/eventi` | Pubblica (solo con email verificata), anche ripetuto ogni settimana |
+| 👤 | `PUT` · `DELETE /api/eventi/{id}` | Modifica / cancella (solo il proprietario) |
+| 👤 | `PUT` · `DELETE /api/eventi/{id}/preferito` | Il cuore |
+| 👤 | `POST /api/eventi/{id}/segnalazioni` | Segnala un evento |
 | 🔓 | `GET /api/categorie` | Lista delle categorie attive |
+| 🔓 | `GET /condividi/{id}` | Pagina con l'anteprima per la condivisione sui social |
 
-### Admin (`admin/`)
+### "Ci vado" e iscrizioni (`partecipazione/`, `iscrizione/`)
 
 | | Endpoint | A cosa serve |
 |---|---|---|
-| 🛡️ | `GET /api/admin/eventi` · `GET /api/admin/account` | Elenchi completi, con ricerca |
-| 🛡️ | `PATCH /api/admin/eventi/{id}` | Nascondi / mostra un evento |
-| 🛡️ | `DELETE /api/admin/eventi/{id}` | Cancella un evento |
-| 🛡️ | `POST /api/admin/account/{id}/sospendi` · `/riattiva` | Sospendi / riattiva un utente |
-| 🛡️ | `POST /api/admin/categorie` · `PUT /api/admin/categorie/{id}` | Aggiungi, rinomina, attiva/disattiva categorie |
+| 🔓/👤 | `GET` · `PUT` · `DELETE /api/eventi/{id}/partecipazione` | I numeri sono per tutti; rispondere "Ci vado / Forse / No" serve il login |
+| 🔓 | `GET /api/eventi/{id}/chi-ci-va` | Numeri e facce di chi ci va (solo chi l'ha scelto) |
+| 🔓/👤 | `GET` · `PUT` · `DELETE /api/eventi/{id}/iscrizione` | Posti liberi per tutti; iscriversi (persone, lista d'attesa) serve il login |
+| 👤 | `GET /api/eventi/{id}/iscrizioni.csv` | Elenco degli iscritti per chi organizza |
+| 👤 | `PUT /api/eventi/{id}/iscrizioni/{username}/presente` | Spunta all'ingresso |
+| 👤 | `POST /api/eventi/{id}/messaggio` | Chi organizza scrive agli iscritti (massimo 5 al giorno per evento) |
+
+### Luoghi (`geocodifica/`)
+
+| | Endpoint | A cosa serve |
+|---|---|---|
+| 🔓 | `GET /api/geocodifica?q=` | Da indirizzo a coordinate (Nominatim) |
+| 🔓 | `GET /api/geocodifica/citta?lat=&lng=` | Il nome della città da una posizione |
+| 🔓 | `GET /api/geocodifica/suggerimenti?q=` | Luoghi suggeriti mentre si scrive (Photon) |
+
+### Assistenza e admin (`assistenza/`, `admin/`)
+
+| | Endpoint | A cosa serve |
+|---|---|---|
+| 🔓 | `POST /api/assistenza` | Messaggio all'assistenza |
+| 🛡️ | `GET /api/admin/riepilogo` · `/statistiche` | Numeri e grafici della dashboard admin |
+| 🛡️ | `GET /api/admin/eventi` · `GET /api/admin/utenti` | Elenchi completi, con ricerca |
+| 🛡️ | `PATCH /api/admin/eventi/{id}/visibilita` · `DELETE /api/admin/eventi/{id}` | Nascondi / mostra / cancella un evento |
+| 🛡️ | `PATCH /api/admin/utenti/{id}/sospensione` · `/verificato` | Sospendi o riattiva, spunta "verificato" |
+| 🛡️ | `GET` · `POST /api/admin/categorie` · `PATCH /api/admin/categorie/{id}` | Elenco, aggiungi, attiva/disattiva |
+| 🛡️ | `GET /api/admin/segnalazioni` · `POST …/{id}/risolta` | Segnalazioni |
+| 🛡️ | `GET /api/admin/messaggi` · `POST …/{id}/risposta` | Messaggi all'assistenza e risposta via email |
 
 Le categorie **non si cancellano, si disattivano**, così gli eventi che le usano non restano "senza categoria".
 
@@ -268,12 +328,14 @@ Come si caricano le foto: vedi sezione 6.
 - Il geocoding avviene **solo quando si crea o modifica un evento**, non durante le ricerche: le coordinate restano salvate nel database.
 - **È il backend a chiamare Nominatim**, così le regole d'uso si rispettano in un solo punto.
 - Il codice che parla con Nominatim sta dietro un'interfaccia **`Geocoder`**: per passare a Google o a un altro fornitore si cambia solo quel pezzo.
+- **Luoghi suggeriti mentre si scrive:** Nominatim non lo permette, quindi si usa **Photon** (`photon.komoot.io`, sempre dati OpenStreetMap), chiamato dal backend dietro l'interfaccia `Suggeritore`. Massimo 6 suggerimenti, cercati in Italia, ricordati in memoria (ultime 500 ricerche), limite di 90 richieste al minuto per indirizzo. Servono nel campo "Dove" della home (anche senza login) e nel modulo dell'evento.
 - **Puntina sulla mappa:** nel modulo dell'evento si scrive l'indirizzo, si preme "Trova sulla mappa", compare una puntina e la si può **trascinare** nel punto esatto. Le coordinate salvate sono quelle della puntina. Così si risolvono le imprecisioni e i luoghi senza indirizzo preciso.
 
 ### La posizione di chi cerca
 
 - Il browser chiede il permesso di usare la posizione (geolocalizzazione).
-- Se viene negato, si può scrivere una città, che il backend geocodifica.
+- Se viene negato, si può scrivere una città o un indirizzo (con i luoghi suggeriti), che il backend geocodifica.
+- Con "Usa la tua posizione" il backend legge il nome della città (`/api/geocodifica/citta`) per scrivere "Eventi entro 25 km da …".
 - La posizione di chi cerca **non viene mai salvata**.
 
 ### Le mappe nel sito
@@ -332,16 +394,19 @@ Come si caricano le foto: vedi sezione 6.
 
 | Indirizzo | Pagina | Chi la vede |
 |---|---|---|
-| `/` | Home: filtri, elenco eventi, "Dai profili che segui" | Tutti ("seguiti" solo da loggati) |
-| `/eventi/:id` | Dettaglio evento con mappa piccola | Tutti |
-| `/@username` | Profilo pubblico con pulsante Segui | Tutti |
-| `/accedi` · `/registrati` | Login (anche Google) e registrazione | Visitatori |
+| `/` | Home: barra "Cosa + Dove", sezioni, eventi per giorno, popolari, "Per te", "Dai profili che segui", mappa | Tutti (le righe personali solo da loggati) |
+| `/sezione/:nome` | Una sezione (Concerti, Mangiare e bere, …) | Tutti |
+| `/eventi/:id` | Dettaglio evento: mappa piccola, "Ci vado", iscrizione, simili, condividi | Tutti |
+| `/@username` | Profilo pubblico: copertina, Segui, seguaci e seguiti, eventi passati | Tutti |
+| `/accedi` · `/registrati` | Login (anche Google) e registrazione; con `?aggiungi=1` aggiungono un account | Visitatori (e chi aggiunge un account) |
 | `/verifica-email` · `/password-dimenticata` · `/reimposta-password` | Pagine dei link via email | Tutti |
 | `/completa-registrazione` | Username e data di nascita dopo Google | Loggati con registrazione incompleta |
-| `/eventi/nuovo` · `/eventi/:id/modifica` | Modulo evento con puntina sulla mappa | Loggati |
-| `/i-miei-eventi` | I miei eventi | Loggati |
-| `/impostazioni` | Profilo, foto, username, elimina account | Loggati |
-| `/admin` | Eventi, account, categorie | Solo admin |
+| `/eventi/nuovo` · `/eventi/:id/modifica` | Modulo evento con puntina, foto, iscrizioni, ripetizioni, bozza | Loggati |
+| `/i-miei-eventi` · `/statistiche` | I miei eventi e le mie statistiche | Loggati |
+| `/preferiti` | Gli eventi col cuore | Loggati |
+| `/impostazioni` | Profilo, foto, copertina, avvisi, elimina account | Loggati |
+| `/assistenza` | Modulo per scrivere all'assistenza | Tutti |
+| `/admin` | Panoramica, eventi, utenti, categorie, segnalazioni, messaggi | Solo admin |
 | `/privacy` · `/termini` | Informativa privacy e termini d'uso | Tutti |
 | altro | "Pagina non trovata" | Tutti |
 
@@ -372,8 +437,8 @@ frontend/src/
 
 ### Il proxy di Vite (sviluppo)
 
-- Vite gira al backend (`localhost:8080`) tutte le richieste che iniziano con `/api`, `/media`, `/oauth2` e `/login/oauth2`. Il browser vede un solo indirizzo (`localhost:5173`): i cookie funzionano senza trucchi e le annotazioni `@CrossOrigin` vengono tolte.
-- Online: sito e backend sotto lo stesso dominio (vedi punti aperti).
+- Vite gira al backend (`localhost:8080`) tutte le richieste che iniziano con `/api`, `/media` e `/condividi` (ci sono ancora `/oauth2` e `/login/oauth2`, rimasti dal vecchio accesso con Google e non più usati). Il browser vede un solo indirizzo (`localhost:5173`): i cookie funzionano senza trucchi e le annotazioni `@CrossOrigin` vengono tolte.
+- Online: sito e backend nella stessa immagine Docker, sotto lo stesso dominio (vedi `ONLINE.md`).
 
 ### Altre scelte
 
@@ -381,6 +446,9 @@ frontend/src/
 - **Mobile first**: si progetta prima per il telefono.
 - **CSS Modules** (già inclusi in Vite): CSS normale, un file per componente.
 - **Mappe:** `react-leaflet`.
+- **Tema chiaro e scuro**, font Unbounded per i titoli.
+- **Sito installabile (PWA)**: icona e apertura a tutto schermo; niente funzionamento senza internet né notifiche sul telefono.
+- Dopo il cambio account il sito si **ricarica da capo** (non solo i dati), così non restano in memoria dati dell'account di prima.
 
 ---
 
@@ -420,22 +488,25 @@ Ogni passo è un ramo `feature/…`. Dal più fondamentale a quello che si appog
 7. **Admin:** nascondi, cancella, sospendi, categorie.
 8. **Accedi con Google.**
 
+Dopo gli 8 passi (dicembre 2026) sono arrivati: robustezza, nuova grafica, preferiti e assistenza, "Ci vado", iscrizioni, funzioni per chi organizza, messa online con Docker, avvisi, cambio account e campo "Dove". Il dettaglio è nello storico qui sotto.
+
 ---
 
 ## 9. Punti aperti
 
 Cose da decidere più avanti, quando serviranno:
 
-- **Dove mettere FUNder online** (hosting): sito e backend sotto lo stesso dominio, con HTTPS. Da scegliere prima del lancio.
+- **Dove mettere FUNder online** (hosting): l'immagine Docker è pronta (vedi `ONLINE.md`); manca la scelta del servizio, con HTTPS. Da scegliere prima del lancio.
 - **Servizio per l'invio delle email in produzione** (un fornitore SMTP). In sviluppo c'è Mailpit.
 - **Fornitore dello storage per le foto** (Amazon S3, Cloudflare R2…), quando si va online.
 - **Backup del database**: ogni quanto e dove.
-- ~~**Limite ai tentativi** di login, registrazione e "password dimenticata"~~ fatto in v0.9 (`sicurezza/Limitatore`, in memoria). Online serve configurare l'indirizzo vero del visitatore dietro il proxy.
-- **Numero massimo di eventi attivi per utente** e **lunghezze massime** dei campi (titolo, descrizione): l'analisi dice che ci sono, ma i numeri sono da fissare quando si scrive il codice degli eventi.
+- ~~**Limite ai tentativi** di login, registrazione e "password dimenticata"~~ fatto in v0.9 (`sicurezza/Limitatore`, in memoria). Online il profilo `prod` legge l'indirizzo vero del visitatore dietro il proxy (v0.12).
+- ~~**Numero massimo di eventi attivi** e **lunghezze massime**~~ fissati: 20 eventi in programma per persona, titolo 100 caratteri, descrizione 2000, da 1 a 3 foto e da 1 a 3 categorie.
 - **Pulizia degli eventi passati**: se e dopo quanto tempo cancellare eventi finiti e foto, per risparmiare spazio.
-- **Geocoding e mappe a pagamento**, se il traffico crescerà oltre quello che i server gratuiti di OpenStreetMap permettono (il cambio è facile grazie all'interfaccia `Geocoder`).
+- **Geocoding, suggerimenti e mappe a pagamento**, se il traffico crescerà oltre quello che i server gratuiti di OpenStreetMap e Photon permettono (il cambio è facile grazie alle interfacce `Geocoder` e `Suggeritore`).
 - **Testi dell'informativa privacy e dei termini d'uso**: chi li scrive e con quale aiuto.
-- **Test automatici**: JUnit + MockMvc (e un server vero per i controlli sui cookie) contro un database separato, `funder_test`, creato da solo nello stesso PostgreSQL di `docker-compose`.
+- ~~**Test automatici**~~ fatti: JUnit + MockMvc contro un database separato, `funder_test`, creato da solo; girano anche su GitHub a ogni PR (165 test).
+- **Eventi di prova** nel database di sviluppo ("Evento di test", "Test 2"): da togliere prima di andare online.
 - **TypeScript** nel frontend: da valutare più avanti.
 
 ---
@@ -451,3 +522,8 @@ Cose da decidere più avanti, quando serviranno:
 - **v0.7** (dal passo 7, Admin): tutto sotto `/api/admin/**` (solo ruolo ADMIN, ricontrollato dal database a ogni richiesta). Eventi: elenco di tutti (anche nascosti), nascondi/mostra (un evento nascosto sparisce da elenchi, ricerche e profili; lo vedono ancora organizzatore e admin), cancella (con i file). Utenti: elenco con ricerca (username, nome, email; `%` e `_` non fanno da jolly), sospendi/riattiva: sospendere chiude subito le sessioni (dopo il commit) e non vale per gli admin né per se stessi. Categorie: elenco completo, creazione (lo slug si ricava dal nome) e attiva/disattiva; non si cancellano. **Il primo admin si crea da database**: `UPDATE account SET ruolo = 'ADMIN' WHERE username = '...';`. Pannello nel frontend su `/admin` (link "Admin" visibile solo agli admin).
 - **v0.8** (dal passo 8, Google): scelto Google Identity Services nel browser + verifica del token ID nel backend (`POST /api/auth/google`, niente reindirizzamenti lato server): più semplice per un sito React e senza segreto client. `GET /api/auth/google/config` dice al sito se c'è un ID cliente (`GOOGLE_CLIENT_ID`; vuoto = spento, 503). Un account che non ha finito la registrazione ha il permesso `INCOMPLETO` (non UTENTE/ADMIN): `ConfigurazioneSicurezza` gli lascia solo `GET /api/me`, `POST /api/me/completa-registrazione` e `DELETE /api/me`. Collegamento per email: se l'account esiste ed era non verificato, la password viene tolta e le sessioni chiuse. Eliminazione di chi non ha password: `{"conferma": "ELIMINA"}`. Setup in `docs/GOOGLE.md`. **Non provato con Google vero** (serve l'ID cliente): provati i test con Google finto e la pagina di completamento nel browser.
 - **v0.9** (revisione di robustezza): limiti ai tentativi (login, registrazione, recupero password, eliminazione account, ricerca luoghi; risposta 429); le foto si raddrizzano secondo l'EXIF (libreria `metadata-extractor`), che poi sparisce: supera la nota di v0.4; la password del database sta in `.env` (vedi `.env.example`); test su `funder_test`; i codici email scaduti si cancellano ogni 6 ore; gli eventi di un account sospeso non sono più visibili; dal backend avviato nella cartella principale le foto finiscono comunque in `backend/media`.
+- **v0.10** (nuova grafica e prime funzioni nuove, V8–V11): tema scuro e chiaro, sezioni in alto (nuova categoria Concerti), menu dell'account, avatar da scegliere; luoghi suggeriti nel modulo dell'evento (Photon, allora solo da loggati); cuore e preferiti (`preferito`); visite contate per giorno (`visita_giorno`, senza sapere chi è; una visita ogni mezz'ora per indirizzo); "aperto a tutti" o "posti limitati"; segnalazioni e messaggi all'assistenza (`segnalazione`, `messaggio_assistenza`) con dashboard admin.
+- **v0.11** (funzioni per chi cerca e per chi organizza, V12–V14): "Ci vado / Forse / No" (`partecipazione`) e iscrizioni (`iscrizione`) sono alternativi sullo stesso evento; iscrizioni con posti (1–5000), fino a 10 persone, lista d'attesa che sale da sola, email, CSV; statistiche per chi organizza; ricerca per parola e date, vista mappa (massimo 300 puntine), eventi simili, calendario e condivisione (`/condividi/{id}` con l'anteprima); eventi ripetuti ogni settimana (fino a 12 copie, avviso a chi segue una volta sola), duplica evento, spunta "verificato" data dall'admin.
+- **v0.12** (pronto per online): una sola immagine Docker, profilo `prod` (indirizzo vero dietro il proxy, cookie solo HTTPS), intestazioni di sicurezza, controlli automatici su GitHub. Istruzioni in `ONLINE.md`, verifiche in `CHECKUP_SICUREZZA.md`.
+- **v0.13** (avvisi e "effetto wow", V15): campanella (`notifica`, ultime 30) ed email per nuovo evento da chi segui, evento cambiato o cancellato, promemoria il giorno prima, riepilogo del weekend il giovedì alle 9 (5 eventi), messaggi agli iscritti (massimo 5 al giorno per evento); ogni tipo di email si spegne dalle impostazioni; "chi ci va" mostra solo chi ha scelto `mostra_partecipazioni`; copertina del profilo, seguaci e seguiti, eventi passati, presenti spuntati all'ingresso; home per giorni, "Per te" e "I più popolari"; sito installabile (PWA).
+- **v0.14** (cambio account e campo "Dove", V16): più account nello stesso browser (massimo 5) dentro una sola sessione, con `account.versione_sessione` per togliere gli account dopo un cambio password o una sospensione; i luoghi suggeriti diventano pubblici (limite 90 al minuto) per il campo "Dove" della home, che sostituisce il pulsante "Vicino a me" con "Usa la tua posizione". Tolto Dependabot: le librerie si aggiornano a mano.
