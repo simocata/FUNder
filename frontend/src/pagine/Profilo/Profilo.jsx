@@ -169,9 +169,7 @@ function ProfiloDi({ username }) {
               cambiaCampanella.mutate(accesa)
             }}
             occupato={cambiaCampanella.isPending}
-            testoAcceso="Avvisi attivi"
-            testoSpento="Attiva gli avvisi"
-            titolo="Un avviso nella campanella (e per email, se la vuoi) a ogni suo nuovo evento"
+            etichetta="Avvisi sui suoi nuovi eventi"
           />
         )}
         <CodiceQr link={`${window.location.origin}/@${profilo.username}`} nomeFile={`funder-${profilo.username}`} etichetta="Codice QR del profilo" />

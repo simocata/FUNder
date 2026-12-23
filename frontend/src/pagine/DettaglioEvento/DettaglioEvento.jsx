@@ -171,9 +171,9 @@ export default function DettaglioEvento() {
           <p className={styles.prezzo}>{formattaPrezzo(evento.prezzo)}</p>
           <div className={styles.cuoreRiga}>
             <Cuore evento={evento} />
+            {utente && !mio && <CampanellaEvento idEvento={evento.id} />}
             <Statistiche evento={evento} />
           </div>
-          {utente && !mio && <CampanellaEvento idEvento={evento.id} />}
           <ChiCiVa idEvento={evento.id} />
           <div id="chi-viene" className={styles.partecipa}>
             <CiVado evento={evento} />
