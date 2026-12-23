@@ -12,6 +12,7 @@ import CiVado from '../../componenti/CiVado/CiVado.jsx'
 import CampanellaEvento from '../../componenti/PulsanteCampanella/CampanellaEvento.jsx'
 import ChiCiVa from '../../componenti/ChiCiVa/ChiCiVa.jsx'
 import CodiceQr from '../../componenti/CodiceQr/CodiceQr.jsx'
+import Domande from '../../componenti/Domande/Domande.jsx'
 import Galleria from '../../componenti/Galleria/Galleria.jsx'
 import MessaggioIscritti from '../../componenti/MessaggioIscritti/MessaggioIscritti.jsx'
 import SchedaEvento from '../../componenti/SchedaEvento/SchedaEvento.jsx'
@@ -140,6 +141,7 @@ export default function DettaglioEvento() {
           <Suspense fallback={<p>Carico la mappa…</p>}>
             <Mappa latitudine={evento.latitudine} longitudine={evento.longitudine} descrizione={`Mappa: ${evento.luogo}`} />
           </Suspense>
+          <Domande evento={evento} nomeOrganizzatore={nomeOrganizzatore} />
         </div>
 
         {/* Il "biglietto": quando, dove, quanto */}

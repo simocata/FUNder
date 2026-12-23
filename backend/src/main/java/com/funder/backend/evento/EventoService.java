@@ -305,13 +305,17 @@ public class EventoService {
     }
 
     @Transactional(readOnly = true)
-    public Pagina<EventoResponse> preferiti(long accountId, int pagina) {
+    public Pagina<EventoResponse> preferiti(long accountId, int pagina, boolean passati) {
         int numero = Pagina.numero(pagina);
         List<Long> ids = eventoRepository.preferitiDi(accountId);
         if (ids.isEmpty()) {
             return new Pagina<>(List.of(), numero, DIMENSIONE_PAGINA, 0, 0);
         }
-        return Pagina.da(eventoRepository.visibiliTra(ids, PageRequest.of(numero, DIMENSIONE_PAGINA)), EventoResponse::da);
+        var richiesta = PageRequest.of(numero, DIMENSIONE_PAGINA);
+        Instant adesso = orologio.instant();
+        return Pagina.da(passati
+                ? eventoRepository.visibiliPassatiTra(ids, adesso, richiesta)
+                : eventoRepository.visibiliInArrivoTra(ids, adesso, richiesta), EventoResponse::da);
     }
 
     /** Quanti eventi in "I più popolari" e in "Per te". */

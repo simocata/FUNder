@@ -53,14 +53,25 @@ public interface EventoRepository extends JpaRepository<Evento, Long>, JpaSpecif
     @Query(value = "select evento_id from preferito where account_id = :accountId", nativeQuery = true)
     List<Long> preferitiDi(long accountId);
 
-    /** Gli eventi con il cuore che si possono ancora vedere, per data. */
+    /** Gli eventi con il cuore che si possono ancora vedere e non sono ancora finiti: prima i più vicini. */
     @EntityGraph(attributePaths = "organizzatore")
     @Query("""
             select e from Evento e
             where e.id in :ids and e.visibile = true and e.organizzatore.sospeso = false
+              and coalesce(e.fine, e.inizio) >= :adesso
             order by e.inizio, e.id
             """)
-    Page<Evento> visibiliTra(Collection<Long> ids, Pageable pagina);
+    Page<Evento> visibiliInArrivoTra(Collection<Long> ids, Instant adesso, Pageable pagina);
+
+    /** Gli eventi con il cuore già finiti: prima i più recenti. */
+    @EntityGraph(attributePaths = "organizzatore")
+    @Query("""
+            select e from Evento e
+            where e.id in :ids and e.visibile = true and e.organizzatore.sospeso = false
+              and coalesce(e.fine, e.inizio) < :adesso
+            order by e.inizio desc, e.id desc
+            """)
+    Page<Evento> visibiliPassatiTra(Collection<Long> ids, Instant adesso, Pageable pagina);
 
     @Modifying
     @Query("update Evento e set e.visite = e.visite + 1 where e.id = :id and e.visibile = true")

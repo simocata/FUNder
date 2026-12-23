@@ -35,7 +35,8 @@ public class Limitatore {
         MESSAGGI_ASSISTENZA(5, Duration.ofHours(1)),
         SEGNALAZIONI(10, Duration.ofHours(1)),
         USERNAME_DISPONIBILE(120, Duration.ofMinutes(15)),
-        MESSAGGI_ISCRITTI(5, Duration.ofDays(1));
+        MESSAGGI_ISCRITTI(5, Duration.ofDays(1)),
+        DOMANDE(20, Duration.ofHours(1));
 
         final int massimo;
         final Duration finestra;
