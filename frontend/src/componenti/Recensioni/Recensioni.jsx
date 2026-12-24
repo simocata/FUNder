@@ -7,6 +7,7 @@ import { mostraMessaggio } from '../../utilita/messaggi.js'
 import { tempoFa } from '../../utilita/date.js'
 import Avatar from '../Avatar/Avatar.jsx'
 import ErroreCaricamento from '../ErroreCaricamento/ErroreCaricamento.jsx'
+import RimandaConferma from '../RimandaConferma/RimandaConferma.jsx'
 import Segnala from '../Segnala/Segnala.jsx'
 import { MOTIVI_CONTENUTI } from '../Segnala/motivi.js'
 import Stelle, { Stella } from '../Stelle/Stelle.jsx'
@@ -51,7 +52,7 @@ export default function Recensioni({ evento, mio }) {
       {riepilogo.totale === 0 && (
         <p className={styles.nota}>
           {!finito
-            ? 'Le recensioni arrivano dopo l’evento, da chi si era iscritto o aveva risposto al sondaggio.'
+            ? 'Le recensioni arrivano dopo l’evento, da chi si era iscritto o aveva risposto «Ci vado».'
             : mio
               ? 'Ancora nessuna recensione: arriveranno da chi c’era.'
               : 'Ancora nessuna recensione.'}
@@ -104,7 +105,13 @@ export default function Recensioni({ evento, mio }) {
       )}
       {utente && !mio && !possoVotare && !mia && finito && (
         <p className={styles.nota}>
-          Le recensioni le lascia chi si era iscritto o aveva risposto «Ci vado» o «Forse», fino a 30 giorni dopo.
+          Le recensioni le lascia chi si era iscritto o aveva risposto «Ci vado», fino a 30 giorni dopo.
+          {!utente.emailVerificata && (
+            <>
+              {' '}
+              Prima però va confermata la tua email. <RimandaConferma />
+            </>
+          )}
         </p>
       )}
 

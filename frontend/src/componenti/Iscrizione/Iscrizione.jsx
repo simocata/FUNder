@@ -57,7 +57,8 @@ export default function Iscrizione({ evento }) {
   const pieno = restanti === 0
   const errore = iscrivi.error ?? disdici.error
   const occupato = iscrivi.isPending || disdici.isPending
-  const daConfermare = Boolean(utente) && !utente.emailVerificata && !mia
+  const organizzoIo = Boolean(utente) && utente.username === evento.organizzatore.username
+  const daConfermare = Boolean(utente) && !utente.emailVerificata && !mia && !organizzoIo
 
   function invia() {
     if (!utente) return navigate('/accedi', { state: ritorno })
@@ -67,7 +68,7 @@ export default function Iscrizione({ evento }) {
   return (
     <section className={styles.iscrizione} aria-labelledby="titolo-iscrizione">
       <div className={styles.testa}>
-        <h2 id="titolo-iscrizione">Iscriviti all'evento</h2>
+        <h2 id="titolo-iscrizione">{organizzoIo ? 'Iscrizioni' : 'Iscriviti all’evento'}</h2>
         <span className={`${styles.badge} ${pieno ? styles.pieno : ''}`}>
           {!limitati ? 'Posti illimitati' : pieno ? 'Posti finiti' : restanti === 1 ? 'Ultimo posto!' : `Ancora ${restanti} posti`}
         </span>
@@ -103,6 +104,13 @@ export default function Iscrizione({ evento }) {
 
       {finito ? (
         <p className={styles.sottile}>L'evento è finito: non ci si può più iscrivere.</p>
+      ) : organizzoIo ? (
+        // Chi organizza non occupa un posto; se si era iscritto prima, può solo togliersi
+        mia && (
+          <button type="button" className={styles.disdici} disabled={occupato} onClick={() => disdici.mutate()}>
+            Togli la tua iscrizione
+          </button>
+        )
       ) : daConfermare ? (
         <p role="status" className={styles.daConfermare}>
           Per iscriverti conferma prima la tua email: ti abbiamo scritto un link a <strong>{utente.email}</strong>.{' '}
@@ -137,7 +145,7 @@ export default function Iscrizione({ evento }) {
           </div>
         </div>
       )}
-      {!mia && !finito && !daConfermare && <p className={styles.sottile}>Iscrivendoti, nome ed email del tuo account vanno a chi organizza l'evento.</p>}
+      {!mia && !finito && !daConfermare && !organizzoIo && <p className={styles.sottile}>Iscrivendoti, nome ed email del tuo account vanno a chi organizza l'evento.</p>}
       {errore && <p role="alert" className={styles.errore}>{errore.message}</p>}
 
       {data.iscritti && (

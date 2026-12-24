@@ -225,7 +225,14 @@ function FormEvento({ id, iniziale, fotoIniziali, fotoDaCopiare = [], copiaDi = 
       queryClient.invalidateQueries({ queryKey: ['mieiEventi'] })
       navigate(`/eventi/${evento.id}`, { replace: true })
     },
-    onError: (e) => setErrore({ campo: e.campo, messaggio: e.message }),
+    onError: (e, corpo) => {
+      // Togliere l'iscrizione cancella chi si è già iscritto: si fa solo dopo un sì
+      if (e.codice === 'CI_SONO_ISCRITTI' && window.confirm(`${e.message}.\n\nVuoi continuare?`)) {
+        invio.mutate({ ...corpo, togliIscritti: true })
+        return
+      }
+      setErrore({ campo: e.campo, messaggio: e.message })
+    },
   })
 
   const cambia = (campo) => (valore) => setDati((d) => ({ ...d, [campo]: valore }))
@@ -389,7 +396,7 @@ function FormEvento({ id, iniziale, fotoIniziali, fotoDaCopiare = [], copiaDi = 
 
   const erroreGenerale = errore && !errore.campo ? errore.messaggio : null
   // Errori su campi che non hanno una casella propria (es. un codice senza campo) li mostriamo in alto
-  const campiConCasella = ['titolo', 'descrizione', 'inizio', 'fine', 'luogo', 'indirizzo', 'latitudine', 'longitudine', 'prezzo', 'linkEsterno', 'categorie', 'foto', 'postiMassimi', 'ripetizioni']
+  const campiConCasella = ['titolo', 'descrizione', 'inizio', 'fine', 'luogo', 'indirizzo', 'latitudine', 'longitudine', 'prezzo', 'linkEsterno', 'categorie', 'foto', 'postiMassimi', 'ripetizioni', 'iscrizione']
   const erroreAltrove = errore?.campo && !campiConCasella.includes(errore.campo) ? errore.messaggio : null
 
   return (
@@ -529,7 +536,7 @@ function FormEvento({ id, iniziale, fotoIniziali, fotoDaCopiare = [], copiaDi = 
               <p className={styles.link}>Chi si iscrive vede che nome ed email del suo account arrivano a te.</p>
             </>
           )}
-          {erroreDi('iscrizione') && <p role="alert" className={styles.erroreGenerale}>{erroreDi('iscrizione')}</p>}
+          {erroreDi('iscrizione') && <p role="alert" className={styles.erroreGenerale} tabIndex={-1} data-errore>{erroreDi('iscrizione')}</p>}
         </fieldset>
         </section>
         <section className={stiliFoto.sezione} aria-labelledby="passo-5">

@@ -166,9 +166,29 @@ class RecensioniTest {
         assertThat(jdbc.queryForObject("select count(*) from notifica where account_id = ?", Long.class, anna.getId())).isEqualTo(1);
         assertThat(jdbc.queryForObject("select testo from notifica where account_id = ?", String.class, anna.getId()))
                 .isEqualTo("«Festa» è finito: lascia una recensione");
-        assertThat(jdbc.queryForObject("select count(*) from notifica where account_id in (?, ?)", Long.class,
-                forse.getId(), iscritta.getId())).isEqualTo(2);
-        assertThat(jdbc.queryForObject("select count(*) from notifica where account_id in (?, ?)", Long.class,
-                nonPosso.getId(), circolo.getId())).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from notifica where account_id = ?", Long.class, iscritta.getId())).isEqualTo(1);
+        // Chi non può lasciare una recensione non riceve l'invito a scriverla
+        assertThat(jdbc.queryForObject("select count(*) from notifica where account_id in (?, ?, ?)", Long.class,
+                forse.getId(), nonPosso.getId(), circolo.getId())).isZero();
+    }
+
+    @Test
+    void chiHaRispostoForseONonHaConfermatoLEmailNonVota() throws Exception {
+        Account circolo = account("circolo.rf");
+        Account forse = account("forse.rf");
+        Account finta = account("finta.rf");
+        jdbc.update("update account set email_verificata = false where id = ?", finta.getId());
+        long id = evento(circolo.getId(), "Ieri", "now() - interval '1 day'");
+        jdbc.update("insert into partecipazione (account_id, evento_id, risposta) values (?, ?, 'FORSE')", forse.getId(), id);
+        ciVa(finta, id);
+        for (Account chi : java.util.List.of(forse, finta)) {
+            mvc.perform(get("/api/eventi/" + id + "/recensioni").with(come(chi))).andExpect(jsonPath("$.possoVotare").value(false));
+            mvc.perform(put("/api/eventi/" + id + "/recensione").with(come(chi)).with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON).content(voto(1, null)))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.codice").value(chi == forse ? "NON_C_ERI" : "EMAIL_NON_VERIFICATA"));
+        }
+        jdbc.update("update account set email_verificata = true where id = ?", finta.getId());
+        mvc.perform(get("/api/eventi/" + id + "/recensioni").with(come(finta))).andExpect(jsonPath("$.possoVotare").value(true));
     }
 }

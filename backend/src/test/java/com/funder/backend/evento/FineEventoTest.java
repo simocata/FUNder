@@ -39,6 +39,7 @@ class FineEventoTest {
         long id = jdbc.queryForObject("""
                 insert into evento (organizzatore_id, titolo, inizio, fine, luogo, indirizzo, latitudine, longitudine, chiedi_partecipazione)
                 values (?, ?, %s, %s, 'Sala', 'Via Roma 1', 45.46, 9.19, true) returning id""".formatted(inizio, fine), Long.class, chi.getId(), nome);
+        jdbc.update("update account set email_verificata = true where id = ?", fan.getId()); // solo chi l'ha confermata recensisce
         jdbc.update("insert into preferito (account_id, evento_id) values (?, ?)", fan.getId(), id);
         jdbc.update("insert into partecipazione (account_id, evento_id, risposta) values (?, ?, 'SI')", fan.getId(), id);
         int inArrivo = finito ? 0 : 1;

@@ -126,6 +126,9 @@ public class IscrizioneService {
                 .params(eventoId, chi).query(Boolean.class).optional().orElse(null);
 
         if (esistente == null) {
+            if (chi == evento.organizzatoreId()) {
+                throw ErroreApplicazione.conflitto("EVENTO_TUO", "È un tuo evento: non serve iscriverti, e il posto resta per gli altri", null);
+            }
             controllaEmailConfermata(chi);
             // Chi arriva dopo non passa avanti a chi aspetta già
             boolean sta = evento.postiMassimi() == null || (!attesaPresente && occupati + persone <= evento.postiMassimi());
@@ -214,6 +217,37 @@ public class IscrizioneService {
         }
     }
 
+    /**
+     * Chi organizza non vuole più le iscrizioni. Se qualcuno si è già iscritto serve la sua conferma:
+     * le iscrizioni si cancellano (altrimenti conterebbero ancora tra chi ci va) e ognuno viene avvisato.
+     */
+    @Transactional
+    public void chiudi(long eventoId, boolean confermato) {
+        Evento evento = trova(eventoId, null, true, true);
+        List<Long> iscritti = db.sql("select account_id from iscrizione where evento_id = ?").param(eventoId).query(Long.class).list();
+        if (iscritti.isEmpty()) {
+            return;
+        }
+        if (evento.finito()) {
+            throw ErroreApplicazione.datiNonValidi("EVENTO_FINITO",
+                    "L'evento è finito e aveva degli iscritti: l'iscrizione non si può più togliere", "iscrizione");
+        }
+        if (!confermato) {
+            throw ErroreApplicazione.conflitto("CI_SONO_ISCRITTI", iscritti.size() == 1
+                    ? "C'è già un'iscrizione: togliendo l'iscrizione dal sito viene cancellata, e la persona riceve un avviso"
+                    : "Ci sono già %d iscrizioni: togliendo l'iscrizione dal sito vengono cancellate, e ogni persona riceve un avviso"
+                            .formatted(iscritti.size()), "iscrizione");
+        }
+        db.sql("delete from iscrizione where evento_id = ?").param(eventoId).update();
+        for (long chi : iscritti) {
+            avvisi.notifica(chi, "Per «%s» non serve più iscriversi: la tua iscrizione è stata tolta".formatted(evento.titolo()),
+                    "/eventi/" + eventoId);
+            email(chi, "Iscrizione tolta: " + evento.titolo(), evento,
+                    "chi organizza ha tolto le iscrizioni dal sito, quindi la tua non vale più. L'evento resta in programma: "
+                            + "guarda la pagina per sapere come partecipare.", false);
+        }
+    }
+
     // ── Promemoria e riepilogo ──
 
     /** Ogni mezz'ora: agli eventi che iniziano nelle prossime 24 ore, promemoria agli iscritti e riepilogo a chi organizza. */
@@ -276,6 +310,10 @@ public class IscrizioneService {
     }
 
     private void email(long accountId, String oggetto, Evento evento, String frase) {
+        email(accountId, oggetto, evento, frase, true);
+    }
+
+    private void email(long accountId, String oggetto, Evento evento, String frase, boolean siPuoDisdire) {
         db.sql("select username, email from account where id = ? and email_verificata").param(accountId)
                 .query((r, n) -> new String[] {r.getString(1), r.getString(2)}).optional().ifPresent(a ->
                         eventi.publishEvent(new EmailDaInviare(a[1], oggetto, """
@@ -286,10 +324,9 @@ public class IscrizioneService {
                                 %s
                                 %s, a %s (%s)
                                 I dettagli: %s
-
-                                Per disdire apri la pagina dell'evento e premi «Disdici».
-                                """.formatted(a[0], frase, evento.titolo(), QUANDO.format(evento.inizio()), evento.luogo(),
-                                evento.indirizzo(), link(evento)))));
+                                %s""".formatted(a[0], frase, evento.titolo(), QUANDO.format(evento.inizio()), evento.luogo(),
+                                evento.indirizzo(), link(evento),
+                                siPuoDisdire ? "\nPer disdire apri la pagina dell'evento e premi «Disdici».\n" : ""))));
     }
 
     static String quandoBreve(Instant istante) {

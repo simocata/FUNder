@@ -233,7 +233,10 @@ public class EventoService {
         controllaNumeroFoto(daTenere.size(), nuoveFoto.size());
         if (richiesta.iscrizione()) {
             iscrizioneService.controllaNuoviPosti(id, richiesta.postiMassimi());
+        } else if (evento.isIscrizioniAperte()) {
+            iscrizioneService.chiudi(id, richiesta.togliIscritti());
         }
+        boolean spostato = !richiesta.inizio().equals(evento.getInizio()) || !java.util.Objects.equals(richiesta.fine(), evento.getFine());
         String cambiamento = cambiamento(evento, richiesta);
         applica(evento, richiesta);
         // Più posti: chi era in lista d'attesa e ora ci sta viene iscritto (e avvisato)
@@ -254,6 +257,10 @@ public class EventoService {
         fotoService.cancellaDopoCommit(daCancellare);
         aggiungiFoto(evento, fotoService.salva(nuoveFoto));
         evento.setModificatoIl(orologio.instant());
+        if (spostato) {
+            eventoRepository.flush();
+            avvisi.dataSpostata(evento.getId());
+        }
         if (cambiamento != null) {
             eventoRepository.flush();
             avvisi.eventoCambiato(evento.getId(), cambiamento);

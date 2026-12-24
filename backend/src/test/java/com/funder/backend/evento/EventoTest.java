@@ -380,6 +380,36 @@ class EventoTest {
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.codice").value("DATA_NEL_PASSATO"));
     }
 
+    private ResultActions modifica(long id, Map<String, Object> corpo) throws Exception {
+        return mvc.perform(multipartEvento(HttpMethod.PUT, "/api/eventi/" + id, corpo, 0, fotoDi(id))
+                .with(user(String.valueOf(mario.getId())).roles("UTENTE")).with(csrf()));
+    }
+
+    @Test
+    void modificandoUnEventoConIscrittiNessunoSparisceInSilenzio() throws Exception {
+        Map<String, Object> corpo = evento("Con iscritti", tra(5), musica);
+        corpo.put("iscrizione", true);
+        corpo.put("postiMassimi", 5);
+        long id = pubblicaOk(mario, corpo);
+        jdbc.update("insert into iscrizione (account_id, evento_id, persone) values (?, ?, 4)", lucia.getId(), id);
+        jdbc.update("update evento set promemoria_inviato_il = now() where id = ?", id);
+
+        corpo.put("postiMassimi", 1);
+        modifica(id, corpo).andExpect(status().isBadRequest()).andExpect(jsonPath("$.codice").value("POSTI_TROPPO_POCHI"))
+                .andExpect(jsonPath("$.campo").value("postiMassimi"));
+        corpo.put("postiMassimi", 4);
+        corpo.put("inizio", tra(9).toString());
+        modifica(id, corpo).andExpect(status().isOk());
+        // Spostato: il promemoria del giorno prima dovrà ripartire
+        assertThat(jdbc.queryForObject("select promemoria_inviato_il is null from evento where id = ?", Boolean.class, id)).isTrue();
+
+        corpo.put("iscrizione", false);
+        modifica(id, corpo).andExpect(status().isConflict()).andExpect(jsonPath("$.codice").value("CI_SONO_ISCRITTI"));
+        corpo.put("togliIscritti", true);
+        modifica(id, corpo).andExpect(status().isOk()).andExpect(jsonPath("$.iscrizioniAperte").value(false));
+        mvc.perform(get("/api/eventi/" + id + "/chi-ci-va")).andExpect(jsonPath("$.totale").value(0));
+    }
+
     @Test
     void siCancellaSoloIlProprioEvento() throws Exception {
         long id = pubblicaOk(mario, evento("Da cancellare"));
