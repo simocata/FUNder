@@ -359,6 +359,14 @@ public class EventoService {
         trovaDelProprietario(id, accountId);
     }
 
+    /** 404 se l'evento non c'è. */
+    @Transactional(readOnly = true)
+    public void controllaEsiste(long id) {
+        if (!eventoRepository.existsById(id)) {
+            throw nonTrovato();
+        }
+    }
+
     /** Una visita in più alla pagina dell'evento. Chi lo organizza non si conta. */
     @Transactional
     public void visita(long id, Long chiGuarda) {

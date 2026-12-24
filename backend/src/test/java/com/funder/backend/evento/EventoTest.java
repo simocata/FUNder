@@ -131,6 +131,18 @@ class EventoTest {
     }
 
     /** Gli id delle foto di un evento (per dire "tienile" in modifica). */
+    /** Una libreria vecchia ci metteva un tempo enorme a leggere un numero fatto di moltissime cifre (CVE-2026-89407). */
+    @Test
+    void unPrezzoLunghissimoSiRifiutaSubito() throws Exception {
+        Account chi = nuovoAccount("prezzo.lungo", true);
+        for (int cifre : new int[] {19_000, 200_000}) {
+            Map<String, Object> corpo = evento("Prezzo lungo");
+            corpo.put("prezzo", "1".repeat(cifre) + "x");
+            org.junit.jupiter.api.Assertions.assertTimeout(java.time.Duration.ofSeconds(1),
+                    () -> pubblica(chi, corpo).andExpect(status().isBadRequest()));
+        }
+    }
+
     private Long[] fotoDi(long id) throws Exception {
         String testo = mvc.perform(get("/api/eventi/" + id)).andReturn().getResponse().getContentAsString();
         return json.readTree(testo).get("foto").findValues("id").stream().map(JsonNode::asLong).toArray(Long[]::new);

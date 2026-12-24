@@ -10,8 +10,9 @@ services:
       POSTGRES_USER: funder_user
       POSTGRES_PASSWORD: ${DB_PASSWORD:?Manca il file .env (copia .env.example e chiamalo .env)}
       POSTGRES_DB: funder_db
+    # Solo da questo computer: senza 127.0.0.1 il database si vedrebbe da tutta la rete (es. il Wi-Fi)
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
@@ -22,8 +23,8 @@ services:
     image: axllent/mailpit:v1.34
     container_name: funder-mailpit
     ports:
-      - "1025:1025"
-      - "8025:8025"
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
 
 volumes:
   postgres_data:

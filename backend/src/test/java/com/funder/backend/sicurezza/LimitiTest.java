@@ -3,8 +3,10 @@ package com.funder.backend.sicurezza;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -100,6 +102,41 @@ class LimitiTest {
                 .isInstanceOf(ErroreApplicazione.class);
         adesso[0] = adesso[0].plus(Duration.ofMinutes(15));
         assertThatCode(() -> limitatore.consuma(Limitatore.Regola.LOGIN_ACCOUNT, "x")).doesNotThrowAnyException();
+    }
+
+    /** Prima bastava riempire la memoria con richieste inutili per far dimenticare tutti i blocchi. */
+    @Test
+    void riempireUnElencoNonCancellaGliAltri() {
+        Limitatore limitatore = new Limitatore(Clock.systemUTC(), true);
+        for (int i = 0; i < 5; i++) {
+            limitatore.consuma(Limitatore.Regola.LOGIN_ACCOUNT, "bloccato");
+        }
+        for (int i = 0; i < 3 * Limitatore.MAX_VOCI; i++) {
+            limitatore.consuma(Limitatore.Regola.VISITA_EVENTO, "visita" + i);
+        }
+        assertThatThrownBy(() -> limitatore.consuma(Limitatore.Regola.LOGIN_ACCOUNT, "bloccato"))
+                .isInstanceOf(ErroreApplicazione.class);
+        // Dentro lo stesso elenco si dimentica solo il più vecchio
+        assertThatThrownBy(() -> limitatore.consuma(Limitatore.Regola.VISITA_EVENTO, "visita" + (3 * Limitatore.MAX_VOCI - 1)))
+                .isInstanceOf(ErroreApplicazione.class);
+        assertThatCode(() -> limitatore.consuma(Limitatore.Regola.VISITA_EVENTO, "visita0")).doesNotThrowAnyException();
+    }
+
+    @Test
+    void leVisiteAEventiInventatiNonSiContano() throws Exception {
+        for (int i = 0; i < 2; i++) { // se si contassero, la seconda sarebbe un 429
+            mvc.perform(post("/api/eventi/999999999/visita").with(csrf())).andExpect(status().isNotFound());
+        }
+    }
+
+    @Test
+    void iscriversiHaUnFreno() throws Exception {
+        account("limite.iscrizioni");
+        String io = String.valueOf(accountRepository.findByUsername("limite.iscrizioni").orElseThrow().getId());
+        for (int i = 0; i <= 30; i++) {
+            mvc.perform(put("/api/eventi/999999999/iscrizione").with(csrf()).with(user(io).roles("UTENTE"))
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"persone\":1}")).andExpect(status().is(i < 30 ? 404 : 429));
+        }
     }
 
     @Test

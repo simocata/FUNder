@@ -43,7 +43,9 @@ class IscrizioneTest {
     private Account account(String username, String nome) {
         Account a = Account.nuovo(username + "@funder.test", "hash", username, LocalDate.of(1990, 1, 1));
         a.setNome(nome);
-        return accountRepository.saveAndFlush(a);
+        accountRepository.saveAndFlush(a);
+        jdbc.update("update account set email_verificata = true where id = ?", a.getId());
+        return a;
     }
 
     private long evento(long organizzatore, Integer posti, String inizio) {
@@ -96,6 +98,19 @@ class IscrizioneTest {
         assertThat(csv).startsWith("\uFEFFNome;Username;Email;Persone;Stato;Iscritto il");
         assertThat(csv).contains("\"anna.i\";\"anna.i@funder.test\";3;Iscritto");
         assertThat(csv).contains("\"'=CMD()\""); // niente formule in Excel
+    }
+
+    @Test
+    void senzaEmailConfermataNonCiSiIscriveENonPartonoEmail() throws Exception {
+        Account organizza = account("organizza.v", "Org");
+        Account finto = account("finto.v", "Finto");
+        jdbc.update("update account set email_verificata = false where id = ?", finto.getId());
+        long id = evento(organizza.getId(), 5, "now() + interval '5 days'");
+        mvc.perform(put("/api/eventi/" + id + "/iscrizione").with(user(String.valueOf(finto.getId())).roles("UTENTE")).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"persone\":1}"))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.codice").value("EMAIL_NON_VERIFICATA"));
+        assertThat(email()).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from iscrizione where evento_id = ?", Long.class, id)).isZero();
     }
 
     @Test

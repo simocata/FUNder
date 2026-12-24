@@ -70,6 +70,7 @@ docker run --rm -p 8081:8080 -e DATABASE_URL=jdbc:postgresql://host.docker.inter
 - [ ] Su GitHub: `main` protetto (solo PR con i controlli verdi)
 - [ ] Prima di andare online, e poi ogni tanto: `npm audit` nella cartella `frontend` per controllare le librerie (Dependabot è stato tolto a dicembre 2026)
 - [ ] Password dell'admin lunga e unica
+- [ ] Database non raggiungibile da internet, con una password nuova (mai quella di sviluppo) e un utente che possiede solo il suo database, non un superuser (l'estensione PostGIS la attiva una volta l'amministratore: `CREATE EXTENSION postgis`)
 - [ ] Un controllo "il sito è acceso?" su `/actuator/health` (es. UptimeRobot) e la raccolta errori (es. Sentry)
 - [ ] Un filtro davanti al sito con limite di richieste (es. Cloudflare)
 - [ ] Mappe e indirizzi: con traffico vero serve un fornitore con un piano adatto (le regole di OpenStreetMap e Nominatim vietano l'uso intenso)

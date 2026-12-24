@@ -119,7 +119,7 @@ I limiti ai tentativi sono provati dai test automatici, non a mano nel browser.
 | "Continua con Google" dal vivo | Manca l'ID cliente di Google; è provato solo dai test |
 | Unire la Pull Request | La decisione è tua; `main` non è stato toccato |
 | Controllo visivo di tutte le 24 pagine della guida | Sul Mac manca lo strumento per trasformarle in immagini |
-| Vecchia password nella cronologia git | `funder_password` resta nei commit passati. È solo quella del database sul tuo Mac; **online ne va usata una diversa** |
+| Vecchia password nella cronologia git | Resta nei commit passati, ma è stata cambiata: non apre più niente |
 
 Limiti noti della soluzione:
 
