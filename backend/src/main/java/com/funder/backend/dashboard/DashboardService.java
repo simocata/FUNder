@@ -58,7 +58,7 @@ public class DashboardService {
 
         List<EventoSeguito> eventi = db.sql("""
                         select e.id, e.titolo, e.inizio, e.visibile,
-                               coalesce(e.fine, e.inizio + interval '6 hours') < now() as finito,
+                               e.termine < now() as finito,
                                e.chiedi_partecipazione, e.iscrizioni_aperte, e.posti_massimi,
                                coalesce((select sum(i.persone) from iscrizione i where i.evento_id = e.id and not i.in_attesa), 0),
                                (select count(*) from iscrizione i where i.evento_id = e.id and i.in_attesa),
@@ -70,7 +70,7 @@ public class DashboardService {
                                (select count(*) from partecipazione p where p.evento_id = e.id and p.risposta = 'FORSE'),
                                (select count(*) from partecipazione p where p.evento_id = e.id and p.risposta = 'NO')
                         from evento e where e.organizzatore_id = :io
-                        order by finito, (case when coalesce(e.fine, e.inizio + interval '6 hours') < now()
+                        order by finito, (case when e.termine < now()
                                                then -extract(epoch from e.inizio) else extract(epoch from e.inizio) end)
                         limit 100""".formatted(OGGI))
                 .param("io", accountId).param("giorni", giorni)

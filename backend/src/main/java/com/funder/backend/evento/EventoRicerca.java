@@ -2,7 +2,6 @@ package com.funder.backend.evento;
 
 import jakarta.persistence.criteria.Predicate;
 import java.math.BigDecimal;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -13,9 +12,6 @@ import org.springframework.data.jpa.domain.Specification;
  * (La ricerca per distanza è in EventoRicercaVicina: i filtri delle due vanno tenuti uguali.)
  */
 final class EventoRicerca {
-
-    /** Un evento senza ora di fine si considera "ancora in corso" per queste ore dopo l'inizio. */
-    static final Duration DURATA_PRESUNTA = Duration.ofHours(6);
 
     private EventoRicerca() {
     }
@@ -84,13 +80,9 @@ final class EventoRicerca {
         return cb.isFalse(evento.get("organizzatore").get("sospeso"));
     }
 
-    /** "Finisce dopo il momento X": con l'ora di fine si guarda quella, altrimenti inizio + durata presunta. */
+    /** "Finisce dopo il momento X" (o proprio allora). */
     private static Predicate finitoDopo(jakarta.persistence.criteria.Root<Evento> evento,
                                         jakarta.persistence.criteria.CriteriaBuilder cb, Instant momento) {
-        Predicate conFine = cb.and(cb.isNotNull(evento.get("fine")),
-                cb.greaterThanOrEqualTo(evento.get("fine"), momento));
-        Predicate senzaFine = cb.and(cb.isNull(evento.get("fine")),
-                cb.greaterThanOrEqualTo(evento.get("inizio"), momento.minus(DURATA_PRESUNTA)));
-        return cb.or(conFine, senzaFine);
+        return cb.greaterThanOrEqualTo(evento.get("termine"), momento);
     }
 }

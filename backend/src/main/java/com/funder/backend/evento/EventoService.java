@@ -231,12 +231,15 @@ public class EventoService {
             throw ErroreApplicazione.datiNonValidi("FOTO_NON_VALIDA", "Una delle foto da tenere non fa parte dell'evento", "foto");
         }
         controllaNumeroFoto(daTenere.size(), nuoveFoto.size());
+        if (richiesta.iscrizione()) {
+            iscrizioneService.controllaNuoviPosti(id, richiesta.postiMassimi());
+        }
         String cambiamento = cambiamento(evento, richiesta);
         applica(evento, richiesta);
         // Più posti: chi era in lista d'attesa e ora ci sta viene iscritto (e avvisato)
         if (evento.isIscrizioniAperte()) {
             eventoRepository.flush();
-            iscrizioneService.promuovi(evento.getId(), evento.getPostiMassimi());
+            iscrizioneService.promuovi(evento.getId());
         }
         // Le foto non tenute si tolgono (i file solo dopo il commit); le nuove si aggiungono in coda
         List<String> daCancellare = new ArrayList<>();
@@ -458,8 +461,7 @@ public class EventoService {
     }
 
     private static boolean finito(Instant inizio, Instant fine, Instant adesso) {
-        Instant termine = fine != null ? fine : inizio.plus(EventoRicerca.DURATA_PRESUNTA);
-        return termine.isBefore(adesso);
+        return Evento.termine(inizio, fine).isBefore(adesso);
     }
 
     /** Date fuori da ogni logica (anno 1 milione...) manderebbero in errore il database. */

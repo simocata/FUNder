@@ -25,8 +25,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class IscrizioneService {
 
     static final int MAX_PERSONE = 10;
-    /** Gli eventi senza una fine durano 6 ore (come nelle ricerche). */
-    private static final String FINITO = "coalesce(e.fine, e.inizio + interval '6 hours') < now()";
     private static final ZoneId ROMA = ZoneId.of("Europe/Rome");
     private static final DateTimeFormatter QUANDO = DateTimeFormatter.ofPattern("EEEE d MMMM 'alle' HH:mm", Locale.ITALIAN).withZone(ROMA);
     private static final DateTimeFormatter QUANDO_BREVE = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ROMA);
@@ -147,43 +145,72 @@ public class IscrizioneService {
             }
         }
         db.sql("update iscrizione set persone = ? where evento_id = ? and account_id = ?").params(persone, eventoId, chi).update();
-        promuovi(eventoId, evento.postiMassimi());
+        promuovi(eventoId);
     }
 
     @Transactional
     public void disdici(long eventoId, long chi) {
-        Evento evento = trova(eventoId, chi, false, true);
+        if (trova(eventoId, chi, false, true).finito()) {
+            throw ErroreApplicazione.conflitto("EVENTO_FINITO", "L'evento è già finito: non serve più disdire", null);
+        }
         int tolte = db.sql("delete from iscrizione where evento_id = ? and account_id = ?").params(eventoId, chi).update();
         if (tolte > 0) {
-            promuovi(eventoId, evento.postiMassimi());
+            promuovi(eventoId);
         }
     }
 
     /**
      * Fa salire dalla lista d'attesa chi ora ci sta (in ordine di arrivo) e lo avvisa.
-     * "posti" è il numero massimo da usare: chi modifica l'evento lo passa qui, prima che il database lo sappia.
+     * A evento finito non succede niente: dire "si è liberato un posto" sarebbe solo un avviso sbagliato.
      */
     @Transactional
-    public void promuovi(long eventoId, Integer posti) {
+    public void promuovi(long eventoId) {
+        Evento evento = trova(eventoId, null, true, true);
+        if (!evento.attiva() || evento.finito()) {
+            return;
+        }
+        Integer posti = evento.postiMassimi();
         long occupati = occupati(eventoId);
         record InAttesa(long account, int persone) {
         }
         List<InAttesa> coda = db.sql("select account_id, persone from iscrizione where evento_id = ? and in_attesa order by creato_il")
                 .param(eventoId).query((r, n) -> new InAttesa(r.getLong(1), r.getInt(2))).list();
-        Evento evento = null;
         for (InAttesa chi : coda) {
             if (posti != null && occupati + chi.persone() > posti) {
                 continue; // non ci sta: si prova con il prossimo
             }
             occupati += chi.persone();
             db.sql("update iscrizione set in_attesa = false where evento_id = ? and account_id = ?").params(eventoId, chi.account()).update();
-            if (evento == null) {
-                evento = trova(eventoId, null, true, false);
-            }
             avvisi.notifica(chi.account(), "Si è liberato un posto: ora sei iscritto a «%s»".formatted(evento.titolo()),
                     "/eventi/" + eventoId);
             email(chi.account(), "Si è liberato un posto: " + evento.titolo(), evento,
                     "si è liberato un posto: ora sei iscritto per %d %s.".formatted(chi.persone(), chi.persone() == 1 ? "persona" : "persone"));
+        }
+    }
+
+    /**
+     * Gli eventi di altri dove questa persona è iscritta. Da chiamare PRIMA di eliminare il suo account:
+     * dopo, promuovi() su ognuno dà il posto a chi aspettava. Li blocca (sempre nello stesso ordine) finché non si è finito.
+     */
+    @Transactional
+    public List<Long> bloccaEventiDi(long accountId) {
+        return db.sql("""
+                        select id from evento
+                        where organizzatore_id <> :io and id in (select evento_id from iscrizione where account_id = :io)
+                        order by id for update""")
+                .param("io", accountId).query(Long.class).list();
+    }
+
+    /** Chi organizza non può scendere sotto le persone già iscritte: qualcuno resterebbe fuori senza saperlo. */
+    @Transactional
+    public void controllaNuoviPosti(long eventoId, Integer nuovi) {
+        Evento evento = trova(eventoId, null, true, true);
+        boolean diminuiscono = nuovi != null && (evento.postiMassimi() == null || nuovi < evento.postiMassimi());
+        long occupati = occupati(eventoId);
+        if (diminuiscono && nuovi < occupati) {
+            throw ErroreApplicazione.datiNonValidi("POSTI_TROPPO_POCHI",
+                    "Ci sono già %d persone iscritte: i posti non possono essere meno di %d".formatted(occupati, occupati),
+                    "postiMassimi");
         }
     }
 
@@ -296,9 +323,9 @@ public class IscrizioneService {
     private Evento trova(long eventoId, Long chi, boolean admin, boolean blocca) {
         Evento evento = db.sql("""
                         select e.id, e.titolo, e.inizio, e.luogo, e.indirizzo, e.organizzatore_id, a.email, e.visibile,
-                               a.sospeso, e.iscrizioni_aperte, e.posti_massimi, %s
+                               a.sospeso, e.iscrizioni_aperte, e.posti_massimi, e.termine < now()
                         from evento e join account a on a.id = e.organizzatore_id where e.id = ? %s"""
-                        .formatted(FINITO, blocca ? "for update of e" : ""))
+                        .formatted(blocca ? "for update of e" : ""))
                 .param(eventoId)
                 .query((r, n) -> new Evento(r.getLong(1), r.getString(2), r.getObject(3, OffsetDateTime.class).toInstant(),
                         r.getString(4), r.getString(5), r.getLong(6), r.getString(7), r.getBoolean(8), r.getBoolean(9),

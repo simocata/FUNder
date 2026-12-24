@@ -15,8 +15,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class PartecipazioneService {
 
     static final Set<String> RISPOSTE = Set.of("SI", "FORSE", "NO");
-    /** Gli eventi senza una fine durano 6 ore (come nelle ricerche). */
-    private static final String FINITO = "coalesce(e.fine, e.inizio + interval '6 hours') < now()";
 
     private final JdbcClient db;
 
@@ -114,10 +112,10 @@ public class PartecipazioneService {
                           join evento e on e.id = x.evento_id
                           join account o on o.id = e.organizzatore_id
                           where a.mostra_partecipazioni and not a.sospeso and a.username is not null
-                            and e.visibile and not o.sospeso and not (%s)) t
+                            and e.visibile and not o.sospeso and e.termine >= now()) t
                         where posto <= 3
                         order by evento_id
-                        limit %d""".formatted(FINITO, MAX_EVENTI_SEGUITI * 3))
+                        limit %d""".formatted(MAX_EVENTI_SEGUITI * 3))
                 .param("io", io)
                 .query((r, n) -> {
                     risultato.computeIfAbsent(r.getLong(1), k -> new java.util.ArrayList<>())
@@ -163,8 +161,8 @@ public class PartecipazioneService {
     /** Si vede solo ciò che è pubblico (o, per chi lo organizza e per l'admin, anche il resto). */
     private Evento trova(long eventoId, Long chi, boolean admin) {
         Evento evento = db.sql("""
-                        select e.organizzatore_id, e.visibile, a.sospeso, e.chiedi_partecipazione, %s
-                        from evento e join account a on a.id = e.organizzatore_id where e.id = ?""".formatted(FINITO))
+                        select e.organizzatore_id, e.visibile, a.sospeso, e.chiedi_partecipazione, e.termine < now()
+                        from evento e join account a on a.id = e.organizzatore_id where e.id = ?""")
                 .param(eventoId)
                 .query((r, n) -> new Evento(r.getLong(1), r.getBoolean(2), r.getBoolean(3), r.getBoolean(4), r.getBoolean(5)))
                 .optional()

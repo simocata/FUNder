@@ -129,7 +129,7 @@ public class DomandeService {
         Instant adesso = orologio.instant();
         Evento evento = db.sql("""
                         select e.id, e.titolo, e.organizzatore_id, e.visibile and not a.sospeso,
-                               coalesce(e.fine, e.inizio) < ?
+                               e.termine < ?
                         from evento e join account a on a.id = e.organizzatore_id where e.id = ?""")
                 .params(java.sql.Timestamp.from(adesso), eventoId)
                 .query((r, n) -> new Evento(r.getLong(1), r.getString(2), r.getLong(3), r.getBoolean(4), r.getBoolean(5)))

@@ -18,6 +18,7 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -53,6 +54,9 @@ public class Evento {
     private String descrizione;
     private Instant inizio;
     private Instant fine;
+    // Quando è finito davvero: la calcola il database (V21), qui serve solo per le ricerche
+    @Column(insertable = false, updatable = false)
+    private Instant termine;
     private String luogo;
     private String indirizzo;
     private double latitudine;
@@ -104,6 +108,18 @@ public class Evento {
             inverseJoinColumns = @JoinColumn(name = "categoria_id"))
     @BatchSize(size = 50)
     private Set<Categoria> categorie = new LinkedHashSet<>();
+
+    /** Un evento senza ora di fine si considera "ancora in corso" per queste ore dopo l'inizio (come in V21). */
+    public static final Duration DURATA_PRESUNTA = Duration.ofHours(6);
+
+    /** L'unica regola per dire quando finisce un evento. Calcolata qui perché sia giusta anche prima di salvare. */
+    public Instant getTermine() {
+        return termine(inizio, fine);
+    }
+
+    public static Instant termine(Instant inizio, Instant fine) {
+        return fine != null ? fine : inizio.plus(DURATA_PRESUNTA);
+    }
 
     public Evento(Account organizzatore) {
         this.organizzatore = organizzatore;

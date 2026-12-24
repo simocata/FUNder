@@ -4,10 +4,10 @@ import { Link, useNavigate } from 'react-router'
 import * as api from '../../api/eventi.js'
 import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
 import RimandaConferma from '../RimandaConferma/RimandaConferma.jsx'
+import { eventoFinito } from '../../utilita/date.js'
 import { useRitorno } from '../../utilita/useRitorno.js'
 import styles from './Iscrizione.module.css'
 
-const SEI_ORE = 6 * 60 * 60 * 1000
 const MAX_PERSONE = 10
 const persone = (n) => `${n} ${n === 1 ? 'persona' : 'persone'}`
 
@@ -48,8 +48,7 @@ export default function Iscrizione({ evento }) {
   }
 
   if (!evento.iscrizioniAperte || !data) return null
-  const termine = new Date(evento.fine ?? new Date(evento.inizio).getTime() + SEI_ORE)
-  const finito = termine < new Date()
+  const finito = eventoFinito(evento)
   const mia = data.mia
   const numero = scelte ?? mia?.persone ?? 1
   const cambiato = mia && numero !== mia.persone

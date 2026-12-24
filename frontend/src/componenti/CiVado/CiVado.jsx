@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router'
 import * as api from '../../api/eventi.js'
 import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
+import { eventoFinito } from '../../utilita/date.js'
 import { useRitorno } from '../../utilita/useRitorno.js'
 import styles from './CiVado.module.css'
 
@@ -10,7 +11,6 @@ const SCELTE = [
   ['FORSE', 'Forse', 'forse'],
   ['NO', 'Non posso', 'non'],
 ]
-const SEI_ORE = 6 * 60 * 60 * 1000
 
 // Il sondaggio "chi viene?": tre risposte, i numeri per tutti e, per chi organizza, l'elenco dei nomi.
 export default function CiVado({ evento }) {
@@ -27,8 +27,7 @@ export default function CiVado({ evento }) {
   })
 
   if (!evento.chiediPartecipazione || !data) return null
-  const termine = new Date(evento.fine ?? new Date(evento.inizio).getTime() + SEI_ORE)
-  const finito = termine < new Date()
+  const finito = eventoFinito(evento)
   const totale = data.vanno + data.forse + data.non
 
   function scegli(risposta) {

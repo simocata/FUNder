@@ -6,6 +6,7 @@ import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
 import Domande from '../Domande/Domande.jsx'
 import Recensioni from '../Recensioni/Recensioni.jsx'
 import { chiaveCommenti, chiaveRecensioni } from '../Recensioni/chiavi.js'
+import { eventoFinito } from '../../utilita/date.js'
 import { Stella } from '../Stelle/Stelle.jsx'
 import styles from './RecensioniECommenti.module.css'
 
@@ -18,7 +19,7 @@ export default function RecensioniECommenti({ evento, mio, nomeOrganizzatore }) 
   const { utente } = useAutenticazione()
   const { hash } = useLocation()
   const sezione = useRef(null)
-  const finito = new Date(evento.fine ?? evento.inizio) < new Date()
+  const finito = eventoFinito(evento)
   const [stato, setStato] = useState({ hash, scheda: SCHEDA_DAL_LINK[hash] ?? (finito ? 'recensioni' : 'commenti') })
   // Arrivando da un avviso della campanella (…#recensioni o …#commenti) si apre la scheda giusta
   if (stato.hash !== hash) setStato({ hash, scheda: SCHEDA_DAL_LINK[hash] ?? stato.scheda })

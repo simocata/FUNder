@@ -16,6 +16,7 @@ public record EventoResponse(
         String descrizione,
         Instant inizio,
         Instant fine,
+        Instant termine, // quando è finito: la fine, o 6 ore dopo l'inizio se manca
         String luogo,
         String indirizzo,
         double latitudine,
@@ -47,7 +48,7 @@ public record EventoResponse(
                 .map(CategoriaResponse::da)
                 .toList();
         return new EventoResponse(evento.getId(), evento.getTitolo(), evento.getDescrizione(), evento.getInizio(),
-                evento.getFine(), evento.getLuogo(), evento.getIndirizzo(), evento.getLatitudine(),
+                evento.getFine(), evento.getTermine(), evento.getLuogo(), evento.getIndirizzo(), evento.getLatitudine(),
                 evento.getLongitudine(), evento.getPrezzo(), evento.getLinkEsterno(), evento.isVisibile(),
                 evento.isPostiLimitati(), evento.isChiediPartecipazione(), evento.isIscrizioniAperte(), evento.getPostiMassimi(), evento.getCuori(), evento.getVisite(),
                 evento.getCiVanno(), evento.getPostiOccupati(),
