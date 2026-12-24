@@ -1,0 +1,60 @@
+.sezione {
+  margin-top: 32px;
+  scroll-margin-top: 80px;
+}
+
+/* Le due schede: titoli grandi, sottolineata quella aperta */
+.schede {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--bordo);
+}
+
+.scheda {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 14px;
+  margin-bottom: -1px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--testo-tenue);
+  font: inherit;
+  font-family: inherit;
+  font-size: 1.15rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.scheda[aria-selected='true'] {
+  border-bottom-color: var(--accento);
+  color: var(--titoli);
+}
+
+.scheda:focus-visible {
+  outline: 2px solid var(--accento);
+  outline-offset: -2px;
+}
+
+.numero {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid var(--bordo);
+  border-radius: 999px;
+  background: var(--superficie);
+  color: var(--testo-tenue);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.numero svg {
+  color: var(--accento);
+}
+
+.pannello {
+  padding-top: 16px;
+}

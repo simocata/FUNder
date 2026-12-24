@@ -1,28 +1,6 @@
-.domande {
-  margin-top: 32px;
-  scroll-margin-top: 80px;
-}
-
-.domande h2 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.conta {
-  min-width: 26px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--superficie);
-  border: 1px solid var(--bordo);
-  color: var(--testo-tenue);
-  font-size: 0.85rem;
-  text-align: center;
-}
-
 .chiedi,
 .rispondi {
-  margin: 12px 0 16px;
+  margin: 0 0 16px;
 }
 
 .etichetta {

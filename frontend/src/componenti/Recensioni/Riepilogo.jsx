@@ -1,5 +1,5 @@
 import Stelle from '../Stelle/Stelle.jsx'
-import styles from './ComEAndata.module.css'
+import styles from './Recensioni.module.css'
 
 // La media grande con le stelle, e sotto quante persone hanno dato 5, 4, 3, 2 e 1 stella.
 export default function Riepilogo({ riepilogo }) {
@@ -10,9 +10,9 @@ export default function Riepilogo({ riepilogo }) {
       <div className={styles.media}>
         <strong>{media.toLocaleString('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</strong>
         <Stelle valore={media} dimensione={18} />
-        <span>{totale === 1 ? '1 voto' : `${totale} voti`}</span>
+        <span>{totale === 1 ? '1 recensione' : `${totale} recensioni`}</span>
       </div>
-      <ul className={styles.barre} aria-label="Voti per numero di stelle">
+      <ul className={styles.barre} aria-label="Recensioni per numero di stelle">
         {[5, 4, 3, 2, 1].map((n) => (
           <li key={n}>
             <span>{n}</span>

@@ -15,7 +15,7 @@ import { mostraMessaggio } from '../../utilita/messaggi.js'
 import SchedaEvento from '../../componenti/SchedaEvento/SchedaEvento.jsx'
 import NonTrovata from '../NonTrovata/NonTrovata.jsx'
 import home from '../Home/Home.module.css'
-import VotiProfilo, { MediaProfilo } from '../../componenti/ComEAndata/VotiProfilo.jsx'
+import VotiProfilo, { MediaProfilo } from '../../componenti/Recensioni/VotiProfilo.jsx'
 import styles from './Profilo.module.css'
 
 // L'indirizzo /@username: React Router non sa leggere un "@" davanti a un parametro,

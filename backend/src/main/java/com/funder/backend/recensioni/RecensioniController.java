@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
-/** «Com'è andata?»: leggere i voti è libero, votare richiede l'accesso. */
+/** Le recensioni: leggerle è libero, scriverle richiede l'accesso. */
 @RestController
 @RequiredArgsConstructor
 public class RecensioniController {

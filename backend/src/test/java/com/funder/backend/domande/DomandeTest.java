@@ -25,7 +25,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Domande sotto l'evento e preferiti divisi tra "in arrivo" e "già passati". */
+/** Commenti (e domande) sotto l'evento e preferiti divisi tra "in arrivo" e "già passati". */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ExtendWith(PuliziaSessioni.class)
@@ -117,14 +117,14 @@ class DomandeTest {
         mvc.perform(post(url).with(come(luca)).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(json("a")))
                 .andExpect(status().isBadRequest());
 
-        // Al massimo 3 domande senza risposta
-        for (int i = 1; i <= 3; i++) {
-            mvc.perform(post(url).with(come(luca)).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(json("Domanda " + i)))
+        // Al massimo 10 commenti a testa sullo stesso evento
+        for (int i = 1; i <= 10; i++) {
+            mvc.perform(post(url).with(come(luca)).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(json("Commento " + i)))
                     .andExpect(status().isOk());
         }
-        mvc.perform(post(url).with(come(luca)).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(json("Domanda 4")))
+        mvc.perform(post(url).with(come(luca)).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(json("Commento 11")))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.codice").value("TROPPE_DOMANDE"));
+                .andExpect(jsonPath("$.codice").value("TROPPI_COMMENTI"));
 
         long domanda = jdbc.queryForObject("select min(id) from domanda where evento_id = ?", Long.class, id);
         // Risponde solo chi organizza; cancella solo chi l'ha scritta (o chi organizza)
@@ -133,17 +133,17 @@ class DomandeTest {
         mvc.perform(delete(url + "/" + domanda).with(come(altro)).with(csrf())).andExpect(status().isForbidden());
         mvc.perform(delete(url + "/" + domanda).with(come(luca)).with(csrf()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.elenco.length()").value(2));
+                .andExpect(jsonPath("$.elenco.length()").value(9));
         long seconda = jdbc.queryForObject("select min(id) from domanda where evento_id = ?", Long.class, id);
         mvc.perform(delete(url + "/" + seconda).with(come(organizza)).with(csrf())).andExpect(status().isOk());
         mvc.perform(delete(url + "/" + seconda).with(come(organizza)).with(csrf())).andExpect(status().isNotFound());
 
-        // Evento finito: si legge ma non si chiede più
+        // A evento finito si può ancora commentare
         long finito = evento(organizza.getId(), "Ieri", "now() - interval '1 day'");
         mvc.perform(post("/api/eventi/" + finito + "/domande").with(come(luca)).with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON).content(json("Com'è andata?")))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.codice").value("EVENTO_FINITO"));
+                        .contentType(MediaType.APPLICATION_JSON).content(json("Che bella serata!")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.puoiChiedere").value(true));
 
         // Evento nascosto: per gli altri non esiste
         jdbc.update("update evento set visibile = false where id = ?", id);

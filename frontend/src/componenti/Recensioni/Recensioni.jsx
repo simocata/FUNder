@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useLocation } from 'react-router'
+import { Link } from 'react-router'
 import * as api from '../../api/eventi.js'
 import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
 import { mostraMessaggio } from '../../utilita/messaggi.js'
@@ -8,24 +8,20 @@ import { tempoFa } from '../../utilita/date.js'
 import Avatar from '../Avatar/Avatar.jsx'
 import Stelle, { Stella } from '../Stelle/Stelle.jsx'
 import Riepilogo from './Riepilogo.jsx'
-import styles from './ComEAndata.module.css'
+import styles from './Recensioni.module.css'
+import { chiaveRecensioni } from './chiavi.js'
 
 const MAX_TESTO = 500
 const SIGNIFICATO = ['', 'Male', 'Così così', 'Bene', 'Molto bene', 'Benissimo']
 
-// «Com'è andata?»: dopo l'evento chi c'era lascia un voto da 1 a 5, tutti vedono media e commenti.
-export default function ComEAndata({ evento, mio }) {
+// La scheda «Recensioni» sotto l'evento: dopo l'evento chi c'era lascia da 1 a 5 stelle e due righe,
+// tutti vedono media e recensioni. Sta dentro RecensioniECommenti.
+export default function Recensioni({ evento, mio }) {
   const { utente } = useAutenticazione()
   const queryClient = useQueryClient()
-  const { hash } = useLocation()
-  const chiave = ['recensioni', evento.id, utente?.username ?? null]
+  const chiave = chiaveRecensioni(evento.id, utente)
   const { data } = useQuery({ queryKey: chiave, queryFn: () => api.recensioni(evento.id) })
   const [modifico, setModifico] = useState(false)
-
-  // Dall'avviso «Com'è andata?» (/eventi/1#com-e-andata) si arriva direttamente qui
-  useEffect(() => {
-    if (data && hash === '#com-e-andata') document.getElementById('com-e-andata')?.scrollIntoView({ block: 'start' })
-  }, [data, hash])
 
   const aggiorna = (nuove) => {
     queryClient.setQueryData(chiave, nuove)
@@ -35,23 +31,26 @@ export default function ComEAndata({ evento, mio }) {
     mutationFn: () => api.togliVoto(evento.id),
     onSuccess: (nuove) => {
       aggiorna(nuove)
-      mostraMessaggio('Voto tolto')
+      mostraMessaggio('Recensione cancellata')
     },
     onError: (errore) => mostraMessaggio(errore.message),
   })
 
-  if (!data || (!data.finito && data.riepilogo.totale === 0)) return null
-  const { riepilogo, elenco, mia, possoVotare } = data
+  if (!data) return <p className={styles.nota}>Carico le recensioni…</p>
+  const { riepilogo, elenco, mia, possoVotare, finito } = data
   const altri = elenco.filter((r) => !r.mia)
 
   return (
-    <section id="com-e-andata" className={styles.sezione} aria-labelledby="titolo-com-e-andata">
-      <h2 id="titolo-com-e-andata">Com’è andata?</h2>
-
-      {riepilogo.totale > 0 ? (
-        <Riepilogo riepilogo={riepilogo} />
-      ) : (
-        <p className={styles.nota}>{mio ? 'Ancora nessun voto: arriverà da chi c’era.' : 'Ancora nessun voto.'}</p>
+    <div>
+      {riepilogo.totale > 0 && <Riepilogo riepilogo={riepilogo} />}
+      {riepilogo.totale === 0 && (
+        <p className={styles.nota}>
+          {!finito
+            ? 'Le recensioni arrivano dopo l’evento, da chi si era iscritto o aveva risposto al sondaggio.'
+            : mio
+              ? 'Ancora nessuna recensione: arriveranno da chi c’era.'
+              : 'Ancora nessuna recensione.'}
+        </p>
       )}
 
       {possoVotare && (!mia || modifico) && (
@@ -67,7 +66,7 @@ export default function ComEAndata({ evento, mio }) {
       )}
       {mia && !modifico && (
         <div className={styles.mio}>
-          <p className={styles.etichetta}>Il tuo voto</p>
+          <p className={styles.etichetta}>La tua recensione</p>
           <Stelle valore={mia.voto} dimensione={18} />
           {mia.testo && <p className={styles.testo}>{mia.testo}</p>}
           <div className={styles.azioni}>
@@ -81,25 +80,27 @@ export default function ComEAndata({ evento, mio }) {
               className={styles.piccolo}
               disabled={togli.isPending}
               onClick={() => {
-                if (window.confirm('Vuoi togliere il tuo voto?')) togli.mutate()
+                if (window.confirm('Vuoi cancellare la tua recensione?')) togli.mutate()
               }}
             >
-              Togli il voto
+              Cancella
             </button>
           </div>
         </div>
       )}
-      {!utente && data.finito && (
+      {!utente && finito && (
         <p className={styles.nota}>
           Ci sei stato?{' '}
-          <Link to="/accedi" state={{ da: `/eventi/${evento.id}#com-e-andata` }}>
+          <Link to="/accedi" state={{ da: `/eventi/${evento.id}#recensioni` }}>
             Accedi
           </Link>{' '}
-          per lasciare un voto.
+          per lasciare una recensione.
         </p>
       )}
-      {utente && !mio && !possoVotare && !mia && data.finito && (
-        <p className={styles.nota}>Votano le persone che si erano iscritte o avevano risposto «Ci vado», fino a 30 giorni dopo.</p>
+      {utente && !mio && !possoVotare && !mia && finito && (
+        <p className={styles.nota}>
+          Le recensioni le lascia chi si era iscritto o aveva risposto «Ci vado» o «Forse», fino a 30 giorni dopo.
+        </p>
       )}
 
       {altri.length > 0 && (
@@ -119,7 +120,7 @@ export default function ComEAndata({ evento, mio }) {
           ))}
         </ul>
       )}
-    </section>
+    </div>
   )
 }
 
@@ -131,7 +132,7 @@ function ModuloVoto({ evento, mia, onFatto, onAnnulla }) {
     mutationFn: () => api.vota(evento.id, voto, testo.trim() || null),
     onSuccess: (nuove) => {
       onFatto(nuove)
-      mostraMessaggio(mia ? 'Voto aggiornato' : 'Grazie! Il tuo voto è pubblicato')
+      mostraMessaggio(mia ? 'Recensione aggiornata' : 'Grazie! La tua recensione è pubblicata')
     },
   })
   const mostrato = sopra || voto
@@ -145,7 +146,7 @@ function ModuloVoto({ evento, mia, onFatto, onAnnulla }) {
       }}
     >
       <fieldset className={styles.scelta}>
-        <legend className={styles.etichetta}>{mia ? 'Cambia il tuo voto' : 'C’eri: quante stelle gli dai?'}</legend>
+        <legend className={styles.etichetta}>{mia ? 'Cambia le stelle' : 'Ci sei stato: quante stelle gli dai?'}</legend>
         <div className={styles.stelleScelta} onMouseLeave={() => setSopra(0)}>
           {[1, 2, 3, 4, 5].map((n) => (
             <label key={n} className={styles.stellaScelta} onMouseEnter={() => setSopra(n)}>
@@ -162,7 +163,7 @@ function ModuloVoto({ evento, mia, onFatto, onAnnulla }) {
         </div>
       </fieldset>
       <label htmlFor="testo-voto" className={styles.etichetta}>
-        Due righe per chi ci andrà la prossima volta (facoltativo)
+        La tua recensione, per chi ci andrà la prossima volta (facoltativo)
       </label>
       <textarea
         id="testo-voto"
@@ -183,7 +184,7 @@ function ModuloVoto({ evento, mia, onFatto, onAnnulla }) {
             </button>
           )}
           <button type="submit" className={styles.invia} disabled={!voto || invia.isPending}>
-            {invia.isPending ? 'Pubblico…' : mia ? 'Aggiorna il voto' : 'Pubblica il voto'}
+            {invia.isPending ? 'Pubblico…' : mia ? 'Aggiorna la recensione' : 'Pubblica la recensione'}
           </button>
         </div>
       </div>

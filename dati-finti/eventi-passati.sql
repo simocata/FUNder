@@ -1,4 +1,4 @@
--- DATI FINTI: 8 eventi già finiti dei profili di prova, con partecipanti, cuori e voti «Com'è andata?».
+-- DATI FINTI: 8 eventi già finiti dei profili di prova, con partecipanti, cuori e recensioni.
 -- SOLO per il database sul proprio computer. Si lanciano con eventi-passati.sh, si tolgono con togli-eventi-passati.sh.
 -- I partecipanti e i voti vengono dagli utenti inventati di aggiungi.sql (se non ci sono, gli eventi restano senza).
 -- Riconoscibili dalla descrizione, che finisce con "(Evento passato di esempio.)".
@@ -50,7 +50,7 @@ WITH nuovi AS (
          p.luogo, p.indirizzo, p.lat, p.lon, p.prezzo, NOT p.iscrizioni, p.iscrizioni, p.iscrizioni,
          CASE WHEN p.iscrizioni THEN 15 END, 40 + floor(random() * 260)::int,
          now() - make_interval(days => p.giorni + 10 + floor(random() * 20)::int),
-         -- L'avviso «Com'è andata?» parte da solo solo per l'evento di 2 giorni fa
+         -- L'avviso «… è finito: lascia una recensione» parte da solo solo per l'evento di 2 giorni fa
          CASE WHEN p.giorni > 2 THEN now() END
   FROM passati p JOIN account a ON a.username = p.organizzatore
   RETURNING id, titolo)
@@ -95,7 +95,7 @@ FROM passati p CROSS JOIN account a
 WHERE a.email LIKE '%@dati-finti.test' AND pg_temp.caso(a.id, p.id, 'cuore') < 0.10
 ON CONFLICT DO NOTHING;
 
--- I voti: più o meno metà di chi c'era, soprattutto 4 e 5 stelle; 6 su 10 con un commento
+-- Le recensioni: più o meno metà di chi c'era, soprattutto 4 e 5 stelle; 6 su 10 con un commento
 CREATE TEMP TABLE voti ON COMMIT DROP AS
 SELECT c.evento_id, c.account_id, e.fine,
        CASE WHEN r < 0.48 THEN 5 WHEN r < 0.80 THEN 4 WHEN r < 0.93 THEN 3 WHEN r < 0.98 THEN 2 ELSE 1 END AS voto,

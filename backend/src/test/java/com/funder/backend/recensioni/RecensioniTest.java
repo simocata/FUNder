@@ -24,7 +24,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.transaction.annotation.Transactional;
 
-/** «Com'è andata?»: chi c'era vota, tutti vedono la media sull'evento e sul profilo. */
+/** Recensioni: chi era iscritto o ha risposto al sondaggio le scrive, tutti vedono la media sull'evento e sul profilo. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ExtendWith(PuliziaSessioni.class)
@@ -146,23 +146,29 @@ class RecensioniTest {
     }
 
     @Test
-    void avvisoComÈAndataUnaVoltaSoloAChiCera() {
+    void avvisoAFineEventoUnaVoltaAIscrittiEAChiHaRispostoAlSondaggio() {
         Account circolo = account("circolo.ra");
         Account anna = account("anna.ra");
         Account forse = account("forse.ra");
+        Account nonPosso = account("nonposso.ra");
+        Account iscritta = account("iscritta.ra");
         long finito = evento(circolo.getId(), "Festa", "now() - interval '5 hours'");
         long inCorso = evento(circolo.getId(), "Adesso", "now() - interval '30 minutes'");
         ciVa(anna, finito);
         ciVa(anna, inCorso);
         jdbc.update("insert into partecipazione (account_id, evento_id, risposta) values (?, ?, 'FORSE')", forse.getId(), finito);
+        jdbc.update("insert into partecipazione (account_id, evento_id, risposta) values (?, ?, 'NO')", nonPosso.getId(), finito);
+        jdbc.update("insert into iscrizione (account_id, evento_id) values (?, ?)", iscritta.getId(), finito);
 
-        servizio.chiediComÈAndata();
-        servizio.chiediComÈAndata();
+        servizio.avvisaFineEvento();
+        servizio.avvisaFineEvento();
 
         assertThat(jdbc.queryForObject("select count(*) from notifica where account_id = ?", Long.class, anna.getId())).isEqualTo(1);
         assertThat(jdbc.queryForObject("select testo from notifica where account_id = ?", String.class, anna.getId()))
-                .isEqualTo("Com'è andata «Festa»? Lascia un voto");
+                .isEqualTo("«Festa» è finito: lascia una recensione");
         assertThat(jdbc.queryForObject("select count(*) from notifica where account_id in (?, ?)", Long.class,
-                forse.getId(), circolo.getId())).isZero();
+                forse.getId(), iscritta.getId())).isEqualTo(2);
+        assertThat(jdbc.queryForObject("select count(*) from notifica where account_id in (?, ?)", Long.class,
+                nonPosso.getId(), circolo.getId())).isZero();
     }
 }

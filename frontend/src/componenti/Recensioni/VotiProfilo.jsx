@@ -3,10 +3,10 @@ import { tempoFa } from '../../utilita/date.js'
 import Avatar from '../Avatar/Avatar.jsx'
 import Stelle from '../Stelle/Stelle.jsx'
 import Riepilogo from './Riepilogo.jsx'
-import styles from './ComEAndata.module.css'
+import styles from './Recensioni.module.css'
 import { useVotiProfilo } from './useVotiProfilo.js'
 
-// Nell'intestazione del profilo: «★ 4,6 · 12 voti», porta alla sezione qui sotto.
+// Nell'intestazione del profilo: «★ 4,6 · 12 recensioni», porta alla sezione qui sotto.
 export function MediaProfilo({ username, classe }) {
   const { data } = useVotiProfilo(username)
   if (!data || data.riepilogo.totale === 0) return null
@@ -15,18 +15,18 @@ export function MediaProfilo({ username, classe }) {
     <a href="#voti-profilo" className={classe}>
       <Stelle valore={media} dimensione={14} />{' '}
       <strong>{media.toLocaleString('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</strong>{' '}
-      · {totale === 1 ? '1 voto' : `${totale} voti`}
+      · {totale === 1 ? '1 recensione' : `${totale} recensioni`}
     </a>
   )
 }
 
-// In fondo al profilo: media dei voti ai suoi eventi e gli ultimi commenti di chi c'era.
+// In fondo al profilo: media delle recensioni ai suoi eventi e le ultime scritte.
 export default function VotiProfilo({ username }) {
   const { data } = useVotiProfilo(username)
   if (!data || data.riepilogo.totale === 0) return null
   return (
     <section id="voti-profilo" className={styles.sezione} aria-labelledby="titolo-voti-profilo">
-      <h2 id="titolo-voti-profilo">Com’è andata, secondo chi c’era</h2>
+      <h2 id="titolo-voti-profilo">Recensioni ai suoi eventi</h2>
       <Riepilogo riepilogo={data.riepilogo} />
       {data.ultime.length > 0 && (
         <ul className={styles.elenco}>
@@ -41,7 +41,7 @@ export default function VotiProfilo({ username }) {
               </div>
               <Stelle valore={r.voto} dimensione={15} />
               <p className={styles.testo}>{r.testo}</p>
-              <Link to={`/eventi/${r.evento.id}#com-e-andata`} className={styles.quando}>
+              <Link to={`/eventi/${r.evento.id}#recensioni`} className={styles.quando}>
                 su «{r.evento.titolo}»
               </Link>
             </li>

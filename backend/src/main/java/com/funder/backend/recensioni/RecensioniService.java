@@ -17,12 +17,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * «Com'è andata?».
+ * Le recensioni degli eventi (la scheda «Recensioni» sotto l'evento).
  * <ul>
- *   <li>vota chi c'era: iscritto (non in lista d'attesa) o ha risposto "Ci vado"; non chi organizza;</li>
- *   <li>si vota da quando l'evento finisce fino a {@value #GIORNI_PER_VOTARE} giorni dopo; il voto si può cambiare o togliere;</li>
- *   <li>tutti vedono la media e i voti, sull'evento e sul profilo di chi organizza;</li>
- *   <li>qualche ora dopo la fine, chi c'era riceve un avviso nella campanella: «Com'è andata?».</li>
+ *   <li>la scrive chi era iscritto (non in lista d'attesa) o ha risposto al sondaggio con "Ci vado" o "Forse";
+ *       non chi organizza;</li>
+ *   <li>si scrive da quando l'evento finisce fino a {@value #GIORNI_PER_VOTARE} giorni dopo; si può cambiare o togliere;</li>
+ *   <li>tutti vedono la media e le recensioni, sull'evento e sul profilo di chi organizza;</li>
+ *   <li>appena l'evento finisce, queste persone ricevono un avviso nella campanella per lasciare una recensione.</li>
  * </ul>
  */
 @Service
@@ -66,10 +67,11 @@ public class RecensioniService {
     private record Evento(long id, String titolo, long organizzatoreId, boolean pubblico, Instant fine) {
     }
 
-    /** Condizione SQL: l'account :io è stato all'evento :evento. */
+    /** Condizione SQL: l'account :io era iscritto all'evento :evento, o ha risposto "Ci vado"/"Forse" al sondaggio. */
     private static final String C_ERA = """
             exists (select 1 from iscrizione i where i.evento_id = :evento and i.account_id = :io and not i.in_attesa)
-            or exists (select 1 from partecipazione p where p.evento_id = :evento and p.account_id = :io and p.risposta = 'SI')""";
+            or exists (select 1 from partecipazione p where p.evento_id = :evento and p.account_id = :io
+                       and p.risposta in ('SI', 'FORSE'))""";
 
     /** Gli autori sospesi non contano. */
     private static final String AUTORI_ATTIVI = "join account a on a.id = r.account_id and not a.sospeso";
@@ -106,21 +108,21 @@ public class RecensioniService {
         Evento evento = trova(eventoId, io, false);
         Instant adesso = orologio.instant();
         if (io == evento.organizzatoreId()) {
-            throw ErroreApplicazione.datiNonValidi("EVENTO_TUO", "È un tuo evento: il voto lo danno gli altri", null);
+            throw ErroreApplicazione.datiNonValidi("EVENTO_TUO", "È un tuo evento: la recensione la lasciano gli altri", null);
         }
         if (!evento.pubblico()) {
             throw ErroreApplicazione.nonTrovato("EVENTO_NON_TROVATO", "Questo evento non esiste");
         }
         if (!evento.fine().isBefore(adesso)) {
-            throw ErroreApplicazione.datiNonValidi("NON_ANCORA_FINITO", "Potrai votare quando l'evento sarà finito", null);
+            throw ErroreApplicazione.datiNonValidi("NON_ANCORA_FINITO", "Potrai lasciare una recensione quando l'evento sarà finito", null);
         }
         if (evento.fine().plus(Duration.ofDays(GIORNI_PER_VOTARE)).isBefore(adesso)) {
             throw ErroreApplicazione.datiNonValidi("TROPPO_TARDI",
-                    "Si può votare fino a " + GIORNI_PER_VOTARE + " giorni dopo l'evento", null);
+                    "Le recensioni si lasciano fino a " + GIORNI_PER_VOTARE + " giorni dopo l'evento", null);
         }
         if (!c_era(eventoId, io)) {
             throw ErroreApplicazione.vietato("NON_C_ERI",
-                    "Vota chi c'era: chi si è iscritto o ha risposto «Ci vado»");
+                    "La recensione la lascia chi si era iscritto o aveva risposto «Ci vado» o «Forse»");
         }
         String pulito = testo == null || testo.isBlank() ? null : testo.strip();
         Timestamp ora = Timestamp.from(adesso);
@@ -162,22 +164,23 @@ public class RecensioniService {
         return new RecensioniProfilo(riepilogo, ultime);
     }
 
-    // ── L'avviso «Com'è andata?» ──
+    // ── L'avviso a fine evento ──
 
     /**
-     * Ogni ora: per gli eventi finiti da almeno un'ora (e da meno di 3 giorni), un avviso a chi c'era.
+     * Ogni quarto d'ora: per gli eventi appena finiti (da meno di 3 giorni), un avviso a chi era iscritto
+     * o ha risposto "Ci vado"/"Forse": «… è finito: lascia una recensione». Una volta sola per evento.
      * Se l'evento non ha un'ora di fine, si conta che duri 3 ore.
      */
-    @Scheduled(initialDelayString = "PT5M", fixedDelayString = "PT1H")
+    @Scheduled(initialDelayString = "PT2M", fixedDelayString = "PT15M")
     @Transactional
-    public void chiediComÈAndata() {
+    public void avvisaFineEvento() {
         Instant adesso = orologio.instant();
         List<Long> daChiedere = db.sql("""
                         select e.id from evento e join account a on a.id = e.organizzatore_id
                         where e.visibile and not a.sospeso and e.com_e_andata_chiesto_il is null
                           and coalesce(e.fine, e.inizio + interval '3 hours') <= ?
                           and coalesce(e.fine, e.inizio + interval '3 hours') > ?""")
-                .params(Timestamp.from(adesso.minus(Duration.ofHours(1))), Timestamp.from(adesso.minus(Duration.ofDays(3))))
+                .params(Timestamp.from(adesso), Timestamp.from(adesso.minus(Duration.ofDays(3))))
                 .query(Long.class).list();
         for (long id : daChiedere) {
             db.sql("update evento set com_e_andata_chiesto_il = ? where id = ?").params(Timestamp.from(adesso), id).update();
@@ -186,12 +189,12 @@ public class RecensioniService {
                             select a.id from account a
                             where not a.sospeso and a.id in (
                               select account_id from iscrizione where evento_id = :evento and not in_attesa
-                              union select account_id from partecipazione where evento_id = :evento and risposta = 'SI')
+                              union select account_id from partecipazione where evento_id = :evento and risposta in ('SI', 'FORSE'))
                               and a.id <> (select organizzatore_id from evento where id = :evento)""")
                     .param("evento", id).query(Long.class).list();
             for (long persona : cerano) {
-                avvisi.notifica(persona, "Com'è andata «%s»? Lascia un voto".formatted(titolo),
-                        "/eventi/" + id + "#com-e-andata");
+                avvisi.notifica(persona, "«%s» è finito: lascia una recensione".formatted(titolo),
+                        "/eventi/" + id + "#recensioni");
             }
         }
     }

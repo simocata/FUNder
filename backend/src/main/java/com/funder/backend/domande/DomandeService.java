@@ -12,21 +12,21 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Le domande sotto un evento.
+ * I commenti (e le domande) sotto un evento: la scheda «Commenti» della pagina dell'evento.
  * <ul>
- *   <li>tutti le leggono (anche senza account), con la risposta di chi organizza;</li>
- *   <li>chiede chi ha un account, ma non chi organizza; solo finché l'evento non è finito, e al massimo
- *       {@value #MAX_SENZA_RISPOSTA} domande ancora senza risposta per persona sullo stesso evento;</li>
+ *   <li>tutti li leggono (anche senza account), con la risposta di chi organizza;</li>
+ *   <li>scrive chi ha un account, ma non chi organizza (lui risponde), anche a evento finito;
+ *       al massimo {@value #MAX_PER_PERSONA} commenti per persona sullo stesso evento;</li>
  *   <li>risponde (e può correggere la risposta) solo chi organizza;</li>
- *   <li>una domanda la cancella chi l'ha scritta, chi organizza o un admin.</li>
+ *   <li>un commento lo cancella chi l'ha scritto, chi organizza o un admin.</li>
  * </ul>
- * Chi organizza riceve un avviso nella campanella a ogni domanda, chi ha chiesto quando arriva la risposta.
+ * Chi organizza riceve un avviso nella campanella a ogni commento, chi ha scritto quando arriva la risposta.
  */
 @Service
 @RequiredArgsConstructor
 public class DomandeService {
 
-    static final int MAX_SENZA_RISPOSTA = 3;
+    static final int MAX_PER_PERSONA = 10;
     /** Quante domande mostra la pagina dell'evento (le più recenti). */
     static final int MAX_IN_PAGINA = 100;
 
@@ -39,7 +39,7 @@ public class DomandeService {
             boolean mia, boolean puoiCancellare) {
     }
 
-    /** puoiChiedere: hai un account, non è un tuo evento e non è finito. puoiRispondere: l'evento è tuo. */
+    /** puoiChiedere: hai un account e non è un tuo evento. puoiRispondere: l'evento è tuo. */
     public record Domande(List<Domanda> elenco, boolean puoiChiedere, boolean puoiRispondere) {
     }
 
@@ -68,7 +68,7 @@ public class DomandeService {
                             mia, mia || organizzo || admin);
                 })
                 .list();
-        boolean puoiChiedere = io != null && !organizzo && evento.pubblico() && !evento.finito();
+        boolean puoiChiedere = io != null && !organizzo && evento.pubblico();
         return new Domande(elenco, puoiChiedere, organizzo);
     }
 
@@ -76,26 +76,23 @@ public class DomandeService {
     public Domande chiedi(long eventoId, long io, String testo) {
         Evento evento = evento(eventoId, io, false);
         if (io == evento.organizzatoreId()) {
-            throw ErroreApplicazione.datiNonValidi("EVENTO_TUO", "È un tuo evento: qui rispondi alle domande degli altri", null);
+            throw ErroreApplicazione.datiNonValidi("EVENTO_TUO", "È un tuo evento: qui rispondi ai commenti degli altri", null);
         }
         if (!evento.pubblico()) {
             throw ErroreApplicazione.nonTrovato("EVENTO_NON_TROVATO", "Questo evento non esiste");
         }
-        if (evento.finito()) {
-            throw ErroreApplicazione.datiNonValidi("EVENTO_FINITO", "L'evento è finito: non si possono più fare domande", null);
-        }
-        long senzaRisposta = db.sql("select count(*) from domanda where evento_id = ? and account_id = ? and risposta is null")
+        long giàScritti = db.sql("select count(*) from domanda where evento_id = ? and account_id = ?")
                 .params(eventoId, io).query(Long.class).single();
-        if (senzaRisposta >= MAX_SENZA_RISPOSTA) {
-            throw ErroreApplicazione.datiNonValidi("TROPPE_DOMANDE",
-                    "Hai già " + MAX_SENZA_RISPOSTA + " domande in attesa di risposta su questo evento", "testo");
+        if (giàScritti >= MAX_PER_PERSONA) {
+            throw ErroreApplicazione.datiNonValidi("TROPPI_COMMENTI",
+                    "Hai già scritto " + MAX_PER_PERSONA + " commenti su questo evento", "testo");
         }
         String pulito = testo.strip();
         db.sql("insert into domanda (evento_id, account_id, testo, creata_il) values (?, ?, ?, ?)")
                 .params(eventoId, io, pulito, java.sql.Timestamp.from(orologio.instant())).update();
         String chi = db.sql("select coalesce(nome, '@' || username) from account where id = ?").param(io).query(String.class).single();
-        avvisi.notifica(evento.organizzatoreId(), "%s chiede su «%s»: %s".formatted(chi, evento.titolo(), pulito),
-                "/eventi/" + eventoId + "#domande");
+        avvisi.notifica(evento.organizzatoreId(), "%s ha commentato «%s»: %s".formatted(chi, evento.titolo(), pulito),
+                "/eventi/" + eventoId + "#commenti");
         return elenco(eventoId, io, false);
     }
 
@@ -110,8 +107,8 @@ public class DomandeService {
         db.sql("update domanda set risposta = ?, risposta_il = ? where id = ?")
                 .params(risposta.strip(), java.sql.Timestamp.from(orologio.instant()), domandaId).update();
         if (primaRisposta) {
-            avvisi.notifica(autore, "Hanno risposto alla tua domanda su «%s»".formatted(evento.titolo()),
-                    "/eventi/" + eventoId + "#domande");
+            avvisi.notifica(autore, "Hanno risposto al tuo commento su «%s»".formatted(evento.titolo()),
+                    "/eventi/" + eventoId + "#commenti");
         }
         return elenco(eventoId, io, false);
     }
@@ -121,7 +118,7 @@ public class DomandeService {
         Evento evento = evento(eventoId, io, admin);
         long autore = autore(eventoId, domandaId);
         if (autore != io && io != evento.organizzatoreId() && !admin) {
-            throw ErroreApplicazione.vietato("NON_TUA", "Puoi cancellare solo le tue domande");
+            throw ErroreApplicazione.vietato("NON_TUA", "Puoi cancellare solo i tuoi commenti");
         }
         db.sql("delete from domanda where id = ?").param(domandaId).update();
         return elenco(eventoId, io, admin);
@@ -148,7 +145,7 @@ public class DomandeService {
     private long autore(long eventoId, long domandaId) {
         return db.sql("select account_id from domanda where id = ? and evento_id = ?")
                 .params(domandaId, eventoId).query(Long.class).optional()
-                .orElseThrow(() -> ErroreApplicazione.nonTrovato("DOMANDA_NON_TROVATA", "Questa domanda non c'è più"));
+                .orElseThrow(() -> ErroreApplicazione.nonTrovato("COMMENTO_NON_TROVATO", "Questo commento non c'è più"));
     }
 
     private static ErroreApplicazione eventoNonTrovato() {
