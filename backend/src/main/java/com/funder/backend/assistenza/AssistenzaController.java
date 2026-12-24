@@ -10,6 +10,7 @@ import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -58,6 +59,22 @@ public class AssistenzaController {
         assistenza.segnala(id, Long.parseLong(autenticazione.getName()), segnalazione);
     }
 
+    @PostMapping("/api/eventi/{id}/domande/{domanda}/segnalazioni")
+    @ResponseStatus(HttpStatus.CREATED)
+    public void segnalaCommento(@PathVariable long id, @PathVariable long domanda,
+            @Valid @RequestBody Segnalazione segnalazione, Authentication autenticazione) {
+        limitatore.consuma(Limitatore.Regola.SEGNALAZIONI, autenticazione.getName());
+        assistenza.segnalaCommento(id, domanda, Long.parseLong(autenticazione.getName()), segnalazione);
+    }
+
+    @PostMapping("/api/eventi/{id}/recensioni/{username}/segnalazioni")
+    @ResponseStatus(HttpStatus.CREATED)
+    public void segnalaRecensione(@PathVariable long id, @PathVariable String username,
+            @Valid @RequestBody Segnalazione segnalazione, Authentication autenticazione) {
+        limitatore.consuma(Limitatore.Regola.SEGNALAZIONI, autenticazione.getName());
+        assistenza.segnalaRecensione(id, username, Long.parseLong(autenticazione.getName()), segnalazione);
+    }
+
     @GetMapping("/api/admin/riepilogo")
     public AssistenzaService.Riepilogo riepilogo() {
         return assistenza.riepilogo();
@@ -72,6 +89,12 @@ public class AssistenzaController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void risolvi(@PathVariable long id) {
         assistenza.risolvi(id);
+    }
+
+    @DeleteMapping("/api/admin/segnalazioni/{id}/contenuto")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void cancellaContenuto(@PathVariable long id) {
+        assistenza.cancellaContenuto(id);
     }
 
     @GetMapping("/api/admin/messaggi")

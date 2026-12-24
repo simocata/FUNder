@@ -32,3 +32,20 @@
   color: var(--testo);
   font: inherit;
 }
+
+/* Sotto un commento o una recensione: un link piccolo, il modulo si apre sotto */
+.compatto {
+  margin-top: 6px;
+  font-size: 0.86rem;
+}
+
+.compatto summary {
+  min-height: 32px;
+  width: fit-content;
+}
+
+.compatto[open] {
+  padding: 10px 12px;
+  border: 1px solid var(--bordo);
+  border-radius: 10px;
+}

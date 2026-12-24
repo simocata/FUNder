@@ -37,7 +37,7 @@ export default function CiVado({ evento }) {
 
   return (
     <section className={styles.civado} aria-label="Chi viene">
-      <h2>Chi viene?</h2>
+      <h2>{finito ? 'Chi aveva risposto' : 'Chi viene?'}</h2>
       <ul className={styles.opzioni}>
         {SCELTE.map(([valore, etichetta, chiave]) => {
           const numero = data[chiave]
@@ -58,7 +58,7 @@ export default function CiVado({ evento }) {
       </ul>
       <p className={styles.numeri} aria-live="polite">
         {totale === 0 ? 'Ancora nessuna risposta' : `${totale} ${totale === 1 ? 'risposta' : 'risposte'}`}
-        {finito && ' · evento finito'}
+        {finito && ' · sondaggio chiuso'}
       </p>
       {cambia.isError && <p role="alert">{cambia.error.message}</p>}
       {data.partecipanti && (
