@@ -15,6 +15,7 @@ import { mostraMessaggio } from '../../utilita/messaggi.js'
 import SchedaEvento from '../../componenti/SchedaEvento/SchedaEvento.jsx'
 import NonTrovata from '../NonTrovata/NonTrovata.jsx'
 import home from '../Home/Home.module.css'
+import VotiProfilo, { MediaProfilo } from '../../componenti/Recensioni/VotiProfilo.jsx'
 import styles from './Profilo.module.css'
 
 // L'indirizzo /@username: React Router non sa leggere un "@" davanti a un parametro,
@@ -120,6 +121,7 @@ function ProfiloDi({ username }) {
                 <strong>{profilo.eventiPubblicati}</strong> {profilo.eventiPubblicati === 1 ? 'evento pubblicato' : 'eventi pubblicati'}
               </span>
             )}
+            <MediaProfilo username={profilo.username} classe={styles.conteggio} />
           </p>
           {profilo.categorie.length > 0 && (
             <p className={styles.categorie}>
@@ -240,6 +242,8 @@ function ProfiloDi({ username }) {
           )}
         </section>
       )}
+
+      <VotiProfilo username={profilo.username} />
 
       <Finestra aperta={elenco !== null} onChiudi={() => setElenco(null)} titolo={elenco === 'seguiti' ? 'Segue' : 'Seguaci'}>
         <ElencoProfili username={profilo.username} tipo={elenco} onScelto={() => setElenco(null)} />

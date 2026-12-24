@@ -89,3 +89,8 @@ export const domande = (id) => get(`/api/eventi/${id}/domande`)
 export const chiedi = (id, testo) => post(`/api/eventi/${id}/domande`, { testo })
 export const rispondiDomanda = (id, domanda, testo) => put(`/api/eventi/${id}/domande/${domanda}/risposta`, { testo })
 export const cancellaDomanda = (id, domanda) => del(`/api/eventi/${id}/domande/${domanda}`)
+
+// Recensioni: da 1 a 5 stelle, dopo l'evento
+export const recensioni = (id) => get(`/api/eventi/${id}/recensioni`)
+export const vota = (id, voto, testo) => put(`/api/eventi/${id}/recensione`, { voto, testo })
+export const togliVoto = (id) => del(`/api/eventi/${id}/recensione`)

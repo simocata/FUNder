@@ -34,3 +34,4 @@ export const togliCopertina = () => del('/api/me/copertina')
 
 // Scelte sugli avvisi email: { nuoviEventi, promemoria, riepilogo, mostraPartecipazioni } (solo quelle da cambiare)
 export const cambiaAvvisi = (scelte) => patch('/api/me/avvisi', scelte)
+export const recensioniProfilo = (username) => get(`/api/profili/${encodeURIComponent(username)}/recensioni`)
