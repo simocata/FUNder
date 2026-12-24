@@ -50,7 +50,8 @@ export const modificaEvento = (id, dati, nuoveFoto, tieniFoto) =>
 export const cancellaEvento = (id) => del(`/api/eventi/${id}`)
 
 export const idPreferiti = () => get('/api/me/preferiti/id')
-export const preferiti = (pagina = 0) => get(`/api/me/preferiti?pagina=${pagina}`)
+// quando: 'in-arrivo' oppure 'passati'
+export const preferiti = (pagina = 0, quando = 'in-arrivo') => get(`/api/me/preferiti?pagina=${pagina}&quando=${quando}`)
 export const mettiCuore = (id) => put(`/api/eventi/${id}/preferito`)
 export const togliCuore = (id) => del(`/api/eventi/${id}/preferito`)
 export const contaVisita = (id) => post(`/api/eventi/${id}/visita`)
@@ -82,3 +83,9 @@ export const spegniCampanellaEvento = (id) => del(`/api/eventi/${id}/campanella`
 export const messaggioAgliIscritti = (id, testo) => post(`/api/eventi/${id}/messaggio`, { testo })
 export const segnaPresente = (id, username, presente) =>
   put(`/api/eventi/${id}/iscrizioni/${encodeURIComponent(username)}/presente`, { presente })
+
+// Domande sotto l'evento
+export const domande = (id) => get(`/api/eventi/${id}/domande`)
+export const chiedi = (id, testo) => post(`/api/eventi/${id}/domande`, { testo })
+export const rispondiDomanda = (id, domanda, testo) => put(`/api/eventi/${id}/domande/${domanda}/risposta`, { testo })
+export const cancellaDomanda = (id, domanda) => del(`/api/eventi/${id}/domande/${domanda}`)

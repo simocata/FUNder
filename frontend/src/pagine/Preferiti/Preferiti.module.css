@@ -1,0 +1,36 @@
+.schede {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 20px;
+}
+
+.scheda {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--bordo);
+  border-radius: 999px;
+  background: none;
+  color: var(--testo);
+  font: inherit;
+  cursor: pointer;
+}
+
+.scheda[aria-pressed='true'] {
+  background: var(--accento);
+  border-color: var(--accento);
+  color: var(--su-accento);
+}
+
+.numero {
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
+
+/* Gli eventi finiti un po' più spenti, per distinguerli a colpo d'occhio */
+.passati > li {
+  opacity: 0.8;
+}

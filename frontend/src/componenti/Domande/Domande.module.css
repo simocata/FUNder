@@ -1,0 +1,160 @@
+.domande {
+  margin-top: 32px;
+  scroll-margin-top: 80px;
+}
+
+.domande h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.conta {
+  min-width: 26px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--superficie);
+  border: 1px solid var(--bordo);
+  color: var(--testo-tenue);
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+.chiedi,
+.rispondi {
+  margin: 12px 0 16px;
+}
+
+.etichetta {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--testo-tenue);
+  font-size: 0.9rem;
+}
+
+.chiedi textarea,
+.rispondi textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+.fondo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.fondo small {
+  color: var(--testo-tenue);
+}
+
+.invia,
+.rispondiOra {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--raggio);
+  background: var(--accento);
+  color: var(--su-accento);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.invia:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.piccolo {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--bordo);
+  border-radius: var(--raggio);
+  background: none;
+  color: var(--testo);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.nota {
+  color: var(--testo-tenue);
+}
+
+.errore {
+  color: var(--errore);
+}
+
+.elenco {
+  display: grid;
+  gap: 12px;
+  padding: 0;
+  margin: 12px 0 0;
+  list-style: none;
+}
+
+.domanda {
+  padding: 14px 16px;
+  border: 1px solid var(--bordo);
+  border-radius: var(--raggio);
+}
+
+.testa {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.autore {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.quando,
+.chiRisponde {
+  color: var(--testo-tenue);
+  font-size: 0.85rem;
+}
+
+.testo {
+  margin: 8px 0 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.risposta {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--accento);
+  border-radius: 0 var(--raggio) var(--raggio) 0;
+  background: var(--accento-tenue);
+}
+
+.chiRisponde {
+  margin: 0;
+}
+
+.chiRisponde strong {
+  color: var(--testo);
+}
+
+.attesa {
+  margin: 8px 0 0;
+  color: var(--testo-tenue);
+  font-size: 0.85rem;
+  font-style: italic;
+}
+
+.azioni {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}

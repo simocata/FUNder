@@ -133,9 +133,11 @@ public class EventoController {
         eventoService.togliCuore(id, chi(autenticazione));
     }
 
+    /** quando: "in-arrivo" (di base) o "passati". */
     @GetMapping("/api/me/preferiti")
-    public Pagina<EventoResponse> preferiti(@RequestParam(defaultValue = "0") int pagina, Authentication autenticazione) {
-        return eventoService.preferiti(chi(autenticazione), pagina);
+    public Pagina<EventoResponse> preferiti(@RequestParam(defaultValue = "0") int pagina,
+            @RequestParam(defaultValue = "in-arrivo") String quando, Authentication autenticazione) {
+        return eventoService.preferiti(chi(autenticazione), pagina, "passati".equals(quando));
     }
 
     /** Solo gli id, per colorare i cuori nelle carte. */
