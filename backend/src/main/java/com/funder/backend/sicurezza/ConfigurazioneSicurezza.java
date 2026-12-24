@@ -47,7 +47,7 @@ public class ConfigurazioneSicurezza {
                 // "Dai profili che segui" è personale: va prima della regola pubblica qui sotto
                 .requestMatchers(HttpMethod.GET, "/api/eventi/seguiti").hasAnyRole("UTENTE", "ADMIN")
                 // Elenco e dettaglio degli eventi e delle categorie: pubblici (leggere non serve il login)
-                .requestMatchers(HttpMethod.GET, "/api/categorie", "/api/eventi", "/api/eventi/mappa", "/api/eventi/{id}", "/api/eventi/{id}/simili", "/condividi/{id}", "/api/eventi/{id}/partecipazione", "/api/eventi/{id}/chi-ci-va", "/api/eventi/{id}/domande", "/api/profili/{username}/seguaci", "/api/profili/{username}/seguiti", "/api/profili/{username}/passati", "/api/eventi/{id}/iscrizione", "/api/geocodifica", "/api/geocodifica/citta", "/api/geocodifica/suggerimenti", "/api/profili/{username}", "/api/profili/{username}/eventi",
+                .requestMatchers(HttpMethod.GET, "/api/categorie", "/api/eventi", "/api/eventi/mappa", "/api/eventi/{id}", "/api/eventi/{id}/simili", "/condividi/{id}", "/api/eventi/{id}/partecipazione", "/api/eventi/{id}/chi-ci-va", "/api/eventi/{id}/domande", "/api/eventi/{id}/recensioni", "/api/profili/{username}/recensioni", "/api/profili/{username}/seguaci", "/api/profili/{username}/seguiti", "/api/profili/{username}/passati", "/api/eventi/{id}/iscrizione", "/api/geocodifica", "/api/geocodifica/citta", "/api/geocodifica/suggerimenti", "/api/profili/{username}", "/api/profili/{username}/eventi",
                         "/media/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/eventi/{id}/visita", "/api/assistenza").permitAll()
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")

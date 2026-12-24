@@ -1,29 +1,25 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useLocation } from 'react-router'
+import { Link } from 'react-router'
 import * as api from '../../api/eventi.js'
 import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
 import { mostraMessaggio } from '../../utilita/messaggi.js'
 import { tempoFa } from '../../utilita/date.js'
 import Avatar from '../Avatar/Avatar.jsx'
 import styles from './Domande.module.css'
+import { chiaveCommenti } from '../Recensioni/chiavi.js'
 
 const MAX_DOMANDA = 300
 const MAX_RISPOSTA = 1000
 
-// Le domande sotto un evento («C'è parcheggio?»): chi è interessato chiede, chi organizza risponde, tutti leggono.
+// La scheda «Commenti» sotto l'evento: commenti e domande («C'è parcheggio?»), chi organizza risponde, tutti leggono.
+// Sta dentro RecensioniECommenti. Nel codice si chiamano ancora "domande".
 export default function Domande({ evento, nomeOrganizzatore }) {
   const { utente } = useAutenticazione()
   const queryClient = useQueryClient()
-  const { hash } = useLocation()
-  const chiave = ['domande', evento.id, utente?.username ?? null]
+  const chiave = chiaveCommenti(evento.id, utente)
   const { data } = useQuery({ queryKey: chiave, queryFn: () => api.domande(evento.id) })
   const [testo, setTesto] = useState('')
-
-  // Dall'avviso nella campanella (/eventi/1#domande) si arriva direttamente qui
-  useEffect(() => {
-    if (data && hash === '#domande') document.getElementById('domande')?.scrollIntoView({ block: 'start' })
-  }, [data, hash])
 
   const aggiorna = (nuove) => queryClient.setQueryData(chiave, nuove)
   const chiedi = useMutation({
@@ -31,19 +27,15 @@ export default function Domande({ evento, nomeOrganizzatore }) {
     onSuccess: (nuove) => {
       aggiorna(nuove)
       setTesto('')
-      mostraMessaggio('Domanda inviata: ti avvisiamo quando arriva la risposta')
+      mostraMessaggio('Commento pubblicato: se chi organizza risponde, ti avvisiamo')
     },
   })
 
-  if (!data) return null
-  const finito = new Date(evento.fine ?? evento.inizio) < new Date()
+  if (!data) return <p className={styles.nota}>Carico i commenti…</p>
   const { elenco, puoiChiedere, puoiRispondere } = data
 
   return (
-    <section id="domande" className={styles.domande} aria-labelledby="titolo-domande">
-      <h2 id="titolo-domande">
-        Domande{elenco.length > 0 && <span className={styles.conta}>{elenco.length}</span>}
-      </h2>
+    <div>
 
       {puoiChiedere && (
         <form
@@ -54,7 +46,7 @@ export default function Domande({ evento, nomeOrganizzatore }) {
           }}
         >
           <label htmlFor="nuova-domanda" className={styles.etichetta}>
-            Hai un dubbio? Chiedi a {nomeOrganizzatore}
+            Scrivi un commento o fai una domanda a {nomeOrganizzatore}
           </label>
           <textarea
             id="nuova-domanda"
@@ -69,7 +61,7 @@ export default function Domande({ evento, nomeOrganizzatore }) {
               {testo.length}/{MAX_DOMANDA}
             </small>
             <button type="submit" className={styles.invia} disabled={chiedi.isPending || testo.trim().length < 3}>
-              {chiedi.isPending ? 'Invio…' : 'Chiedi'}
+              {chiedi.isPending ? 'Invio…' : 'Pubblica'}
             </button>
           </div>
           {chiedi.isError && (
@@ -79,20 +71,20 @@ export default function Domande({ evento, nomeOrganizzatore }) {
           )}
         </form>
       )}
-      {!utente && !finito && (
+      {!utente && (
         <p className={styles.nota}>
-          <Link to="/accedi" state={{ da: `/eventi/${evento.id}#domande` }}>
+          <Link to="/accedi" state={{ da: `/eventi/${evento.id}#commenti` }}>
             Accedi
           </Link>{' '}
-          per fare una domanda a chi organizza.
+          per commentare o fare una domanda a chi organizza.
         </p>
       )}
 
       {elenco.length === 0 ? (
         <p className={styles.nota}>
           {puoiRispondere
-            ? 'Ancora nessuna domanda. Quando qualcuno ne fa una, ti arriva un avviso nella campanella.'
-            : 'Ancora nessuna domanda.'}
+            ? 'Ancora nessun commento. Quando qualcuno scrive, ti arriva un avviso nella campanella.'
+            : 'Ancora nessun commento.'}
         </p>
       ) : (
         <ul className={styles.elenco}>
@@ -108,7 +100,7 @@ export default function Domande({ evento, nomeOrganizzatore }) {
           ))}
         </ul>
       )}
-    </section>
+    </div>
   )
 }
 
@@ -129,7 +121,7 @@ function Domanda({ domanda, evento, nomeOrganizzatore, puoiRispondere, aggiorna 
     mutationFn: () => api.cancellaDomanda(evento.id, domanda.id),
     onSuccess: (nuove) => {
       aggiorna(nuove)
-      mostraMessaggio('Domanda cancellata')
+      mostraMessaggio('Commento cancellato')
     },
     onError: (errore) => mostraMessaggio(errore.message),
   })
@@ -153,7 +145,6 @@ function Domanda({ domanda, evento, nomeOrganizzatore, puoiRispondere, aggiorna 
           <p className={styles.testo}>{domanda.risposta}</p>
         </div>
       )}
-      {!domanda.risposta && !puoiRispondere && <p className={styles.attesa}>In attesa di risposta</p>}
 
       {scrivo && (
         <form
@@ -210,7 +201,7 @@ function Domanda({ domanda, evento, nomeOrganizzatore, puoiRispondere, aggiorna 
               className={styles.piccolo}
               disabled={cancella.isPending}
               onClick={() => {
-                if (window.confirm('Vuoi cancellare questa domanda (e la sua risposta)?')) cancella.mutate()
+                if (window.confirm('Vuoi cancellare questo commento (e la sua risposta)?')) cancella.mutate()
               }}
             >
               Cancella

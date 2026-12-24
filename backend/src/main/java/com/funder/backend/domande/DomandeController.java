@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Domande e risposte sotto un evento. Leggerle è libero, il resto richiede l'accesso. */
+/** Commenti e domande sotto un evento, con le risposte di chi organizza. Leggerli è libero, il resto richiede l'accesso. */
 @RestController
 @RequiredArgsConstructor
 public class DomandeController {
@@ -24,8 +24,8 @@ public class DomandeController {
     private final Limitatore limitatore;
 
     public record NuovaDomanda(
-            @NotBlank(message = "Scrivi la domanda")
-            @Size(min = 3, max = 300, message = "La domanda deve avere da 3 a 300 caratteri")
+            @NotBlank(message = "Scrivi il commento")
+            @Size(min = 3, max = 300, message = "Il commento deve avere da 3 a 300 caratteri")
             String testo) {
     }
 
