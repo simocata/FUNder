@@ -29,3 +29,16 @@ Toglierli (con le loro foto):
 ```bash
 bash dati-finti/togli-eventi-passati.sh
 ```
+
+## Eventi passati di un account, con un ospite che c'era
+
+Per vedere il profilo di un account vero con eventi già finiti, recensioni e commenti:
+
+```bash
+bash dati-finti/eventi-passati-di.sh <chi-organizza> <ospite>
+```
+
+Aggiunge 6 eventi finiti di `<chi-organizza>` (da 3 a 70 giorni fa) con partecipanti, cuori, recensioni e commenti
+degli utenti inventati, e qualche commento con risposta sugli eventi in arrivo. L'`<ospite>` c'era: ha già recensito
+due eventi, ne ha uno da recensire (con l'avviso nella campanella), uno troppo vecchio per recensirlo, e tre nei
+Preferiti «Già passati». Si tolgono insieme agli altri con `bash dati-finti/togli-eventi-passati.sh`.
