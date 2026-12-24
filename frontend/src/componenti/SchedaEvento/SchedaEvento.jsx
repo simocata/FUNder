@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { formattaDataOra, formattaPrezzo, giornoEMese } from '../../utilita/date.js'
+import { eventoFinito, formattaDataOra, formattaPrezzo, giornoEMese } from '../../utilita/date.js'
 import Cuore from '../Cuore/Cuore.jsx'
 import Statistiche from '../Cuore/Statistiche.jsx'
 import { etichetteEvento } from '../../utilita/etichette.js'
@@ -53,9 +53,9 @@ export default function SchedaEvento({ evento, mostraStato = false }) {
             ))}
             {mostraStato && !evento.visibile && <span className={styles.nascosto}>Nascosto</span>}
           </p>
-          <SeguitiCiVanno persone={seguiti} />
+          <SeguitiCiVanno persone={seguiti} finito={eventoFinito(evento)} />
           <div className={styles.fondo}>
-            <Statistiche evento={evento} />
+            <Statistiche evento={evento} finito={eventoFinito(evento)} />
             <span className={styles.freccia} aria-hidden="true">
               →
             </span>
