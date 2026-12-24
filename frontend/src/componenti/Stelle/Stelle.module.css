@@ -1,0 +1,11 @@
+.stelle {
+  display: inline-flex;
+  gap: 2px;
+  color: var(--accento);
+  vertical-align: middle;
+}
+
+.stella {
+  display: block;
+  flex: none;
+}

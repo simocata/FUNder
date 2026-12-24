@@ -1,0 +1,251 @@
+package com.funder.backend.recensioni;
+
+import com.funder.backend.avvisi.AvvisiService;
+import com.funder.backend.comune.ErroreApplicazione;
+import com.funder.backend.partecipazione.PartecipazioneService.Faccia;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * «Com'è andata?».
+ * <ul>
+ *   <li>vota chi c'era: iscritto (non in lista d'attesa) o ha risposto "Ci vado"; non chi organizza;</li>
+ *   <li>si vota da quando l'evento finisce fino a {@value #GIORNI_PER_VOTARE} giorni dopo; il voto si può cambiare o togliere;</li>
+ *   <li>tutti vedono la media e i voti, sull'evento e sul profilo di chi organizza;</li>
+ *   <li>qualche ora dopo la fine, chi c'era riceve un avviso nella campanella: «Com'è andata?».</li>
+ * </ul>
+ */
+@Service
+@RequiredArgsConstructor
+public class RecensioniService {
+
+    static final int GIORNI_PER_VOTARE = 30;
+    /** Quanti voti mostra la pagina dell'evento (i più recenti). */
+    static final int MAX_IN_PAGINA = 50;
+    /** Quanti voti recenti mostra il profilo. */
+    static final int ULTIME_SUL_PROFILO = 5;
+
+    private final JdbcClient db;
+    private final AvvisiService avvisi;
+    private final Clock orologio;
+
+    public record Recensione(Faccia autore, int voto, String testo, Instant quando, boolean mia) {
+    }
+
+    /** conteggi: quanti voti da 1 a 5 (indice 0 = una stella). */
+    public record Riepilogo(double media, long totale, long[] conteggi) {
+    }
+
+    /**
+     * possoVotare: c'ero, l'evento è finito e non sono passati {@value #GIORNI_PER_VOTARE} giorni.
+     * finito: l'evento è finito (prima della fine il riquadro non si mostra).
+     */
+    public record RecensioniEvento(Riepilogo riepilogo, List<Recensione> elenco, Recensione mia, boolean possoVotare,
+            boolean finito) {
+    }
+
+    public record EventoBreve(long id, String titolo) {
+    }
+
+    public record RecensioneProfilo(Faccia autore, int voto, String testo, Instant quando, EventoBreve evento) {
+    }
+
+    public record RecensioniProfilo(Riepilogo riepilogo, List<RecensioneProfilo> ultime) {
+    }
+
+    private record Evento(long id, String titolo, long organizzatoreId, boolean pubblico, Instant fine) {
+    }
+
+    /** Condizione SQL: l'account :io è stato all'evento :evento. */
+    private static final String C_ERA = """
+            exists (select 1 from iscrizione i where i.evento_id = :evento and i.account_id = :io and not i.in_attesa)
+            or exists (select 1 from partecipazione p where p.evento_id = :evento and p.account_id = :io and p.risposta = 'SI')""";
+
+    /** Gli autori sospesi non contano. */
+    private static final String AUTORI_ATTIVI = "join account a on a.id = r.account_id and not a.sospeso";
+
+    @Transactional(readOnly = true)
+    public RecensioniEvento evento(long eventoId, Long io, boolean admin) {
+        Evento evento = trova(eventoId, io, admin);
+        Riepilogo riepilogo = riepilogo("r.evento_id = :chi", eventoId);
+        List<Recensione> elenco = db.sql("""
+                        select a.username, a.nome, a.foto, r.voto, r.testo, r.modificata_il, r.account_id
+                        from recensione r %s
+                        where r.evento_id = :evento
+                        order by (r.testo is not null) desc, r.modificata_il desc
+                        limit :quante""".formatted(AUTORI_ATTIVI))
+                .param("evento", eventoId).param("quante", MAX_IN_PAGINA)
+                .query((r, n) -> new Recensione(faccia(r), r.getInt(4), r.getString(5), r.getTimestamp(6).toInstant(),
+                        io != null && r.getLong(7) == io))
+                .list();
+        Recensione mia = io == null ? null : db.sql("""
+                        select a.username, a.nome, a.foto, r.voto, r.testo, r.modificata_il
+                        from recensione r join account a on a.id = r.account_id
+                        where r.evento_id = ? and r.account_id = ?""")
+                .params(eventoId, io)
+                .query((r, n) -> new Recensione(faccia(r), r.getInt(4), r.getString(5), r.getTimestamp(6).toInstant(), true))
+                .optional().orElse(null);
+        Instant adesso = orologio.instant();
+        boolean finito = evento.fine().isBefore(adesso);
+        boolean possoVotare = io != null && puòVotare(evento, io, adesso);
+        return new RecensioniEvento(riepilogo, elenco, mia, possoVotare, finito);
+    }
+
+    @Transactional
+    public RecensioniEvento vota(long eventoId, long io, int voto, String testo) {
+        Evento evento = trova(eventoId, io, false);
+        Instant adesso = orologio.instant();
+        if (io == evento.organizzatoreId()) {
+            throw ErroreApplicazione.datiNonValidi("EVENTO_TUO", "È un tuo evento: il voto lo danno gli altri", null);
+        }
+        if (!evento.pubblico()) {
+            throw ErroreApplicazione.nonTrovato("EVENTO_NON_TROVATO", "Questo evento non esiste");
+        }
+        if (!evento.fine().isBefore(adesso)) {
+            throw ErroreApplicazione.datiNonValidi("NON_ANCORA_FINITO", "Potrai votare quando l'evento sarà finito", null);
+        }
+        if (evento.fine().plus(Duration.ofDays(GIORNI_PER_VOTARE)).isBefore(adesso)) {
+            throw ErroreApplicazione.datiNonValidi("TROPPO_TARDI",
+                    "Si può votare fino a " + GIORNI_PER_VOTARE + " giorni dopo l'evento", null);
+        }
+        if (!c_era(eventoId, io)) {
+            throw ErroreApplicazione.vietato("NON_C_ERI",
+                    "Vota chi c'era: chi si è iscritto o ha risposto «Ci vado»");
+        }
+        String pulito = testo == null || testo.isBlank() ? null : testo.strip();
+        Timestamp ora = Timestamp.from(adesso);
+        db.sql("""
+                        insert into recensione (evento_id, account_id, voto, testo, creata_il, modificata_il)
+                        values (?, ?, ?, ?, ?, ?)
+                        on conflict (evento_id, account_id)
+                        do update set voto = excluded.voto, testo = excluded.testo, modificata_il = excluded.modificata_il""")
+                .params(eventoId, io, voto, pulito, ora, ora).update();
+        return evento(eventoId, io, false);
+    }
+
+    @Transactional
+    public RecensioniEvento togli(long eventoId, long io) {
+        trova(eventoId, io, false);
+        db.sql("delete from recensione where evento_id = ? and account_id = ?").params(eventoId, io).update();
+        return evento(eventoId, io, false);
+    }
+
+    /** I voti agli eventi pubblici organizzati da questo profilo. */
+    @Transactional(readOnly = true)
+    public RecensioniProfilo profilo(String username) {
+        Long organizzatore = db.sql("select id from account where lower(username) = lower(?) and not sospeso")
+                .param(username).query(Long.class).optional()
+                .orElseThrow(() -> ErroreApplicazione.nonTrovato("PROFILO_NON_TROVATO", "Questo profilo non esiste"));
+        Riepilogo riepilogo = riepilogo("r.evento_id in (select id from evento where organizzatore_id = :chi and visibile)",
+                organizzatore);
+        List<RecensioneProfilo> ultime = db.sql("""
+                        select a.username, a.nome, a.foto, r.voto, r.testo, r.modificata_il, e.id, e.titolo
+                        from recensione r %s
+                        join evento e on e.id = r.evento_id and e.visibile and e.organizzatore_id = :chi
+                        where r.testo is not null
+                        order by r.modificata_il desc
+                        limit :quante""".formatted(AUTORI_ATTIVI))
+                .param("chi", organizzatore).param("quante", ULTIME_SUL_PROFILO)
+                .query((r, n) -> new RecensioneProfilo(faccia(r), r.getInt(4), r.getString(5), r.getTimestamp(6).toInstant(),
+                        new EventoBreve(r.getLong(7), r.getString(8))))
+                .list();
+        return new RecensioniProfilo(riepilogo, ultime);
+    }
+
+    // ── L'avviso «Com'è andata?» ──
+
+    /**
+     * Ogni ora: per gli eventi finiti da almeno un'ora (e da meno di 3 giorni), un avviso a chi c'era.
+     * Se l'evento non ha un'ora di fine, si conta che duri 3 ore.
+     */
+    @Scheduled(initialDelayString = "PT5M", fixedDelayString = "PT1H")
+    @Transactional
+    public void chiediComÈAndata() {
+        Instant adesso = orologio.instant();
+        List<Long> daChiedere = db.sql("""
+                        select e.id from evento e join account a on a.id = e.organizzatore_id
+                        where e.visibile and not a.sospeso and e.com_e_andata_chiesto_il is null
+                          and coalesce(e.fine, e.inizio + interval '3 hours') <= ?
+                          and coalesce(e.fine, e.inizio + interval '3 hours') > ?""")
+                .params(Timestamp.from(adesso.minus(Duration.ofHours(1))), Timestamp.from(adesso.minus(Duration.ofDays(3))))
+                .query(Long.class).list();
+        for (long id : daChiedere) {
+            db.sql("update evento set com_e_andata_chiesto_il = ? where id = ?").params(Timestamp.from(adesso), id).update();
+            String titolo = db.sql("select titolo from evento where id = ?").param(id).query(String.class).single();
+            List<Long> cerano = db.sql("""
+                            select a.id from account a
+                            where not a.sospeso and a.id in (
+                              select account_id from iscrizione where evento_id = :evento and not in_attesa
+                              union select account_id from partecipazione where evento_id = :evento and risposta = 'SI')
+                              and a.id <> (select organizzatore_id from evento where id = :evento)""")
+                    .param("evento", id).query(Long.class).list();
+            for (long persona : cerano) {
+                avvisi.notifica(persona, "Com'è andata «%s»? Lascia un voto".formatted(titolo),
+                        "/eventi/" + id + "#com-e-andata");
+            }
+        }
+    }
+
+    // ── Aiuti ──
+
+    private Riepilogo riepilogo(String condizione, long chi) {
+        long[] conteggi = new long[5];
+        db.sql("""
+                        select r.voto, count(*) from recensione r %s
+                        where %s group by r.voto""".formatted(AUTORI_ATTIVI, condizione))
+                .param("chi", chi)
+                .query((r, n) -> conteggi[r.getInt(1) - 1] = r.getLong(2))
+                .list();
+        long totale = 0;
+        long somma = 0;
+        for (int i = 0; i < 5; i++) {
+            totale += conteggi[i];
+            somma += conteggi[i] * (i + 1);
+        }
+        double media = totale == 0 ? 0 : Math.round(somma * 10.0 / totale) / 10.0;
+        return new Riepilogo(media, totale, conteggi);
+    }
+
+    private boolean puòVotare(Evento evento, long io, Instant adesso) {
+        return io != evento.organizzatoreId() && evento.pubblico() && evento.fine().isBefore(adesso)
+                && !evento.fine().plus(Duration.ofDays(GIORNI_PER_VOTARE)).isBefore(adesso) && c_era(evento.id(), io);
+    }
+
+    private boolean c_era(long eventoId, long io) {
+        return db.sql("select " + C_ERA).param("evento", eventoId).param("io", io).query(Boolean.class).single();
+    }
+
+    /** L'evento, se chi guarda lo può vedere (quelli nascosti solo chi organizza e gli admin). */
+    private Evento trova(long eventoId, Long io, boolean admin) {
+        Evento evento = db.sql("""
+                        select e.id, e.titolo, e.organizzatore_id, e.visibile and not a.sospeso, coalesce(e.fine, e.inizio)
+                        from evento e join account a on a.id = e.organizzatore_id where e.id = ?""")
+                .param(eventoId)
+                .query((r, n) -> new Evento(r.getLong(1), r.getString(2), r.getLong(3), r.getBoolean(4),
+                        r.getTimestamp(5).toInstant()))
+                .optional()
+                .orElseThrow(RecensioniService::nonTrovato);
+        if (!evento.pubblico() && !(io != null && io == evento.organizzatoreId()) && !admin) {
+            throw nonTrovato();
+        }
+        return evento;
+    }
+
+    private static Faccia faccia(ResultSet r) throws SQLException {
+        return new Faccia(r.getString(1), r.getString(2), r.getString(3) == null ? null : "/media/" + r.getString(3));
+    }
+
+    private static ErroreApplicazione nonTrovato() {
+        return ErroreApplicazione.nonTrovato("EVENTO_NON_TROVATO", "Questo evento non esiste");
+    }
+}
