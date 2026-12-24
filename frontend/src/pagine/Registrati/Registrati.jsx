@@ -153,7 +153,15 @@ export default function Registrati() {
             required
           />
           <label htmlFor="termini">
-            Accetto i <Link to="/termini">termini d&apos;uso</Link> e l&apos;<Link to="/privacy">informativa privacy</Link>
+            {/* In una scheda nuova: così quello che si è già scritto non si perde */}
+            Accetto i{' '}
+            <a href="/termini" target="_blank" rel="noreferrer">
+              termini d&apos;uso
+            </a>{' '}
+            e l&apos;
+            <a href="/privacy" target="_blank" rel="noreferrer">
+              informativa privacy
+            </a>
           </label>
         </div>
         {erroreDi('accettoTermini') && (

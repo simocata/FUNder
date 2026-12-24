@@ -10,6 +10,10 @@ import { SEZIONI } from '../../sezioni.js'
 import { useRitorno } from '../../utilita/useRitorno.js'
 import styles from './Layout.module.css'
 
+// Dove ricordare il punto della pagina. Alla prima apertura React Router dà a tutte la stessa chiave ("default"):
+// si usa l'indirizzo, altrimenti una pagina si aprirebbe scorsa come un'altra vista prima.
+const chiaveScorrimento = (posizione) => (posizione.key === 'default' ? posizione.pathname : posizione.key)
+
 // La cornice di tutte le pagine: intestazione con il logo e i pulsanti di accesso.
 export default function Layout() {
   const { utente, caricamento, esci, esciDaQuesto, cambiaAccount } = useAutenticazione()
@@ -75,7 +79,7 @@ export default function Layout() {
       </header>
       <Outlet />
       {/* Cambiando pagina si riparte dall’alto; tornando indietro si ritrova il punto di prima */}
-      <ScrollRestoration />
+      <ScrollRestoration getKey={chiaveScorrimento} />
       <Piede />
       <Messaggi />
     </>

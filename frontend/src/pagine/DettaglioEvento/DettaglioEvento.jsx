@@ -6,6 +6,7 @@ import * as api from '../../api/eventi.js'
 import * as apiProfili from '../../api/profili.js'
 import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
 import AzioniEvento from '../../componenti/AzioniEvento/AzioniEvento.jsx'
+import BarraPartecipa from '../../componenti/BarraPartecipa/BarraPartecipa.jsx'
 import EventiSimili from '../../componenti/EventiSimili/EventiSimili.jsx'
 import Iscrizione from '../../componenti/Iscrizione/Iscrizione.jsx'
 import CiVado from '../../componenti/CiVado/CiVado.jsx'
@@ -222,18 +223,7 @@ export default function DettaglioEvento() {
         </section>
       )}
       <EventiSimili idEvento={evento.id} />
-      {/* Sul telefono: prezzo e pulsante sempre in basso, così si partecipa senza cercare */}
-      {!mio && (evento.iscrizioniAperte || evento.chiediPartecipazione) && (
-        <div className={styles.barraFissa}>
-          <div>
-            <strong>{formattaPrezzo(evento.prezzo)}</strong>
-            <span>{formattaDataOra(evento.inizio)}</span>
-          </div>
-          <a href={evento.iscrizioniAperte ? '#partecipa' : '#chi-viene'} className={styles.partecipaOra}>
-            {evento.iscrizioniAperte ? 'Iscriviti' : 'Ci vado'}
-          </a>
-        </div>
-      )}
+      {!mio && !finito && (evento.iscrizioniAperte || evento.chiediPartecipazione) && <BarraPartecipa evento={evento} />}
       {errore && (
         <p role="alert" className={styles.errore}>
           {errore}

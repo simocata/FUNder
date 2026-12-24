@@ -6,6 +6,7 @@ import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
 import { mostraMessaggio } from '../../utilita/messaggi.js'
 import { tempoFa } from '../../utilita/date.js'
 import Avatar from '../Avatar/Avatar.jsx'
+import ErroreCaricamento from '../ErroreCaricamento/ErroreCaricamento.jsx'
 import Segnala from '../Segnala/Segnala.jsx'
 import { MOTIVI_CONTENUTI } from '../Segnala/motivi.js'
 import Stelle, { Stella } from '../Stelle/Stelle.jsx'
@@ -22,7 +23,8 @@ export default function Recensioni({ evento, mio }) {
   const { utente } = useAutenticazione()
   const queryClient = useQueryClient()
   const chiave = chiaveRecensioni(evento.id, utente)
-  const { data } = useQuery({ queryKey: chiave, queryFn: () => api.recensioni(evento.id) })
+  const richiesta = useQuery({ queryKey: chiave, queryFn: () => api.recensioni(evento.id) })
+  const { data } = richiesta
   const [modifico, setModifico] = useState(false)
 
   const aggiorna = (nuove) => {
@@ -38,6 +40,7 @@ export default function Recensioni({ evento, mio }) {
     onError: (errore) => mostraMessaggio(errore.message),
   })
 
+  if (!data && richiesta.isError) return <ErroreCaricamento query={richiesta} cosa="le recensioni" />
   if (!data) return <p className={styles.nota}>Carico le recensioni…</p>
   const { riepilogo, elenco, mia, possoVotare, finito } = data
   const altri = elenco.filter((r) => !r.mia)
