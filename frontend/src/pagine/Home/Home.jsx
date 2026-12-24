@@ -12,6 +12,7 @@ import { useMenuLuoghi } from '../../componenti/CampoLuogo/useMenuLuoghi.js'
 import RigaScorrevole from '../../componenti/RigaScorrevole/RigaScorrevole.jsx'
 import Vetrina from '../../componenti/Vetrina/Vetrina.jsx'
 import { gruppoDelGiorno, intervalloDate, intervalloQuando } from '../../utilita/date.js'
+import { useRitorno } from '../../utilita/useRitorno.js'
 import { useTitolo } from '../../utilita/useTitolo.js'
 import styles from './Home.module.css'
 
@@ -21,6 +22,7 @@ const MappaEventi = lazy(() => import('../../componenti/MappaEventi/MappaEventi.
 // La home: filtri + elenco degli eventi in programma.
 export default function Home() {
   const { utente } = useAutenticazione()
+  const ritorno = useRitorno()
   useTitolo(null)
   const [categorieScelte, setCategorieScelte] = useState([])
   const [prezzo, setPrezzo] = useState('tutti') // tutti | gratis | 10 | 20
@@ -304,7 +306,7 @@ export default function Home() {
           </Link>
         ) : (
           <span>
-            <Link to="/registrati">Crea un account</Link> per pubblicare i tuoi.
+            <Link to="/registrati" state={ritorno}>Crea un account</Link> per pubblicare i tuoi.
           </span>
         )}
       </div>

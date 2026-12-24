@@ -63,7 +63,7 @@ class VerificaEmailTest {
     void ilLinkDellEmailVerificaLAccountEPoiNonVaPiu() throws Exception {
         mvc.perform(post("/api/auth/registrazione").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"email": "%s", "password": "password123", "username": "verifica.test",
+                                {"email": "%s", "password": "tre-parole-a-caso", "username": "verifica.test",
                                  "dataNascita": "2000-01-01", "accettoTermini": true}
                                 """.formatted(EMAIL)))
                 .andExpect(status().isCreated());
@@ -92,7 +92,7 @@ class VerificaEmailTest {
     void ilLinkUsatoInParalleloDaPiuRichiesteFunzionaUnaVoltaSolaSenzaErrori500() throws Exception {
         mvc.perform(post("/api/auth/registrazione").with(csrf()).contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"email": "%s", "password": "password123", "username": "verifica.test",
+                                {"email": "%s", "password": "tre-parole-a-caso", "username": "verifica.test",
                                  "dataNascita": "2000-01-01", "accettoTermini": true}
                                 """.formatted(EMAIL)))
                 .andExpect(status().isCreated());

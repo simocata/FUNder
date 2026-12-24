@@ -3,11 +3,13 @@ import { useNavigate } from 'react-router'
 import * as api from '../../api/eventi.js'
 import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
 import { mostraMessaggio } from '../../utilita/messaggi.js'
+import { useRitorno } from '../../utilita/useRitorno.js'
 
 // Quali eventi hanno il mio cuore, e come metterlo o toglierlo. Chi non è collegato viene mandato ad accedere.
 export function usePreferiti() {
   const { utente } = useAutenticazione()
   const navigate = useNavigate()
+  const ritorno = useRitorno()
   const queryClient = useQueryClient()
 
   const { data: ids = [] } = useQuery({
@@ -30,7 +32,7 @@ export function usePreferiti() {
 
   return {
     haCuore: (id) => ids.includes(id),
-    alterna: (id) => (utente ? cambia.mutate({ id, metti: !ids.includes(id) }) : navigate('/accedi')),
+    alterna: (id) => (utente ? cambia.mutate({ id, metti: !ids.includes(id) }) : navigate('/accedi', { state: ritorno })),
     occupato: cambia.isPending,
   }
 }

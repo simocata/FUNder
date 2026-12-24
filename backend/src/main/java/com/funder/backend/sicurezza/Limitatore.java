@@ -26,6 +26,10 @@ public class Limitatore {
     public enum Regola {
         LOGIN_ACCOUNT(5, Duration.ofMinutes(15)),
         LOGIN_INDIRIZZO(30, Duration.ofMinutes(15)),
+        /** Tentativi su un account da qualunque indirizzo: ferma chi si divide su tanti computer. */
+        LOGIN_OVUNQUE(20, Duration.ofMinutes(15)),
+        /** Non è un limite ma un ricordo: da qui quell'account è già entrato (vedi {@link #ricorda}). */
+        INDIRIZZO_NOTO(1, Duration.ofDays(30)),
         ACCOUNT_CREATI(5, Duration.ofHours(1)),
         REGISTRAZIONE_TENTATIVI(30, Duration.ofHours(1)),
         RECUPERO_EMAIL(3, Duration.ofHours(1)),
@@ -98,6 +102,18 @@ public class Limitatore {
     /** Riparte da zero (es. dopo un login riuscito). */
     public synchronized void azzera(Regola regola, String chi) {
         elenco(regola).remove(chi);
+    }
+
+    /** Ricorda qualcosa per la durata della regola, ripartendo da adesso. */
+    public synchronized void ricorda(Regola regola, String chi) {
+        azzera(regola, chi);
+        consuma(regola, chi);
+    }
+
+    /** Vero se è stato ricordato e non è ancora scaduto. */
+    public synchronized boolean ricordato(Regola regola, String chi) {
+        Finestra finestra = elenco(regola).get(chi);
+        return finestra != null && orologio.instant().isBefore(finestra.fine());
     }
 
     private LinkedHashMap<String, Finestra> elenco(Regola regola) {

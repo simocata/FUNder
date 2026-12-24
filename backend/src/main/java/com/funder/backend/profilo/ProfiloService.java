@@ -4,6 +4,7 @@ import com.funder.backend.account.Account;
 import com.funder.backend.account.AccountRepository;
 import com.funder.backend.account.RegoleUsername;
 import com.funder.backend.account.dto.MioAccountResponse;
+import com.funder.backend.avvisi.AvvisiService;
 import com.funder.backend.comune.ErroreApplicazione;
 import com.funder.backend.comune.Pagina;
 import com.funder.backend.evento.EventoService;
@@ -40,6 +41,7 @@ public class ProfiloService {
     private final FotoRepository fotoRepository;
     private final PasswordEncoder passwordEncoder;
     private final GestoreSessione gestoreSessione;
+    private final AvvisiService avvisi;
 
     // ── Profili pubblici ──
 
@@ -226,6 +228,7 @@ public class ProfiloService {
             file.add(f.getPercorso());
             file.add(f.getPercorsoMiniatura());
         }
+        avvisi.organizzatoreSeNeVa(accountId); // prima di cancellare: dopo non si saprebbe più chi avvisare
         accountRepository.delete(account);
         accountRepository.flush();
         fotoService.cancellaDopoCommit(file);
