@@ -4,7 +4,7 @@ import { messaggioCondivisione } from '../../utilita/condivisione.js'
 import styles from './AzioniEvento.module.css'
 
 // "Aggiungi al calendario" e "Condividi", sotto i numeri dell'evento.
-export default function AzioniEvento({ evento }) {
+export default function AzioniEvento({ evento, finito = false }) {
   const [copiato, setCopiato] = useState(false)
   const pagina = `${window.location.origin}/eventi/${evento.id}`
   // Il link da condividere passa da /condividi/ID: è la paginetta con titolo e foto per l'anteprima, poi porta all'evento
@@ -27,28 +27,31 @@ export default function AzioniEvento({ evento }) {
 
   return (
     <div className={styles.azioni}>
-      <details className={styles.menu}>
-        <summary>Aggiungi al calendario</summary>
-        <ul>
-          <li>
-            <a href={linkGoogleCalendar(evento, pagina)} target="_blank" rel="noopener noreferrer" onClick={chiudiMenu}>
-              Google Calendar
-            </a>
-          </li>
-          <li>
-            <button
-              type="button"
-              className={styles.voce}
-              onClick={(e) => {
-                scaricaIcs(evento, pagina)
-                chiudiMenu(e)
-              }}
-            >
-              Apple, Outlook e altri (file .ics)
-            </button>
-          </li>
-        </ul>
-      </details>
+      {/* A evento finito non serve più metterlo in calendario */}
+      {!finito && (
+        <details className={styles.menu}>
+          <summary>Aggiungi al calendario</summary>
+          <ul>
+            <li>
+              <a href={linkGoogleCalendar(evento, pagina)} target="_blank" rel="noopener noreferrer" onClick={chiudiMenu}>
+                Google Calendar
+              </a>
+            </li>
+            <li>
+              <button
+                type="button"
+                className={styles.voce}
+                onClick={(e) => {
+                  scaricaIcs(evento, pagina)
+                  chiudiMenu(e)
+                }}
+              >
+                Apple, Outlook e altri (file .ics)
+              </button>
+            </li>
+          </ul>
+        </details>
+      )}
       <details className={styles.menu}>
         <summary>Condividi</summary>
         <ul>

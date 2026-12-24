@@ -21,7 +21,7 @@ import Statistiche from '../../componenti/Cuore/Statistiche.jsx'
 import Spunta from '../../componenti/Spunta/Spunta.jsx'
 import Segnala from '../../componenti/Segnala/Segnala.jsx'
 import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
-import { formattaDataOra, formattaPrezzo } from '../../utilita/date.js'
+import { eventoFinito, formattaDataOra, formattaPrezzo } from '../../utilita/date.js'
 import { useTitolo } from '../../utilita/useTitolo.js'
 import styles from './DettaglioEvento.module.css'
 
@@ -95,6 +95,7 @@ export default function DettaglioEvento() {
   }
 
   const mio = utente && utente.username === evento.organizzatore.username
+  const finito = eventoFinito(evento)
   const nomeOrganizzatore = evento.organizzatore.nome || `@${evento.organizzatore.username}`
 
   function conferma() {
@@ -173,14 +174,15 @@ export default function DettaglioEvento() {
           <p className={styles.prezzo}>{formattaPrezzo(evento.prezzo)}</p>
           <div className={styles.cuoreRiga}>
             <Cuore evento={evento} />
-            {utente && !mio && <CampanellaEvento idEvento={evento.id} />}
-            <Statistiche evento={evento} />
+            {/* A evento finito non cambierà più niente: la campanella non serve */}
+            {utente && !mio && !finito && <CampanellaEvento idEvento={evento.id} />}
+            <Statistiche evento={evento} finito={finito} />
           </div>
-          <ChiCiVa idEvento={evento.id} />
+          <ChiCiVa idEvento={evento.id} finito={finito} />
           <div id="chi-viene" className={styles.partecipa}>
             <CiVado evento={evento} />
           </div>
-          <AzioniEvento evento={evento} />
+          <AzioniEvento evento={evento} finito={finito} />
           <CodiceQr link={`${window.location.origin}/eventi/${evento.id}`} nomeFile={`funder-evento-${evento.id}`} etichetta="Codice QR dell’evento" classe={styles.qr} />
           <p className={styles.organizzatore}>
             Organizzato da{' '}
