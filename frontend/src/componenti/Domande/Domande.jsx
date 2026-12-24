@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import * as api from '../../api/eventi.js'
 import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
+import Segnala from '../Segnala/Segnala.jsx'
+import { MOTIVI_CONTENUTI } from '../Segnala/motivi.js'
 import { mostraMessaggio } from '../../utilita/messaggi.js'
 import { tempoFa } from '../../utilita/date.js'
 import Avatar from '../Avatar/Avatar.jsx'
@@ -105,6 +107,7 @@ export default function Domande({ evento, nomeOrganizzatore }) {
 }
 
 function Domanda({ domanda, evento, nomeOrganizzatore, puoiRispondere, aggiorna }) {
+  const { utente } = useAutenticazione()
   const [scrivo, setScrivo] = useState(false)
   const [risposta, setRisposta] = useState(domanda.risposta ?? '')
   const nome = domanda.autore.nome || `@${domanda.autore.username}`
@@ -208,6 +211,15 @@ function Domanda({ domanda, evento, nomeOrganizzatore, puoiRispondere, aggiorna 
             </button>
           )}
         </div>
+      )}
+      {/* Chi organizza un commento lo può già cancellare; gli altri lo segnalano */}
+      {utente && !domanda.mia && !puoiRispondere && (
+        <Segnala
+          compatto
+          etichetta="Segnala"
+          indirizzo={`/api/eventi/${evento.id}/domande/${domanda.id}/segnalazioni`}
+          motivi={MOTIVI_CONTENUTI}
+        />
       )}
     </li>
   )

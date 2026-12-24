@@ -6,6 +6,8 @@ import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
 import { mostraMessaggio } from '../../utilita/messaggi.js'
 import { tempoFa } from '../../utilita/date.js'
 import Avatar from '../Avatar/Avatar.jsx'
+import Segnala from '../Segnala/Segnala.jsx'
+import { MOTIVI_CONTENUTI } from '../Segnala/motivi.js'
 import Stelle, { Stella } from '../Stelle/Stelle.jsx'
 import Riepilogo from './Riepilogo.jsx'
 import styles from './Recensioni.module.css'
@@ -116,6 +118,15 @@ export default function Recensioni({ evento, mio }) {
               </div>
               <Stelle valore={r.voto} dimensione={15} />
               {r.testo && <p className={styles.testo}>{r.testo}</p>}
+              {/* Una recensione non la cancella nessuno tranne chi l'ha scritta: anche chi organizza la può solo segnalare */}
+              {utente && (
+                <Segnala
+                  compatto
+                  etichetta="Segnala"
+                  indirizzo={`/api/eventi/${evento.id}/recensioni/${encodeURIComponent(r.autore.username)}/segnalazioni`}
+                  motivi={MOTIVI_CONTENUTI}
+                />
+              )}
             </li>
           ))}
         </ul>
