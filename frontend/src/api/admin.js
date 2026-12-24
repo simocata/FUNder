@@ -16,6 +16,7 @@ export const attivaCategoria = (id, attiva) => patch(`/api/admin/categorie/${id}
 export const riepilogo = () => get('/api/admin/riepilogo')
 export const segnalazioni = () => get('/api/admin/segnalazioni')
 export const risolviSegnalazione = (id) => post(`/api/admin/segnalazioni/${id}/risolta`)
+export const togliContenuto = (id) => del(`/api/admin/segnalazioni/${id}/contenuto`)
 export const messaggi = () => get('/api/admin/messaggi')
 export const rispondi = (id, testo) => post(`/api/admin/messaggi/${id}/risposta`, { testo })
 export const statistiche = (giorni) => get(`/api/admin/statistiche?giorni=${giorni}`)
