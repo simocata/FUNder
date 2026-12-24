@@ -59,12 +59,12 @@ tr { break-inside: avoid; }
   <li><b>La mappa dei programmi</b>: cosa si apre, per fare cosa e a quale indirizzo</li>
   <li><b>Accendere tutto</b> (Docker Desktop, IntelliJ, Visual Studio Code) e controllare che funzioni</li>
   <li><b>Come funziona FUNder</b>: lo schema semplice, e cosa fa ogni pezzo</li>
-  <li><b>Percorsi di prova nel browser</b>: 27 percorsi con "cosa fare" e "cosa dovresti vedere"</li>
+  <li><b>Percorsi di prova nel browser</b>: 31 percorsi con "cosa fare" e "cosa dovresti vedere"</li>
   <li><b>La casella email finta (Mailpit)</b></li>
   <li><b>Guardare i dati con DBeaver</b> (database a pulsanti, anche per diventare admin)</li>
   <li><b>Gli strumenti del browser (DevTools)</b>: vedere cosa si dicono sito e backend</li>
   <li><b>Provare l'API con Postman</b></li>
-  <li><b>I test automatici con IntelliJ</b>: i 165 test con un clic</li>
+  <li><b>I test automatici con IntelliJ</b>: i 178 test con un clic</li>
   <li><b>GitHub dal browser</b>: rami, Pull Request, versioni</li>
   <li><b>Dove sta cosa nel codice</b> (da aprire con Visual Studio Code)</li>
   <li><b>Attivare "Continua con Google"</b></li>
@@ -84,12 +84,12 @@ tr { break-inside: avoid; }
 <tr><td><b>Chrome, finestra anonima</b></td><td>stesso indirizzo</td><td>Un <b>secondo utente</b> contemporaneo (per provare "segui", visitatore non registrato, ecc.). Cmd+Maiusc+N.</td></tr>
 <tr><td><b>Mailpit</b> (nel browser)</td><td><span class="cod">http://localhost:8025</span></td><td>La <b>casella email finta</b>: qui arrivano la conferma email e il "password dimenticata". Non esce nessuna email vera.</td></tr>
 <tr><td><b>Docker Desktop</b></td><td>app Docker</td><td>Accende/spegne <b>database</b> e <b>Mailpit</b>; mostra i log. È la "centralina".</td></tr>
-<tr><td><b>IntelliJ IDEA</b></td><td>cartella <span class="cod">backend</span></td><td>Accende il <b>backend</b> (il "cervello") con il pulsante ▶ ed esegue i <b>165 test automatici</b>.</td></tr>
+<tr><td><b>IntelliJ IDEA</b></td><td>cartella <span class="cod">backend</span></td><td>Accende il <b>backend</b> (il "cervello") con il pulsante ▶ ed esegue i <b>178 test automatici</b>.</td></tr>
 <tr><td><b>Visual Studio Code</b></td><td>cartella <span class="cod">FUNder</span></td><td>Accende il <b>frontend</b> (il sito) dal pannello "NPM Scripts", e serve per <b>leggere il codice e i documenti</b>.</td></tr>
 <tr><td><b>DBeaver</b></td><td>database <span class="cod">localhost:5432</span></td><td>Guardare (e modificare) i <b>dati</b> con una finestra a tabelle: utenti, eventi, foto, "segui".</td></tr>
 <tr><td><b>Postman</b></td><td>indirizzo <span class="cod">localhost:8080</span></td><td>Parlare <b>direttamente con il backend</b>, senza il sito, per vedere le risposte "grezze".</td></tr>
 <tr><td><b>Finder</b></td><td>cartella <span class="cod">FUNder/backend/media</span></td><td>Vedere i <b>file delle foto</b> caricate.</td></tr>
-<tr><td><b>GitHub</b> (nel browser)</td><td><span class="cod">github.com/simocata/FUNder</span></td><td>Il <b>deposito del codice</b>: rami, Pull Request, versioni (da v0.1 a v0.4).</td></tr>
+<tr><td><b>GitHub</b> (nel browser)</td><td><span class="cod">github.com/simocata/FUNder</span></td><td>Il <b>deposito del codice</b>: rami, Pull Request, versioni (da v0.1 a v0.10).</td></tr>
 <tr><td><b>OpenStreetMap</b> (nel browser)</td><td>openstreetmap.org</td><td>Controllare che <b>le puntine sulla mappa</b> siano nel posto giusto.</td></tr>
 <tr><td><b>Google Cloud Console</b></td><td>console.cloud.google.com</td><td>Solo per attivare "Continua con Google" (capitolo 12).</td></tr>
 </table>
@@ -434,6 +434,40 @@ tr { break-inside: avoid; }
 </div>
 <div class="box ok"><span class="vedi">Dovresti vedere:</span> dopo ogni cambio la pagina si ricarica e mostra solo i dati dell'account scelto (campanella, preferiti, «I miei eventi»). Con 5 account «Aggiungi un account» sparisce. Il collegamento vale solo in quel browser: in una finestra anonima o su un altro computer non c'è.</div>
 <div class="box att"><b>Prova anche la sicurezza:</b> collega due account, poi da una finestra anonima scegli una nuova password per uno dei due con <b>Accedi → Password dimenticata?</b> (il link arriva in Mailpit). Tornando alla prima finestra, quell'account non è più nell'elenco: per riaverlo serve di nuovo la password. Lo stesso succede se l'admin lo sospende.</div>
+
+<h3>Percorso 28 – Le due campanelle: profilo ed evento</h3>
+<div class="percorso">
+<div class="passo">Apri il profilo di un'associazione e clicca <b>Segui</b>: accanto compare una <b>🔔</b>. Accesa vuol dire «avvisami a ogni nuovo evento»; spenta, i suoi eventi li vedi lo stesso in home, ma senza avvisi.</div>
+<div class="passo">Apri un evento: accanto al cuore c'è un'altra 🔔, «Avvisami se cambia». Si accende da sola quando metti il cuore o rispondi «Ci vado»/«Forse»; puoi spegnerla quando vuoi.</div>
+<div class="passo">Con chi organizza cambia la data di quell'evento: l'avviso arriva solo a chi ha la campanella accesa (e sempre a chi è iscritto, che deve saperlo).</div>
+<div class="passo">In home guarda <b>I più popolari</b>: sono gli eventi dei prossimi 7 giorni con più cuori, «Ci vado», iscritti e visite. Sulle schede può comparire «<b>Marta ci va</b>»: è una persona che segui e che ha scelto di farsi vedere.</div>
+</div>
+
+<h3>Percorso 29 – Condividere su WhatsApp</h3>
+<div class="percorso">
+<div class="passo">Dal telefono (o dal computer) apri un evento e clicca <b>Condividi</b> → WhatsApp.</div>
+<div class="passo">Il messaggio è già pronto: emoji della categoria, titolo in grassetto, quando («Stasera», «Domani»…), luogo, prezzo, posti rimasti, quante persone ci vanno, un pezzo di descrizione e chi organizza, con il link.</div>
+</div>
+<div class="box ok"><span class="vedi">Dovresti vedere:</span> le emoji giuste anche su WhatsApp (niente quadratini o punti di domanda).</div>
+
+<h3>Percorso 30 – Preferiti «In arrivo» e «Già passati»</h3>
+<div class="percorso">
+<div class="passo">Metti il cuore a qualche evento, anche a uno già finito (per esempio uno degli eventi passati di esempio del percorso 31).</div>
+<div class="passo">Apri <b>Preferiti</b> dal menu dell'account: in alto ci sono due schede. <b>In arrivo</b> mostra quelli che devono ancora succedere, dal più vicino; <b>Già passati</b> quelli finiti, dal più recente.</div>
+</div>
+
+<h3>Percorso 31 – Recensioni e commenti sotto l'evento</h3>
+<p>In fondo a ogni evento c'è una sezione con due schede: <b>Recensioni</b> (voti da 1 a 5 stelle di chi c'era) e <b>Commenti</b> (domande e messaggi, con la risposta di chi organizza). Accanto a ogni nome c'è il numero, per esempio «★ 3,9 · 15» e «Commenti 2».</p>
+<div class="box att"><b>Per avere eventi già finiti da provare:</b> in un terminale, dalla cartella FUNder, lancia <span class="cod">bash dati-finti/eventi-passati.sh</span>: aggiunge 8 eventi passati con partecipanti, recensioni e voti. Per toglierli: <span class="cod">bash dati-finti/togli-eventi-passati.sh</span> (istruzioni in <span class="cod">dati-finti/LEGGIMI.md</span>).</div>
+<div class="percorso">
+<div class="passo"><b>Commenti.</b> Con un utente qualsiasi apri un evento, scheda <b>Commenti</b>, scrivi «C'è parcheggio?» e clicca <b>Pubblica</b>. Chi organizza riceve un avviso nella campanella.</div>
+<div class="passo">Con l'account di chi organizza apri lo stesso evento: sotto il commento c'è <b>Rispondi</b>. Rispondi: a chi ha scritto arriva l'avviso «Hanno risposto al tuo commento». Si può commentare anche a evento finito (fino a 10 commenti a testa per evento).</div>
+<div class="passo"><b>Avviso di fine evento.</b> Rispondi «Ci vado» (o «Forse», o iscriviti) a un evento che finisce a breve. Entro un quarto d'ora dalla fine la campanella dice «… è finito: lascia una recensione».</div>
+<div class="passo">Clicca l'avviso: l'evento si apre già sulla scheda <b>Recensioni</b>. Scegli le stelle, scrivi due righe se vuoi e clicca <b>Pubblica la recensione</b>. La tua compare in alto con <b>Modifica</b> e <b>Cancella</b>.</div>
+<div class="passo">Apri il profilo di chi organizza: vicino ai numeri c'è la media («★ 4,2 · 30 recensioni») e più in basso «Recensioni ai suoi eventi».</div>
+</div>
+<div class="box ok"><span class="vedi">Dovresti vedere:</span> prima dell'evento la sezione si apre su Commenti, dopo su Recensioni. La recensione la può lasciare solo chi era iscritto o aveva risposto «Ci vado»/«Forse», entro 30 giorni dalla fine; chi organizza non può recensire i propri eventi.</div>
+
 </section>
 
 <section>
@@ -480,7 +514,7 @@ tr { break-inside: avoid; }
 <tr><td><b>categoria</b></td><td>Le categorie (Musica, Sport…), con <b>attiva</b> sì/no.</td></tr>
 <tr><td><b>evento_categoria</b></td><td>Collega ogni evento alle sue categorie.</td></tr>
 <tr><td><b>foto</b></td><td>Per ogni foto: a quale evento appartiene, nome del file, miniatura, posizione (1–3).</td></tr>
-<tr><td><b>segue</b></td><td>Chi segue chi: due colonne (seguace, seguito).</td></tr>
+<tr><td><b>segue</b></td><td>Chi segue chi (seguace, seguito) e <b>campanella</b>: se vuole l'avviso a ogni nuovo evento.</td></tr>
 <tr><td><b>accesso_esterno</b></td><td>Collegamenti con Google (vuota finché non usi Google).</td></tr>
 <tr><td><b>token_email</b></td><td>I codici dei link email (conservati solo come impronta).</td></tr>
 <tr><td><b>preferito</b></td><td>I cuori: chi ha salvato quale evento, e quando.</td></tr>
@@ -489,9 +523,12 @@ tr { break-inside: avoid; }
 <tr><td><b>messaggio_assistenza</b></td><td>I messaggi scritti dal modulo Assistenza e le risposte.</td></tr>
 <tr><td><b>partecipazione</b></td><td>Le risposte «Ci vado» / «Forse» / «Non posso» (SI, FORSE, NO).</td></tr>
 <tr><td><b>iscrizione</b></td><td>Le iscrizioni: quante persone, <b>in_attesa</b> (lista d'attesa), <b>presente</b> (check-in).</td></tr>
+<tr><td><b>campanella_evento</b></td><td>Chi ha acceso o spento «Avvisami se cambia» su un evento (solo chi l'ha toccata).</td></tr>
+<tr><td><b>domanda</b></td><td>I commenti sotto gli eventi: chi, il testo e la <b>risposta</b> di chi organizza.</td></tr>
+<tr><td><b>recensione</b></td><td>Le recensioni: evento, chi la scrive, <b>voto</b> (1–5) e testo.</td></tr>
 <tr><td><b>notifica</b></td><td>Gli avvisi della campanella: a chi, il testo, il link, <b>letta</b> sì/no.</td></tr>
 <tr><td><b>spring_session</b></td><td>I "biglietti" di chi è loggato (uno per sessione).</td></tr>
-<tr><td><b>flyway_schema_history</b></td><td>Il diario delle versioni del database (V1…V16).</td></tr>
+<tr><td><b>flyway_schema_history</b></td><td>Il diario delle versioni del database (V1…V19).</td></tr>
 </table>
 
 <h3>Cose utili da fare con i pulsanti</h3>
@@ -570,14 +607,14 @@ tr { break-inside: avoid; }
 
 <section>
 <h2>9. I test automatici con IntelliJ</h2>
-<p>Il progetto ha <b>165 test automatici</b>: piccoli "controllori" che provano registrazione, login, eventi, foto, mappa, profili, admin, Google… in pochi secondi. Se tutti sono verdi, nulla si è rotto.</p>
+<p>Il progetto ha <b>178 test automatici</b>: piccoli "controllori" che provano registrazione, login, eventi, foto, mappa, profili, admin, Google… in pochi secondi. Se tutti sono verdi, nulla si è rotto.</p>
 <div class="percorso">
 <div class="passo">In IntelliJ (cartella backend) apri a sinistra <span class="cod">src/test/java</span>.</div>
 <div class="passo">Clic destro sulla cartella <span class="cod">java</span> → <b>Run 'All Tests'</b> (o "Run Tests in …").</div>
 <div class="passo">In basso si apre la scheda <b>Run</b>: a sinistra l'albero dei test, a destra l'output.</div>
 </div>
 <div class="box att">I test usano un database tutto loro, <span class="cod">funder_test</span>, che si crea da solo: i tuoi dati di prova non vengono toccati. Docker deve essere acceso.</div>
-<div class="box ok"><span class="vedi">Dovresti vedere:</span> una barra <b>verde</b> con "Tests passed: 165 of 165". Un test fallito è rosso e cliccandolo vedi cosa si aspettava e cosa ha ottenuto.</div>
+<div class="box ok"><span class="vedi">Dovresti vedere:</span> una barra <b>verde</b> con "Tests passed: 178 of 178". Un test fallito è rosso e cliccandolo vedi cosa si aspettava e cosa ha ottenuto.</div>
 <table>
 <tr><th>Gruppo di test</th><th>Cosa controlla</th></tr>
 <tr><td>account (Registrazione, Login, VerificaEmail, PasswordDimenticata…)</td><td>Regole di iscrizione, sessioni, link email</td></tr>
@@ -597,7 +634,7 @@ tr { break-inside: avoid; }
 <tr><th style="width:24%">Dove clicco</th><th>Cosa vedo</th></tr>
 <tr><td><b>Code</b> (menu a tendina "main")</td><td>I <b>rami</b>: <b>main</b> (versione "ufficiale"), <b>develop</b> (lavori in corso, tutto unito) e i vecchi <b>feature/…</b> (uno per passo).</td></tr>
 <tr><td><b>Pull requests → Closed</b></td><td>Tutte le proposte unite finora: i passi, le revisioni, la grafica e le funzioni nuove. Aprine una e guarda <b>Files changed</b> (cosa è cambiato) e <b>Commits</b>.</td></tr>
-<tr><td><b>Releases</b> / <b>Tags</b> (a destra)</td><td>Le versioni: <b>v0.1</b> (passi 1–3), <b>v0.2</b> (passi 4–8), <b>v0.3</b> (robustezza) e <b>v0.4</b> (prima grafica nuova). La grafica a polaroid è in <b>main</b> ma non ha ancora un tag.</td></tr>
+<tr><td><b>Releases</b> / <b>Tags</b> (a destra)</td><td>Le versioni: <b>v0.1</b> (passi 1–3), <b>v0.2</b> (passi 4–8), <b>v0.3</b> (robustezza) <b>v0.4</b> (prima grafica nuova), poi una per tappa fino a <b>v0.10</b> (recensioni e commenti sotto l'evento). Clicca un tag per vedere il codice com'era in quel momento.</td></tr>
 <tr><td><b>Commits</b> (sopra l'elenco file)</td><td>La cronologia: ogni modifica con data, autore e messaggio.</td></tr>
 <tr><td><b>docs/</b></td><td>I documenti: ANALISI, ARCHITETTURA, FLUSSO_GIT, GOOGLE. Si leggono direttamente su GitHub.</td></tr>
 </table>
@@ -626,12 +663,13 @@ tr { break-inside: avoid; }
 <tr><td>&nbsp;&nbsp;<span class="cod">profilo/</span>, <span class="cod">admin/</span>, <span class="cod">google/</span></td><td>Profili e segui; strumenti admin; accesso Google</td></tr>
 <tr><td>&nbsp;&nbsp;<span class="cod">assistenza/</span></td><td>Messaggi, segnalazioni, riepilogo per l'admin</td></tr>
 <tr><td>&nbsp;&nbsp;<span class="cod">partecipazione/</span>, <span class="cod">iscrizione/</span></td><td>«Ci vado», chi ci va; iscrizioni, lista d'attesa, CSV, check-in</td></tr>
+<tr><td>&nbsp;&nbsp;<span class="cod">domande/</span>, <span class="cod">recensioni/</span></td><td>Commenti sotto l'evento e risposte; recensioni, medie e avviso a fine evento</td></tr>
 <tr><td>&nbsp;&nbsp;<span class="cod">avvisi/</span></td><td>Campanella, email di avviso, promemoria, riepilogo del giovedì, messaggio agli iscritti</td></tr>
 <tr><td>&nbsp;&nbsp;<span class="cod">dashboard/</span></td><td>I numeri e il grafico di «I miei eventi»</td></tr>
 <tr><td>&nbsp;&nbsp;<span class="cod">sicurezza/</span></td><td>Chi può entrare dove, sessioni</td></tr>
-<tr><td><span class="cod">backend/src/main/resources/db/migration/</span></td><td>Le "versioni" del database: V1…V16 (si leggono come storia).</td></tr>
+<tr><td><span class="cod">backend/src/main/resources/db/migration/</span></td><td>Le "versioni" del database: V1…V19 (si leggono come storia).</td></tr>
 <tr><td><span class="cod">backend/src/main/resources/application.properties</span></td><td>Le impostazioni (porte, limiti foto, indirizzo Nominatim, Google).</td></tr>
-<tr><td><span class="cod">backend/src/test/</span></td><td>I 165 test.</td></tr>
+<tr><td><span class="cod">backend/src/test/</span></td><td>I 178 test.</td></tr>
 <tr><td><span class="cod">frontend/src/pagine/</span></td><td>Una cartella per ogni pagina del sito (Home, Profilo, Admin, ModuloEvento…).</td></tr>
 <tr><td><span class="cod">frontend/src/componenti/</span></td><td>Pezzi riusabili: Layout, Mappa, SchedaEvento, Avatar, Pulsante, Campanella, Galleria, CodiceQr, RigaScorrevole, Finestra…</td></tr>
 <tr><td><span class="cod">frontend/public/</span></td><td>File serviti così come sono: icone dell'app, <span class="cod">manifest.webmanifest</span> (per installarla sul telefono), favicon.</td></tr>
@@ -685,7 +723,7 @@ tr { break-inside: avoid; }
 
 <section>
 <h2>14. Cosa non c'è ancora</h2>
-<p>Ci sono già: gli 8 passi di base, «Ci vado» e iscrizioni, ricerca completa, strumenti per chi organizza, avvisi e campanella, profili ricchi, sito installabile, e la preparazione per andare online (profilo di produzione, Docker, intestazioni di sicurezza, controlli automatici su GitHub: vedi <span class="cod">docs/ONLINE.md</span>). Per un sito "vero" mancano ancora:</p>
+<p>Ci sono già: gli 8 passi di base, «Ci vado» e iscrizioni, ricerca completa, strumenti per chi organizza, avvisi e campanella, commenti e recensioni, profili ricchi, sito installabile, e la preparazione per andare online (profilo di produzione, Docker, intestazioni di sicurezza, controlli automatici su GitHub: vedi <span class="cod">docs/ONLINE.md</span>). Per un sito "vero" mancano ancora:</p>
 <table>
 <tr><th style="width:5%">#</th><th style="width:30%">Miglioramento</th><th>Perché conta</th></tr>
 <tr><td>1</td><td><b>Mettere davvero il sito online</b></td><td>Il codice è pronto; servono il server, il dominio, una casella email vera per l'invio e i passi di <span class="cod">docs/ONLINE.md</span>.</td></tr>
