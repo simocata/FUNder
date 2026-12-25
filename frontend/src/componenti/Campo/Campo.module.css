@@ -23,6 +23,13 @@
   border-color: var(--errore);
 }
 
+/* Un campo che non si può cambiare (es. la data di un evento finito) */
+.casella:disabled {
+  border-style: dashed;
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .errore {
   margin: 0;
   font-size: 0.85rem;

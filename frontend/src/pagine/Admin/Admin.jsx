@@ -6,7 +6,7 @@ import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
 import ErroreCaricamento from '../../componenti/ErroreCaricamento/ErroreCaricamento.jsx'
 import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
 import NonTrovata from '../NonTrovata/NonTrovata.jsx'
-import { formattaDataOra } from '../../utilita/date.js'
+import { eventoFinito, formattaDataOra } from '../../utilita/date.js'
 import Messaggi from './Messaggi.jsx'
 import Panoramica from './Panoramica.jsx'
 import Segnalazioni from './Segnalazioni.jsx'
@@ -141,7 +141,9 @@ function Eventi() {
               variante="secondario"
               disabled={cancella.isPending}
               onClick={() => {
-                if (window.confirm(`Cancellare per sempre «${e.titolo}»? Non si può annullare.`)) cancella.mutate(e.id)
+                // Chi organizza le recensioni non le può far sparire, un admin sì: meglio dirlo prima
+                const recensioni = eventoFinito(e) ? ' Spariscono anche le sue recensioni.' : ''
+                if (window.confirm(`Cancellare per sempre «${e.titolo}»? Non si può annullare.${recensioni}`)) cancella.mutate(e.id)
               }}
             >
               Cancella

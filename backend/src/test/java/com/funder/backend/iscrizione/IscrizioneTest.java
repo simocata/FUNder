@@ -26,6 +26,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 
 @SpringBootTest
@@ -57,13 +58,27 @@ class IscrizioneTest {
     }
 
     private void iscrivi(Account chi, long evento, int persone) throws Exception {
-        mvc.perform(put("/api/eventi/" + evento + "/iscrizione").with(user(String.valueOf(chi.getId())).roles("UTENTE")).with(csrf())
-                .contentType(MediaType.APPLICATION_JSON).content("{\"persone\":" + persone + "}")).andExpect(status().isNoContent());
+        mvc.perform(iscrizione(chi, evento, persone)).andExpect(status().isNoContent());
     }
 
     private void disdici(Account chi, long evento) throws Exception {
         mvc.perform(delete("/api/eventi/" + evento + "/iscrizione").with(user(String.valueOf(chi.getId())).roles("UTENTE")).with(csrf()))
                 .andExpect(status().isNoContent());
+    }
+
+    private static MockHttpServletRequestBuilder iscrizione(Account chi, long evento, int persone) {
+        return put("/api/eventi/" + evento + "/iscrizione").with(user(String.valueOf(chi.getId())).roles("UTENTE")).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"persone\":" + persone + "}");
+    }
+
+    private void controlla(Account chi, long evento, int occupati, int inAttesa, boolean miaInAttesa) throws Exception {
+        mvc.perform(get("/api/eventi/" + evento + "/iscrizione").with(user(String.valueOf(chi.getId())).roles("UTENTE")))
+                .andExpect(jsonPath("$.occupati").value(occupati)).andExpect(jsonPath("$.inAttesa").value(inAttesa))
+                .andExpect(jsonPath("$.mia.inAttesa").value(miaInAttesa));
+    }
+
+    private String ultimaEmail() {
+        return eventiRegistrati.stream(EmailDaInviare.class).reduce((a, b) -> b).orElseThrow().testo();
     }
 
     private long email() {
@@ -114,8 +129,9 @@ class IscrizioneTest {
         assertThat(jdbc.queryForObject("select count(*) from iscrizione where evento_id = ?", Long.class, id)).isZero();
     }
 
+    /** Prima bastava una persona in lista d'attesa e nessun altro riusciva più a iscriversi, nemmeno con posti liberi. */
     @Test
-    void postiMassimiEListaDAttesa() throws Exception {
+    void chiCiStaSiIscriveAncheSeQualcunoAspettaPiuPosti() throws Exception {
         Account organizza = account("organizza.j", "Org");
         Account anna = account("anna.j", "Anna");
         Account luca = account("luca.j", "Luca");
@@ -123,22 +139,51 @@ class IscrizioneTest {
         long id = evento(organizza.getId(), 3, "now() + interval '5 days'");
 
         iscrivi(anna, id, 2);
-        iscrivi(luca, id, 2); // non ci sta: in attesa
-        iscrivi(mario, id, 1); // ci starebbe, ma non passa avanti a Luca
-        mvc.perform(get("/api/eventi/" + id + "/iscrizione").with(user(String.valueOf(mario.getId())).roles("UTENTE")))
-                .andExpect(jsonPath("$.occupati").value(2)).andExpect(jsonPath("$.inAttesa").value(2))
-                .andExpect(jsonPath("$.mia.inAttesa").value(true)).andExpect(jsonPath("$.mia.posizione").value(2));
-        // Anna non può passare a 4 persone: i posti sono 3
-        mvc.perform(put("/api/eventi/" + id + "/iscrizione").with(user(String.valueOf(anna.getId())).roles("UTENTE")).with(csrf())
-                .contentType(MediaType.APPLICATION_JSON).content("{\"persone\":4}")).andExpect(status().isConflict());
+        iscrivi(luca, id, 2); // resta un posto solo: in attesa
+        assertThat(ultimaEmail()).contains("resta un posto solo e tu ne hai chiesti 2");
+        iscrivi(mario, id, 1); // il posto libero è suo: a Luca non basterebbe
+        controlla(mario, id, 3, 1, false);
+        // Anna non può passare a 3 persone: posti liberi non ce ne sono più
+        mvc.perform(iscrizione(anna, id, 3)).andExpect(status().isConflict()).andExpect(jsonPath("$.codice").value("POSTI_FINITI"));
         long prima = email();
 
-        // Anna disdice: salgono Luca (2) e Mario (1)
+        // Anna disdice: si liberano 2 posti e sale Luca
         disdici(anna, id);
-        mvc.perform(get("/api/eventi/" + id + "/iscrizione").with(user(String.valueOf(mario.getId())).roles("UTENTE")))
-                .andExpect(jsonPath("$.occupati").value(3)).andExpect(jsonPath("$.inAttesa").value(0))
-                .andExpect(jsonPath("$.mia.inAttesa").value(false));
-        assertThat(email() - prima).isEqualTo(2);
+        controlla(luca, id, 3, 0, false);
+        assertThat(email() - prima).isEqualTo(1);
+    }
+
+    @Test
+    void nonSiChiedonoPiuPostiDiQuelliCheEsistono() throws Exception {
+        Account organizza = account("organizza.m", "Org");
+        Account anna = account("anna.m", "Anna");
+        long id = evento(organizza.getId(), 5, "now() + interval '5 days'");
+        mvc.perform(iscrizione(anna, id, 6)).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codice").value("PERSONE_TROPPE"))
+                .andExpect(jsonPath("$.messaggio").value("I posti in tutto sono 5: puoi iscrivere al massimo 5 persone"));
+        assertThat(jdbc.queryForObject("select count(*) from iscrizione where evento_id = ?", Long.class, id)).isZero();
+        assertThat(email()).isZero();
+        iscrivi(anna, id, 5);
+        controlla(anna, id, 5, 0, false);
+    }
+
+    /** Chi era rimasto in attesa per colpa della vecchia regola passa prima di chi arriva adesso. */
+    @Test
+    void chiAspettaECiStaPassaPrimaDiChiArriva() throws Exception {
+        Account organizza = account("organizza.q", "Org");
+        Account anna = account("anna.q", "Anna");
+        Account luca = account("luca.q", "Luca");
+        Account mario = account("mario.q", "Mario");
+        long id = evento(organizza.getId(), 5, "now() + interval '5 days'");
+        jdbc.update("insert into iscrizione (account_id, evento_id, persone, in_attesa, creato_il) values (?, ?, 10, true, now() - interval '2 hours')", anna.getId(), id);
+        jdbc.update("insert into iscrizione (account_id, evento_id, persone, in_attesa, creato_il) values (?, ?, 4, true, now() - interval '1 hour')", luca.getId(), id);
+
+        iscrivi(mario, id, 2);
+        controlla(luca, id, 4, 2, false);
+        controlla(mario, id, 4, 2, true);
+        // Mario si accontenta di un posto: è libero, entra subito
+        iscrivi(mario, id, 1);
+        controlla(mario, id, 5, 1, false);
     }
 
     /** Prima, a evento finito, partiva "Si è liberato un posto" per qualcosa che non c'era più. */
@@ -238,5 +283,23 @@ class IscrizioneTest {
         assertThat(email() - prima).isEqualTo(2); // una volta sola
         assertThat(eventiRegistrati.stream(EmailDaInviare.class).filter(e -> e.oggetto().startsWith("Riepilogo")).findFirst().orElseThrow().testo())
                 .contains("2 persone in tutto");
+    }
+
+    @Test
+    void chiHaSpentoIPromemoriaNonRiceveLEmail() throws Exception {
+        Account organizza = account("organizza.sp", "Org");
+        Account anna = account("anna.sp", "Anna");
+        Account luca = account("luca.sp", "Luca");
+        long id = evento(organizza.getId(), null, "now() + interval '10 hours'");
+        iscrivi(anna, id, 1);
+        iscrivi(luca, id, 1);
+        jdbc.update("update account set avvisi_promemoria = false where id = ?", anna.getId());
+
+        servizio.inviaPromemoria();
+        assertThat(eventiRegistrati.stream(EmailDaInviare.class).filter(e -> e.oggetto().startsWith("Promemoria")))
+                .extracting(EmailDaInviare::destinatario).containsExactly("luca.sp@funder.test");
+        // Resta iscritta: chi organizza la conta
+        assertThat(eventiRegistrati.stream(EmailDaInviare.class).filter(e -> e.oggetto().startsWith("Riepilogo")).findFirst().orElseThrow().testo())
+                .contains("2 persone in tutto").contains("@anna.sp");
     }
 }

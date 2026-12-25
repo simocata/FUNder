@@ -40,8 +40,9 @@ public class ElaboratoreImmagini {
     static final int LATO_GRANDE = 1600;
     static final int LATO_MINIATURA = 400;
     /**
-     * Oltre questi pixel (es. 6000 x 4000 = 24 milioni, più di qualsiasi telefono) rifiutiamo l'immagine
-     * senza nemmeno aprirla: aperta in memoria ogni pixel pesa 4 byte, quindi al massimo circa 100 MB.
+     * Oltre questi pixel (es. 6000 x 4000 = 24 milioni) rifiutiamo l'immagine senza nemmeno aprirla:
+     * aperta in memoria ogni pixel pesa 4 byte, quindi al massimo circa 100 MB.
+     * I telefoni fanno foto anche più grandi: le rimpicciolisce il sito prima di inviarle (vedi riduciFoto.js).
      */
     static final long MAX_PIXEL = 25_000_000L;
 

@@ -11,7 +11,8 @@ import SchedaEvento from '../../componenti/SchedaEvento/SchedaEvento.jsx'
 import styles from '../../componenti/Modulo/Modulo.module.css'
 import stiliFoto from './ModuloEvento.module.css'
 import { cancellaBozza, leggiBozza, salvaBozza } from '../../utilita/bozze.js'
-import { inputDaIso, isoDaInput } from '../../utilita/date.js'
+import { eventoFinito, inputDaIso, isoDaInput } from '../../utilita/date.js'
+import { riduciFoto } from '../../utilita/riduciFoto.js'
 import { useAvvisoUscita } from '../../utilita/useAvvisoUscita.js'
 import { useTitolo } from '../../utilita/useTitolo.js'
 import { controllaEvento } from './controllaEvento.js'
@@ -22,6 +23,7 @@ const Mappa = lazy(() => import('../../componenti/Mappa/Mappa.jsx'))
 const MAX_CATEGORIE = 3
 const MAX_FOTO = 3
 const MAX_BYTE_FOTO = 5 * 1024 * 1024
+const LATO_FOTO = 2048 // le foto più grandi si rimpiccioliscono prima di inviarle
 
 const vuoto = {
   titolo: '',
@@ -79,6 +81,7 @@ export default function ModuloEvento() {
       fotoIniziali={modifica ? (esistente?.foto ?? []) : []}
       fotoDaCopiare={!modifica && esistente && !error ? esistente.foto : []}
       copiaDi={!modifica && esistente && !error ? esistente.titolo : null}
+      finito={modifica && eventoFinito(esistente)}
       utente={utente}
     />
   )
@@ -110,7 +113,7 @@ function daCopia(evento) {
   return { ...daEvento(evento), inizio: '', fine: '' }
 }
 
-function FormEvento({ id, iniziale, fotoIniziali, fotoDaCopiare = [], copiaDi = null, utente }) {
+function FormEvento({ id, iniziale, fotoIniziali, fotoDaCopiare = [], copiaDi = null, finito = false, utente }) {
   const modifica = id !== undefined
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -126,7 +129,9 @@ function FormEvento({ id, iniziale, fotoIniziali, fotoDaCopiare = [], copiaDi = 
   const [cercando, setCercando] = useState(false)
   const [fotoTenute, setFotoTenute] = useState(fotoIniziali) // foto già pubblicate (in modifica)
   const [nuoveFoto, setNuoveFoto] = useState([]) // [{ file, anteprima }]
+  const [preparo, setPreparo] = useState(false) // sta rimpicciolendo le foto appena scelte
   const anteprime = useRef([])
+  const uscito = useRef(false)
   const modulo = useRef(null)
 
   function respingi(nuovi) {
@@ -200,6 +205,14 @@ function FormEvento({ id, iniziale, fotoIniziali, fotoDaCopiare = [], copiaDi = 
   // Le anteprime sono indirizzi temporanei del browser: li rilasciamo quando si esce dalla pagina
   useEffect(() => () => anteprime.current.forEach((url) => URL.revokeObjectURL(url)), [])
 
+  // Uscendo mentre le foto si preparano, quelle ancora in arrivo non servono più
+  useEffect(() => {
+    uscito.current = false
+    return () => {
+      uscito.current = true
+    }
+  }, [])
+
   const { data: categorie } = useQuery({ queryKey: ['categorie'], queryFn: api.categorie, staleTime: 5 * 60_000 })
 
   const invio = useMutation({
@@ -257,25 +270,30 @@ function FormEvento({ id, iniziale, fotoIniziali, fotoDaCopiare = [], copiaDi = 
     aggiungiFile(Array.from(evento.dataTransfer.files))
   }
 
-  function aggiungiFile(scelte) {
-    const posti = MAX_FOTO - fotoTenute.length - nuoveFoto.length
-    const valide = []
+  // Una alla volta: aperte, le foto grandi occupano molta memoria. Ognuna compare appena è pronta.
+  async function aggiungiFile(scelte) {
+    if (preparo) return
+    let posti = MAX_FOTO - fotoTenute.length - nuoveFoto.length
     let messaggio = null
+    togliErrori('foto')
+    setPreparo(true)
     for (const file of scelte) {
-      if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-        messaggio = 'Puoi usare solo foto JPEG, PNG o WebP.'
-      } else if (file.size > MAX_BYTE_FOTO) {
-        messaggio = 'Ogni foto può pesare al massimo 5 MB.'
-      } else if (valide.length >= posti) {
+      if (posti === 0) {
         messaggio = `Puoi mettere al massimo ${MAX_FOTO} foto.`
-      } else {
-        const anteprima = URL.createObjectURL(file)
+        break
+      }
+      try {
+        const pronta = await riduciFoto(file, LATO_FOTO, MAX_BYTE_FOTO)
+        if (uscito.current) return
+        const anteprima = URL.createObjectURL(pronta)
         anteprime.current.push(anteprima)
-        valide.push({ file, anteprima })
+        setNuoveFoto((attuali) => [...attuali, { file: pronta, anteprima }])
+        posti -= 1
+      } catch (e) {
+        messaggio = e.message
       }
     }
-    setNuoveFoto((attuali) => [...attuali, ...valide])
-    togliErrori('foto')
+    setPreparo(false)
     if (messaggio) setErrori((tutti) => ({ ...tutti, foto: messaggio }))
   }
 
@@ -443,7 +461,13 @@ function FormEvento({ id, iniziale, fotoIniziali, fotoDaCopiare = [], copiaDi = 
         </section>
         <section className={stiliFoto.sezione} aria-labelledby="passo-2">
         <h2 id="passo-2"><span aria-hidden="true">2</span> Quando</h2>
-        <Campo etichetta="Inizio" tipo="datetime-local" valore={dati.inizio} onChange={cambia('inizio')} errore={erroreDi('inizio')} required />
+        {finito && (
+          <p className={stiliFoto.nota}>
+            L’evento è finito: puoi correggere il resto, ma la data non si cambia più. Per rifarlo{' '}
+            <Link to={`/eventi/nuovo?copiaDa=${id}`}>duplicalo</Link>.
+          </p>
+        )}
+        <Campo etichetta="Inizio" tipo="datetime-local" valore={dati.inizio} onChange={cambia('inizio')} errore={erroreDi('inizio')} disabled={finito} required />
         <Campo
           etichetta="Fine (facoltativa)"
           tipo="datetime-local"
@@ -451,7 +475,8 @@ function FormEvento({ id, iniziale, fotoIniziali, fotoDaCopiare = [], copiaDi = 
           onChange={cambia('fine')}
           errore={erroreDi('fine')}
           min={dati.inizio || undefined}
-          aiuto="Se la lasci vuota, contiamo 6 ore dall’inizio: poi l’evento risulta finito e si possono lasciare le recensioni."
+          disabled={finito}
+          aiuto={finito ? undefined : 'Se la lasci vuota, contiamo 6 ore dall’inizio: poi l’evento risulta finito e si possono lasciare le recensioni.'}
         />
         {!modifica && (
           <fieldset>
@@ -546,7 +571,7 @@ function FormEvento({ id, iniziale, fotoIniziali, fotoDaCopiare = [], copiaDi = 
         <Campo etichetta="Link (facoltativo)" tipo="url" valore={dati.linkEsterno} onChange={cambia('linkEsterno')} errore={erroreDi('linkEsterno')} maxLength={500} aiuto="Es. https://… per biglietti o informazioni" />
         <fieldset>
           <legend>
-            Foto (da 1 a {MAX_FOTO}, max 5 MB l’una)
+            Foto (da 1 a {MAX_FOTO})
           </legend>
           <ul className={stiliFoto.anteprime}>
             {fotoTenute.map((f) => (
@@ -576,11 +601,12 @@ function FormEvento({ id, iniziale, fotoIniziali, fotoDaCopiare = [], copiaDi = 
               onDragLeave={() => setSopra(false)}
               onDrop={lasciaFoto}
             >
-              <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={aggiungiFoto} className={stiliFoto.nascostoAgliOcchi} />
-              <strong>Trascina qui le foto</strong>
-              <span>oppure tocca per sceglierle (JPEG, PNG o WebP)</span>
+              <input type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={preparo} onChange={aggiungiFoto} className={stiliFoto.nascostoAgliOcchi} />
+              <strong>{preparo ? 'Preparo le foto…' : 'Trascina qui le foto'}</strong>
+              <span>oppure tocca per sceglierle (JPEG, PNG o WebP). Se sono grandi le rimpiccioliamo noi.</span>
             </label>
           )}
+          <p role="status" className={stiliFoto.nascostoAgliOcchi}>{preparo ? 'Preparo le foto…' : ''}</p>
           {erroreDi('foto') && (
             <p role="alert" className={styles.erroreGenerale} tabIndex={-1} data-errore>
               {erroreDi('foto')}
@@ -606,8 +632,8 @@ function FormEvento({ id, iniziale, fotoIniziali, fotoDaCopiare = [], copiaDi = 
           )}
         </fieldset>
         </section>
-        <Pulsante type="submit" disabled={invio.isPending}>
-          {invio.isPending ? 'Salvo…' : modifica ? 'Salva le modifiche' : 'Pubblica'}
+        <Pulsante type="submit" disabled={invio.isPending || preparo}>
+          {preparo ? 'Preparo le foto…' : invio.isPending ? 'Salvo…' : modifica ? 'Salva le modifiche' : 'Pubblica'}
         </Pulsante>
       </form>
       <aside className={stiliFoto.anteprimaLive} aria-label="Anteprima">

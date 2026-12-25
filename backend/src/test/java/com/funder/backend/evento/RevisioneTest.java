@@ -23,12 +23,14 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
 /** I difetti trovati rileggendo il codice: ognuno ha qui la sua prova. */
-@SpringBootTest
+@SpringBootTest(properties = "funder.media.cartella=target/media-test")
 @AutoConfigureMockMvc
 @ExtendWith(PuliziaSessioni.class)
 @Transactional
@@ -37,6 +39,7 @@ class RevisioneTest {
     @Autowired MockMvc mvc;
     @Autowired AccountRepository accountRepository;
     @Autowired EventoRepository eventoRepository;
+    @Autowired JdbcTemplate jdbc;
 
     Account anna;
 
@@ -97,20 +100,33 @@ class RevisioneTest {
         mvc.perform(get("/api/eventi").param("categorie", "a\u0000b")).andExpect(status().isBadRequest());
     }
 
-    @Test
-    void spostareNelFuturoUnEventoFinitoNonAggiraIlLimite() throws Exception {
-        for (int i = 0; i < EventoService.MAX_EVENTI_ATTIVI; i++) {
-            evento(tra(2));
-        }
-        Evento vecchio = evento(tra(-10));
+    private ResultActions modifica(Evento evento, String titolo, Instant inizio, Instant fine) throws Exception {
         String json = """
-                {"titolo":"Di nuovo","inizio":"%s","luogo":"l","indirizzo":"i",
-                 "latitudine":45,"longitudine":9,"prezzo":0,"categorie":[1]}""".formatted(tra(3));
+                {"titolo":"%s","inizio":"%s","fine":%s,"luogo":"Altrove","indirizzo":"i",
+                 "latitudine":45,"longitudine":9,"prezzo":0,"categorie":[1]}"""
+                .formatted(titolo, inizio, fine == null ? "null" : "\"" + fine + "\"");
+        return mvc.perform(multipart(HttpMethod.PUT, "/api/eventi/" + evento.getId())
+                .file(new MockMultipartFile("evento", "", "application/json", json.getBytes()))
+                .file(new MockMultipartFile("foto", "foto.png", "image/png", FotoDiProvaPubblica.png(400, 300)))
+                .with(user(String.valueOf(anna.getId())).roles("UTENTE")).with(csrf()));
+    }
 
-        mvc.perform(multipart(HttpMethod.PUT, "/api/eventi/" + vecchio.getId())
-                        .file(new MockMultipartFile("evento", "", "application/json", json.getBytes()))
-                        .with(user(String.valueOf(anna.getId())).roles("UTENTE")).with(csrf()))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.codice").value("TROPPI_EVENTI"));
+    /** Altrimenti, con un altro titolo e un'altra data, un evento nuovo avrebbe già iscritti e recensioni. */
+    @Test
+    void unEventoFinitoSiCorreggeMaNonSiSposta() throws Exception {
+        Evento vecchio = evento(tra(-10));
+        Account luca = accountRepository.saveAndFlush(
+                Account.nuovo("luca.revisione@funder.test", "hash", "luca.revisione", LocalDate.of(1990, 1, 1)));
+        jdbc.update("insert into iscrizione (account_id, evento_id) values (?, ?)", luca.getId(), vecchio.getId());
+        jdbc.update("update evento set iscrizioni_aperte = true where id = ?", vecchio.getId());
+
+        modifica(vecchio, "Un altro", tra(3), null).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.codice").value("EVENTO_FINITO")).andExpect(jsonPath("$.campo").value("inizio"));
+        modifica(vecchio, "Un altro", vecchio.getInizio(), tra(3)).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.codice").value("EVENTO_FINITO")).andExpect(jsonPath("$.campo").value("fine"));
+        // Il sito manda ore e minuti, senza i secondi: è la stessa data, quindi il resto si corregge. Senza avvisi.
+        modifica(vecchio, "Titolo corretto", vecchio.getInizio().truncatedTo(ChronoUnit.MINUTES), null)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.titolo").value("Titolo corretto"));
+        assertThat(jdbc.queryForObject("select count(*) from notifica where account_id = ?", Long.class, luca.getId())).isZero();
     }
 }

@@ -55,7 +55,8 @@ export default function IMieiEventi() {
   const visibili = data.eventi.filter((e) => filtro === 'tutti' || (filtro === 'finiti') === e.finito)
 
   function conferma(evento) {
-    if (window.confirm(`Cancellare «${evento.titolo}»? Non si può annullare.`)) cancella.mutate(evento.id)
+    const recensioni = evento.finito ? ' Le recensioni, se ce ne sono, restano sul tuo profilo.' : ''
+    if (window.confirm(`Cancellare «${evento.titolo}»? Non si può annullare.${recensioni}`)) cancella.mutate(evento.id)
   }
 
   return (
