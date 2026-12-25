@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import * as api from '../../api/admin.js'
+import ErroreCaricamento from '../../componenti/ErroreCaricamento/ErroreCaricamento.jsx'
 import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
 import Stelle from '../../componenti/Stelle/Stelle.jsx'
 import { formattaDataOra } from '../../utilita/date.js'
@@ -10,7 +11,8 @@ const COSA = { EVENTO: 'Evento', COMMENTO: 'Commento', RECENSIONE: 'Recensione' 
 
 export default function Segnalazioni() {
   const queryClient = useQueryClient()
-  const { data, isPending } = useQuery({ queryKey: ['admin', 'segnalazioni'], queryFn: api.segnalazioni })
+  const richiesta = useQuery({ queryKey: ['admin', 'segnalazioni'], queryFn: api.segnalazioni })
+  const { data, isPending } = richiesta
   const dopo = { onSuccess: () => queryClient.invalidateQueries() }
   const risolvi = useMutation({ mutationFn: api.risolviSegnalazione, ...dopo })
   const visibilita = useMutation({ mutationFn: ({ id, visibile }) => api.impostaVisibilita(id, visibile), ...dopo })
@@ -25,6 +27,7 @@ export default function Segnalazioni() {
         </p>
       )}
       {isPending && <p>Carico…</p>}
+      {!data && richiesta.isError && <ErroreCaricamento query={richiesta} cosa="le segnalazioni" />}
       {data && data.length === 0 && <p>Nessuna segnalazione da vedere.</p>}
       <ul className={styles.righe}>
         {data?.map((s) => (

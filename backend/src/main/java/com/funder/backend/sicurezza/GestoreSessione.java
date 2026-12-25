@@ -83,6 +83,24 @@ public class GestoreSessione {
     }
 
     /**
+     * Come {@link #chiudiTutte}, ma chi ha appena cambiato la password dalle impostazioni resta dentro
+     * (solo in questo browser). Va chiamato dopo il salvataggio.
+     */
+    public void chiudiAltre(long accountId, HttpServletRequest richiesta) {
+        HttpSession questa = richiesta.getSession(false);
+        Map<Long, Integer> collegati = collegati(richiesta);
+        int versione = db.sql("update account set versione_sessione = versione_sessione + 1 where id = ? returning versione_sessione")
+                .param(accountId).query(Integer.class).single();
+        registro.findByPrincipalName(String.valueOf(accountId)).keySet().stream()
+                .filter(id -> questa == null || !id.equals(questa.getId()))
+                .forEach(registro::deleteById);
+        if (questa != null) {
+            collegati.put(accountId, versione);
+            salvaCollegati(richiesta, collegati);
+        }
+    }
+
+    /**
      * Gli account ricordati da questa sessione (id → versione_sessione), compreso quello attivo.
      * Vuoto se nessuno ha fatto login. Le sessioni nate prima del cambio account non hanno l'elenco:
      * c'è solo l'account attivo, che è valido (lo controlla ControlloSessione a ogni richiesta).

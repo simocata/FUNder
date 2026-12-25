@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import * as api from '../../api/eventi.js'
+import ErroreCaricamento from '../../componenti/ErroreCaricamento/ErroreCaricamento.jsx'
 import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
 import SchedaEvento from '../../componenti/SchedaEvento/SchedaEvento.jsx'
 import styles from '../Home/Home.module.css'
@@ -19,11 +20,12 @@ export default function Preferiti() {
   useTitolo('Preferiti')
   const [quando, setQuando] = useState('in-arrivo')
   const [pagina, setPagina] = useState(0)
-  const { data, isPending, isError } = useQuery({
+  const richiesta = useQuery({
     queryKey: ['preferiti', 'elenco', quando, pagina],
     queryFn: () => api.preferiti(pagina, quando),
     placeholderData: keepPreviousData,
   })
+  const { data, isPending, isError } = richiesta
   // Solo per il numero sull'altra scheda
   const altra = quando === 'in-arrivo' ? 'passati' : 'in-arrivo'
   const { data: datiAltra } = useQuery({
@@ -56,11 +58,7 @@ export default function Preferiti() {
           ))}
         </div>
         {isPending && <Segnaposto />}
-        {isError && (
-          <p role="alert" className={styles.errore}>
-            Non riesco a caricare i preferiti.
-          </p>
-        )}
+        {isError && <ErroreCaricamento query={richiesta} cosa="i preferiti" />}
         {data && eventi.length === 0 && passati && (
           <div className={styles.vuoto}>
             <p className={styles.vuotoTitolo}>Nessun preferito già passato</p>

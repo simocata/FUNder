@@ -93,6 +93,13 @@ public class AuthController {
         accountService.verificaEmail(richiesta);
     }
 
+    /** Il link di «Cambia email», arrivato al nuovo indirizzo. */
+    @PostMapping("/conferma-cambio-email")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void confermaCambioEmail(@Valid @RequestBody VerificaEmailRequest richiesta) {
+        accountService.confermaCambioEmail(richiesta);
+    }
+
     @PostMapping("/password-dimenticata")
     @ResponseStatus(HttpStatus.ACCEPTED)
     public MessaggioResponse passwordDimenticata(@Valid @RequestBody PasswordDimenticataRequest richiesta,

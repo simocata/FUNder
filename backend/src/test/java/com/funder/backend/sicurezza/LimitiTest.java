@@ -152,6 +152,19 @@ class LimitiTest {
     }
 
     @Test
+    void provareLaPasswordDalleImpostazioniHaUnFreno() throws Exception {
+        account("limite.impostazioni");
+        String io = String.valueOf(accountRepository.findByUsername("limite.impostazioni").orElseThrow().getId());
+        for (int i = 0; i <= 5; i++) {
+            mvc.perform(put("/api/me/password").with(csrf()).with(user(io).roles("UTENTE")).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"passwordAttuale\":\"sbagliata\",\"nuovaPassword\":\"tre-parole-a-caso\"}")).andExpect(status().is(i < 5 ? 400 : 429));
+        }
+        // Il conto è lo stesso anche per «Cambia email»
+        mvc.perform(post("/api/me/cambia-email").with(csrf()).with(user(io).roles("UTENTE")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"passwordAttuale\":\"password-giusta\",\"nuovaEmail\":\"limite.nuova@funder.test\"}")).andExpect(status().isTooManyRequests());
+    }
+
+    @Test
     void ilControlloDelloUsernameHaUnFrenoLargo() throws Exception {
         for (int i = 0; i < 120; i++) {
             mvc.perform(get("/api/auth/username-disponibile").param("username", "nome" + i)

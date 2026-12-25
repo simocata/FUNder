@@ -1,4 +1,4 @@
-import { ErroreApi, get, post } from './client.js'
+import { ErroreApi, get, post, put } from './client.js'
 
 // Chi sono? Restituisce l'utente loggato, oppure null se nessuno ha fatto login.
 export async function chiSono() {
@@ -19,6 +19,10 @@ export const usernameDisponibile = (username) =>
   get('/api/auth/username-disponibile?username=' + encodeURIComponent(username))
 export const reinviaVerifica = () => post('/api/me/reinvia-verifica')
 export const verificaEmail = (token) => post('/api/auth/verifica-email', { token })
+// Dalle impostazioni. Il link di "cambia email" arriva al nuovo indirizzo e apre /verifica-email?cambio=1&token=…
+export const cambiaPassword = (passwordAttuale, nuovaPassword) => put('/api/me/password', { passwordAttuale, nuovaPassword })
+export const cambiaEmail = (nuovaEmail, passwordAttuale) => post('/api/me/cambia-email', { nuovaEmail, passwordAttuale })
+export const confermaCambioEmail = (token) => post('/api/auth/conferma-cambio-email', { token })
 export const passwordDimenticata = (email) => post('/api/auth/password-dimenticata', { email })
 export const reimpostaPassword = (token, nuovaPassword) =>
   post('/api/auth/reimposta-password', { token, nuovaPassword })

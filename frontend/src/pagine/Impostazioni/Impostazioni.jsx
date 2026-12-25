@@ -8,8 +8,10 @@ import SceltaAvatar from '../../componenti/Avatar/SceltaAvatar.jsx'
 import Campo from '../../componenti/Campo/Campo.jsx'
 import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
 import styles from '../../componenti/Modulo/Modulo.module.css'
+import { cancellaBozza } from '../../utilita/bozze.js'
 import { mostraMessaggio } from '../../utilita/messaggi.js'
 import { useTitolo } from '../../utilita/useTitolo.js'
+import Accesso from './Accesso.jsx'
 import stili from './Impostazioni.module.css'
 
 const MAX_BYTE_FOTO = 2 * 1024 * 1024
@@ -130,6 +132,7 @@ function ImpostazioniDi({ utente }) {
     setEliminando(true)
     try {
       await api.eliminaAccount(utente.haPassword ? { password } : { conferma: password })
+      cancellaBozza(utente.id)
       // Si riparte da zero con la home: niente dati rimasti in memoria
       window.location.replace('/')
     } catch (e) {
@@ -215,6 +218,7 @@ function ImpostazioniDi({ utente }) {
 
       <Copertina utente={utente} onCambiata={profiloCambiato} />
       <Avvisi utente={utente} />
+      <Accesso utente={utente} />
 
       <section aria-labelledby="titolo-elimina">
         <h2 id="titolo-elimina">Elimina l’account</h2>

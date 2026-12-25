@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import * as api from '../../api/eventi.js'
 import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
 import Avatar from '../Avatar/Avatar.jsx'
+import ErroreCaricamento from '../ErroreCaricamento/ErroreCaricamento.jsx'
 import SeguitiCiVanno from '../SeguitiCiVanno/SeguitiCiVanno.jsx'
 import styles from './ChiCiVa.module.css'
 
@@ -10,7 +11,9 @@ import styles from './ChiCiVa.module.css'
 export default function ChiCiVa({ idEvento, finito = false }) {
   const { utente } = useAutenticazione()
   // Da loggati la risposta comprende anche le persone che seguo: la chiave cambia con l'utente
-  const { data } = useQuery({ queryKey: ['chi-ci-va', String(idEvento), utente?.username], queryFn: () => api.chiCiVa(idEvento) })
+  const richiesta = useQuery({ queryKey: ['chi-ci-va', String(idEvento), utente?.username], queryFn: () => api.chiCiVa(idEvento) })
+  const { data } = richiesta
+  if (!data && richiesta.isError) return <ErroreCaricamento query={richiesta} cosa="chi ci va" />
   if (!data || data.totale === 0) return null
   const altri = data.totale - data.persone.length
   return (

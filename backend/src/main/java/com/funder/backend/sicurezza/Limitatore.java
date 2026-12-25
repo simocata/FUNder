@@ -35,6 +35,9 @@ public class Limitatore {
         RECUPERO_EMAIL(3, Duration.ofHours(1)),
         RECUPERO_INDIRIZZO(10, Duration.ofHours(1)),
         ELIMINA_ACCOUNT(5, Duration.ofMinutes(15)),
+        /** La password chiesta nelle impostazioni, per cambiare password o email. */
+        PASSWORD_ATTUALE(5, Duration.ofMinutes(15)),
+        CAMBIO_EMAIL(5, Duration.ofHours(1)),
         RICERCA_LUOGHI(30, Duration.ofMinutes(1)),
         SUGGERIMENTI_LUOGHI(90, Duration.ofMinutes(1)),
         VISITA_EVENTO(1, Duration.ofMinutes(30)),

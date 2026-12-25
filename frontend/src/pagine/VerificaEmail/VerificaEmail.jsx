@@ -6,18 +6,19 @@ import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
 import styles from '../../componenti/Modulo/Modulo.module.css'
 import { useTitolo } from '../../utilita/useTitolo.js'
 
-// La pagina del link ricevuto per email: /verifica-email?token=...
+// La pagina del link ricevuto per email: /verifica-email?token=... (con cambio=1 è il nuovo indirizzo scelto nelle impostazioni)
 export default function VerificaEmail() {
   useTitolo('Conferma email')
   const [parametri] = useSearchParams()
   const token = parametri.get('token')
+  const cambio = parametri.get('cambio') === '1'
   const { aggiorna } = useAutenticazione()
 
   // useQuery (e non un useEffect con fetch): il link si può usare UNA sola volta,
   // e in sviluppo React monta i componenti due volte. Con la stessa chiave la chiamata è una sola.
   const verifica = useQuery({
     queryKey: ['verifica-email', token],
-    queryFn: () => api.verificaEmail(token),
+    queryFn: () => (cambio ? api.confermaCambioEmail(token) : api.verificaEmail(token)),
     enabled: Boolean(token),
     retry: false,
     staleTime: Infinity,
@@ -42,7 +43,13 @@ export default function VerificaEmail() {
       </p>
     )
   } else {
-    contenuto = <p className={styles.successo}>Email confermata! Ora puoi pubblicare i tuoi eventi.</p>
+    contenuto = (
+      <p className={styles.successo}>
+        {cambio
+          ? 'Fatto! Da ora il tuo account usa questo indirizzo: lo usi per entrare e qui ti arrivano gli avvisi.'
+          : 'Email confermata! Ora puoi pubblicare i tuoi eventi.'}
+      </p>
+    )
   }
 
   return (
