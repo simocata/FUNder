@@ -64,7 +64,7 @@ public class RecensioniService {
     public record RecensioniProfilo(Riepilogo riepilogo, List<RecensioneProfilo> ultime) {
     }
 
-    private record Evento(long id, String titolo, long organizzatoreId, boolean pubblico, Instant fine) {
+    private record Evento(long id, String titolo, long organizzatoreId, boolean pubblico, Instant termine) {
     }
 
     /** Condizione SQL: l'account :io era iscritto all'evento :evento, o ha risposto "Ci vado"/"Forse" al sondaggio. */
@@ -98,7 +98,7 @@ public class RecensioniService {
                 .query((r, n) -> new Recensione(faccia(r), r.getInt(4), r.getString(5), r.getTimestamp(6).toInstant(), true))
                 .optional().orElse(null);
         Instant adesso = orologio.instant();
-        boolean finito = evento.fine().isBefore(adesso);
+        boolean finito = evento.termine().isBefore(adesso);
         boolean possoVotare = io != null && puòVotare(evento, io, adesso);
         return new RecensioniEvento(riepilogo, elenco, mia, possoVotare, finito);
     }
@@ -113,10 +113,10 @@ public class RecensioniService {
         if (!evento.pubblico()) {
             throw ErroreApplicazione.nonTrovato("EVENTO_NON_TROVATO", "Questo evento non esiste");
         }
-        if (!evento.fine().isBefore(adesso)) {
+        if (!evento.termine().isBefore(adesso)) {
             throw ErroreApplicazione.datiNonValidi("NON_ANCORA_FINITO", "Potrai lasciare una recensione quando l'evento sarà finito", null);
         }
-        if (evento.fine().plus(Duration.ofDays(GIORNI_PER_VOTARE)).isBefore(adesso)) {
+        if (evento.termine().plus(Duration.ofDays(GIORNI_PER_VOTARE)).isBefore(adesso)) {
             throw ErroreApplicazione.datiNonValidi("TROPPO_TARDI",
                     "Le recensioni si lasciano fino a " + GIORNI_PER_VOTARE + " giorni dopo l'evento", null);
         }
@@ -169,7 +169,6 @@ public class RecensioniService {
     /**
      * Ogni quarto d'ora: per gli eventi appena finiti (da meno di 3 giorni), un avviso a chi era iscritto
      * o ha risposto "Ci vado"/"Forse": «… è finito: lascia una recensione». Una volta sola per evento.
-     * Se l'evento non ha un'ora di fine, si conta che duri 3 ore.
      */
     @Scheduled(initialDelayString = "PT2M", fixedDelayString = "PT15M")
     @Transactional
@@ -178,8 +177,8 @@ public class RecensioniService {
         List<Long> daChiedere = db.sql("""
                         select e.id from evento e join account a on a.id = e.organizzatore_id
                         where e.visibile and not a.sospeso and e.com_e_andata_chiesto_il is null
-                          and coalesce(e.fine, e.inizio + interval '3 hours') <= ?
-                          and coalesce(e.fine, e.inizio + interval '3 hours') > ?""")
+                          and e.termine <= ?
+                          and e.termine > ?""")
                 .params(Timestamp.from(adesso), Timestamp.from(adesso.minus(Duration.ofDays(3))))
                 .query(Long.class).list();
         for (long id : daChiedere) {
@@ -220,8 +219,8 @@ public class RecensioniService {
     }
 
     private boolean puòVotare(Evento evento, long io, Instant adesso) {
-        return io != evento.organizzatoreId() && evento.pubblico() && evento.fine().isBefore(adesso)
-                && !evento.fine().plus(Duration.ofDays(GIORNI_PER_VOTARE)).isBefore(adesso) && c_era(evento.id(), io);
+        return io != evento.organizzatoreId() && evento.pubblico() && evento.termine().isBefore(adesso)
+                && !evento.termine().plus(Duration.ofDays(GIORNI_PER_VOTARE)).isBefore(adesso) && c_era(evento.id(), io);
     }
 
     private boolean c_era(long eventoId, long io) {
@@ -231,7 +230,7 @@ public class RecensioniService {
     /** L'evento, se chi guarda lo può vedere (quelli nascosti solo chi organizza e gli admin). */
     private Evento trova(long eventoId, Long io, boolean admin) {
         Evento evento = db.sql("""
-                        select e.id, e.titolo, e.organizzatore_id, e.visibile and not a.sospeso, coalesce(e.fine, e.inizio)
+                        select e.id, e.titolo, e.organizzatore_id, e.visibile and not a.sospeso, e.termine
                         from evento e join account a on a.id = e.organizzatore_id where e.id = ?""")
                 .param(eventoId)
                 .query((r, n) -> new Evento(r.getLong(1), r.getString(2), r.getLong(3), r.getBoolean(4),

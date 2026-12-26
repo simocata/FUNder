@@ -30,11 +30,9 @@ export function quandoInBreve(iso, adesso = new Date()) {
   return new Intl.DateTimeFormat('it-IT', { weekday: 'long', day: 'numeric', month: 'long' }).format(data)
 }
 
-// Un evento è finito quando è passata la fine (senza fine: sei ore dopo l'inizio).
-const SEI_ORE = 6 * 60 * 60 * 1000
+// Un evento è finito quando è passato il suo "termine": lo calcola il backend (la fine, o 6 ore dopo l'inizio se manca).
 export function eventoFinito(evento, adesso = new Date()) {
-  const termine = evento.fine ? new Date(evento.fine) : new Date(new Date(evento.inizio).getTime() + SEI_ORE)
-  return termine < adesso
+  return new Date(evento.termine) < adesso
 }
 
 export function formattaPrezzo(prezzo) {

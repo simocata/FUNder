@@ -32,11 +32,9 @@ class EventoRicercaVicina {
             WHERE e.visibile
               AND EXISTS (SELECT 1 FROM account a WHERE a.id = e.organizzatore_id AND NOT a.sospeso)
               AND ST_DWithin(e.posizione, %s, :raggioMetri)
-              AND (CASE WHEN e.fine IS NOT NULL THEN e.fine >= :adesso ELSE e.inizio >= :adessoMenoDurata END)
+              AND e.termine >= :adesso
               AND (CAST(:prezzoMax AS numeric) IS NULL OR e.prezzo <= CAST(:prezzoMax AS numeric))
-              AND (CAST(:dal AS timestamptz) IS NULL
-                   OR CASE WHEN e.fine IS NOT NULL THEN e.fine >= CAST(:dal AS timestamptz)
-                           ELSE e.inizio >= CAST(:dalMenoDurata AS timestamptz) END)
+              AND (CAST(:dal AS timestamptz) IS NULL OR e.termine >= CAST(:dal AS timestamptz))
               AND (CAST(:al AS timestamptz) IS NULL OR e.inizio <= CAST(:al AS timestamptz))
               AND (CAST(:parola AS text) IS NULL
                    OR lower(e.titolo) LIKE CAST(:parola AS text) ESCAPE '\\'
@@ -58,11 +56,8 @@ class EventoRicercaVicina {
                 .addValue("lng", lng)
                 .addValue("raggioMetri", raggioKm * 1000)
                 .addValue("adesso", data(adesso))
-                .addValue("adessoMenoDurata", data(adesso.minus(EventoRicerca.DURATA_PRESUNTA)))
                 .addValue("prezzoMax", prezzoMax, Types.NUMERIC)
                 .addValue("dal", data(dal), Types.TIMESTAMP_WITH_TIMEZONE)
-                .addValue("dalMenoDurata", dal == null ? null : data(dal.minus(EventoRicerca.DURATA_PRESUNTA)),
-                        Types.TIMESTAMP_WITH_TIMEZONE)
                 .addValue("al", data(al), Types.TIMESTAMP_WITH_TIMEZONE)
                 .addValue("parola", parola, Types.VARCHAR)
                 .addValue("senzaCategorie", senzaCategorie)

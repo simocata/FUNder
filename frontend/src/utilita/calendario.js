@@ -1,11 +1,5 @@
 // "Aggiungi al calendario": un link per Google Calendar e un file .ics (va bene per Apple, Outlook e gli altri).
 
-const DURATA_PRESUNTA_MS = 2 * 60 * 60 * 1000
-
-function fineDi(evento) {
-  return evento.fine ? new Date(evento.fine) : new Date(new Date(evento.inizio).getTime() + DURATA_PRESUNTA_MS)
-}
-
 // 2026-12-24T19:00:00Z -> 20261224T190000Z
 const formato = (data) => data.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
 
@@ -15,7 +9,7 @@ export function linkGoogleCalendar(evento, indirizzoPagina) {
   const parametri = new URLSearchParams({
     action: 'TEMPLATE',
     text: evento.titolo,
-    dates: `${formato(new Date(evento.inizio))}/${formato(fineDi(evento))}`,
+    dates: `${formato(new Date(evento.inizio))}/${formato(new Date(evento.termine))}`,
     details: [evento.descrizione, indirizzoPagina].filter(Boolean).join('\n\n'),
     location: luogoCompleto(evento),
   })
@@ -35,7 +29,7 @@ export function contenutoIcs(evento, indirizzoPagina, adesso = new Date()) {
     `UID:evento-${evento.id}@funder`,
     `DTSTAMP:${formato(adesso)}`,
     `DTSTART:${formato(new Date(evento.inizio))}`,
-    `DTEND:${formato(fineDi(evento))}`,
+    `DTEND:${formato(new Date(evento.termine))}`,
     `SUMMARY:${proteggi(evento.titolo)}`,
     `LOCATION:${proteggi(luogoCompleto(evento))}`,
     `DESCRIPTION:${proteggi([evento.descrizione, indirizzoPagina].filter(Boolean).join('\n\n'))}`,

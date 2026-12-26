@@ -442,6 +442,7 @@ function FormEvento({ id, iniziale, fotoIniziali, fotoDaCopiare = [], copiaDi = 
           onChange={cambia('fine')}
           errore={erroreDi('fine')}
           min={dati.inizio || undefined}
+          aiuto="Se la lasci vuota, contiamo 6 ore dall’inizio: poi l’evento risulta finito e si possono lasciare le recensioni."
         />
         {!modifica && (
           <fieldset>

@@ -152,8 +152,8 @@ class RecensioniTest {
         Account forse = account("forse.ra");
         Account nonPosso = account("nonposso.ra");
         Account iscritta = account("iscritta.ra");
-        long finito = evento(circolo.getId(), "Festa", "now() - interval '5 hours'");
-        long inCorso = evento(circolo.getId(), "Adesso", "now() - interval '30 minutes'");
+        long finito = evento(circolo.getId(), "Festa", "now() - interval '7 hours'"); // senza fine: dura 6 ore
+        long inCorso = evento(circolo.getId(), "Adesso", "now() - interval '5 hours'");
         ciVa(anna, finito);
         ciVa(anna, inCorso);
         jdbc.update("insert into partecipazione (account_id, evento_id, risposta) values (?, ?, 'FORSE')", forse.getId(), finito);

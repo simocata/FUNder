@@ -1,6 +1,7 @@
 package com.funder.backend.iscrizione;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -138,6 +139,56 @@ class IscrizioneTest {
                 .andExpect(jsonPath("$.occupati").value(3)).andExpect(jsonPath("$.inAttesa").value(0))
                 .andExpect(jsonPath("$.mia.inAttesa").value(false));
         assertThat(email() - prima).isEqualTo(2);
+    }
+
+    /** Prima, a evento finito, partiva "Si è liberato un posto" per qualcosa che non c'era più. */
+    @Test
+    void aEventoFinitoNonSiDisdiceENessunoSale() throws Exception {
+        Account organizza = account("organizza.f", "Org");
+        Account anna = account("anna.f", "Anna");
+        Account luca = account("luca.f", "Luca");
+        long id = evento(organizza.getId(), 1, "now() + interval '5 days'");
+        iscrivi(anna, id, 1);
+        iscrivi(luca, id, 1); // in attesa
+        jdbc.update("update evento set inizio = now() - interval '7 hours' where id = ?", id); // senza fine: dura 6 ore
+        long prima = email();
+        mvc.perform(delete("/api/eventi/" + id + "/iscrizione").with(user(String.valueOf(anna.getId())).roles("UTENTE")).with(csrf()))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.codice").value("EVENTO_FINITO"));
+        jdbc.update("update evento set posti_massimi = 10 where id = ?", id);
+        servizio.promuovi(id);
+        assertThat(jdbc.queryForObject("select in_attesa from iscrizione where evento_id = ? and account_id = ?", Boolean.class, id, luca.getId())).isTrue();
+        assertThat(email()).isEqualTo(prima);
+    }
+
+    @Test
+    void seUnIscrittoEliminaLAccountSaleChiAspetta() throws Exception {
+        Account organizza = account("organizza.e", "Org");
+        Account anna = account("anna.e", "Anna");
+        Account luca = account("luca.e", "Luca");
+        jdbc.update("update account set password_hash = null where id = ?", anna.getId()); // entra con Google: basta scrivere ELIMINA
+        accountRepository.findById(anna.getId()).ifPresent(a -> a.setPasswordHash(null));
+        long id = evento(organizza.getId(), 1, "now() + interval '5 days'");
+        iscrivi(anna, id, 1);
+        iscrivi(luca, id, 1);
+        mvc.perform(delete("/api/me").with(user(String.valueOf(anna.getId())).roles("UTENTE")).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"conferma\":\"ELIMINA\"}")).andExpect(status().isNoContent());
+        assertThat(jdbc.queryForObject("select in_attesa from iscrizione where evento_id = ? and account_id = ?", Boolean.class, id, luca.getId())).isFalse();
+        assertThat(jdbc.queryForList("select testo from notifica where account_id = ?", String.class, luca.getId()))
+                .singleElement().asString().startsWith("Si è liberato un posto");
+    }
+
+    @Test
+    void iPostiNonScendonoSottoGliIscritti() throws Exception {
+        Account organizza = account("organizza.p", "Org");
+        Account anna = account("anna.p", "Anna");
+        long id = evento(organizza.getId(), 5, "now() + interval '5 days'");
+        iscrivi(anna, id, 4);
+        assertThatThrownBy(() -> servizio.controllaNuoviPosti(id, 3)).hasMessageContaining("Ci sono già 4 persone iscritte");
+        servizio.controllaNuoviPosti(id, 4);
+        servizio.controllaNuoviPosti(id, null); // senza limite va sempre bene
+        jdbc.update("update evento set posti_massimi = 2 where id = ?", id); // rimasto così da prima: si può comunque correggere il resto
+        servizio.controllaNuoviPosti(id, 2);
+        servizio.controllaNuoviPosti(id, 3);
     }
 
     @Test
