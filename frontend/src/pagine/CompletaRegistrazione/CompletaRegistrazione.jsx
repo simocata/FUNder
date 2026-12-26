@@ -7,6 +7,7 @@ import Campo from '../../componenti/Campo/Campo.jsx'
 import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
 import styles from '../../componenti/Modulo/Modulo.module.css'
 import { useRitardo } from '../../utilita/useRitardo.js'
+import { useRitorno } from '../../utilita/useRitorno.js'
 import { useTitolo } from '../../utilita/useTitolo.js'
 
 const oggi = () => new Date().toLocaleDateString('sv-SE')
@@ -16,6 +17,7 @@ export default function CompletaRegistrazione() {
   useTitolo('Completa la registrazione')
   const { utente, caricamento, impostaUtente } = useAutenticazione()
   const navigate = useNavigate()
+  const ritorno = useRitorno()
   const [dati, setDati] = useState({ username: '', dataNascita: '', accettoTermini: false })
   const [errore, setErrore] = useState(null)
   const [invioInCorso, setInvioInCorso] = useState(false)
@@ -39,7 +41,7 @@ export default function CompletaRegistrazione() {
 
   if (caricamento) return null
   if (!utente) return <Navigate to="/accedi" replace />
-  if (utente.registrazioneCompletata) return <Navigate to="/" replace />
+  if (utente.registrazioneCompletata) return <Navigate to={ritorno?.da ?? '/'} replace />
 
   async function invia(evento) {
     evento.preventDefault()
@@ -47,7 +49,7 @@ export default function CompletaRegistrazione() {
     setInvioInCorso(true)
     try {
       impostaUtente(await api.completaRegistrazione({ ...dati, username: dati.username.trim() }))
-      navigate('/', { replace: true })
+      navigate(ritorno?.da ?? '/', { replace: true })
     } catch (e) {
       setErrore({ campo: e.campo, messaggio: e.message })
       setInvioInCorso(false)

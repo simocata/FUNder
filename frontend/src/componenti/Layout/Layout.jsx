@@ -7,16 +7,18 @@ import MenuAccount from '../MenuAccount/MenuAccount.jsx'
 import Piede from '../Piede/Piede.jsx'
 import Pulsante from '../Pulsante/Pulsante.jsx'
 import { SEZIONI } from '../../sezioni.js'
+import { useRitorno } from '../../utilita/useRitorno.js'
 import styles from './Layout.module.css'
 
 // La cornice di tutte le pagine: intestazione con il logo e i pulsanti di accesso.
 export default function Layout() {
   const { utente, caricamento, esci, esciDaQuesto, cambiaAccount } = useAutenticazione()
   const { pathname } = useLocation()
+  const ritorno = useRitorno()
   // Chi è entrato con Google deve prima finire la registrazione (privacy e termini restano leggibili)
   const incompleto = Boolean(utente) && !utente.registrazioneCompletata
   if (incompleto && !['/completa-registrazione', '/privacy', '/termini'].includes(pathname)) {
-    return <Navigate to="/completa-registrazione" replace />
+    return <Navigate to="/completa-registrazione" replace state={ritorno} />
   }
 
   return (
@@ -51,8 +53,8 @@ export default function Layout() {
             </>
           ) : (
             <>
-              <Link to="/accedi">Accedi</Link>
-              <Link to="/registrati" className={styles.registrati}>
+              <Link to="/accedi" state={ritorno}>Accedi</Link>
+              <Link to="/registrati" state={ritorno} className={styles.registrati}>
                 Registrati
               </Link>
             </>

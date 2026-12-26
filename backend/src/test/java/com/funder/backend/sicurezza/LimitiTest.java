@@ -104,6 +104,18 @@ class LimitiTest {
         assertThatCode(() -> limitatore.consuma(Limitatore.Regola.LOGIN_ACCOUNT, "x")).doesNotThrowAnyException();
     }
 
+    @Test
+    void chiProvaDaTantiIndirizziSiFermaMaIlProprietarioEntra() throws Exception {
+        account("limite.sparso");
+        login("10.9.0.1", "limite.sparso", "password-giusta").andExpect(status().isOk()); // da casa sua
+        for (int i = 0; i < 20; i++) {
+            login("10.9.1." + i, "limite.sparso", "sbagliata" + i).andExpect(status().isUnauthorized());
+        }
+        // Gli spazi e le maiuscole non fanno ripartire il conto
+        login("10.9.2.1", " Limite.Sparso ", "sbagliata").andExpect(status().isTooManyRequests());
+        login("10.9.0.1", "limite.sparso", "password-giusta").andExpect(status().isOk());
+    }
+
     /** Prima bastava riempire la memoria con richieste inutili per far dimenticare tutti i blocchi. */
     @Test
     void riempireUnElencoNonCancellaGliAltri() {

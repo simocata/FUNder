@@ -4,6 +4,7 @@ import { post } from '../../api/client.js'
 import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
 import Pulsante from '../Pulsante/Pulsante.jsx'
 import { MOTIVI_EVENTO } from './motivi.js'
+import { useRitorno } from '../../utilita/useRitorno.js'
 import styles from './Segnala.module.css'
 
 // "Segnala questo evento": si apre un piccolo modulo, la segnalazione arriva nella dashboard dell'admin.
@@ -16,6 +17,7 @@ export default function Segnala({
   compatto = false,
 }) {
   const { utente } = useAutenticazione()
+  const ritorno = useRitorno()
   const [motivo, setMotivo] = useState('')
   const [dettagli, setDettagli] = useState('')
   const [messaggio, setMessaggio] = useState('')
@@ -41,7 +43,10 @@ export default function Segnala({
       <summary>{etichetta}</summary>
       {!utente ? (
         <p>
-          <Link to="/accedi">Accedi</Link> per segnalare.
+          <Link to="/accedi" state={ritorno}>
+            Accedi
+          </Link>{' '}
+          per segnalare.
         </p>
       ) : fatto ? (
         <p role="status">Grazie: controlleremo la segnalazione.</p>

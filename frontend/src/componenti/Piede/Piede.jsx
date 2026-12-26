@@ -1,6 +1,7 @@
 import { Link, useLocation } from 'react-router'
 import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
 import InterruttoreTema from '../InterruttoreTema/InterruttoreTema.jsx'
+import { useRitorno } from '../../utilita/useRitorno.js'
 import styles from './Piede.module.css'
 
 // L'invito a pubblicare compare solo dove si sfogliano eventi, non sopra i moduli
@@ -10,6 +11,7 @@ const PAGINE_CON_INVITO = [/^\/$/, /^\/eventi\/\d+$/, /^\/@/]
 export default function Piede() {
   const { utente } = useAutenticazione()
   const { pathname } = useLocation()
+  const ritorno = useRitorno()
   const conInvito = PAGINE_CON_INVITO.some((p) => p.test(pathname))
 
   return (
@@ -47,8 +49,8 @@ export default function Piede() {
               </>
             ) : (
               <>
-                <Link to="/accedi">Accedi</Link>
-                <Link to="/registrati">Registrati</Link>
+                <Link to="/accedi" state={ritorno}>Accedi</Link>
+                <Link to="/registrati" state={ritorno}>Registrati</Link>
               </>
             )}
           </nav>

@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router'
 import * as api from '../../api/eventi.js'
 import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
 import RimandaConferma from '../RimandaConferma/RimandaConferma.jsx'
+import { useRitorno } from '../../utilita/useRitorno.js'
 import styles from './Iscrizione.module.css'
 
 const SEI_ORE = 6 * 60 * 60 * 1000
@@ -14,6 +15,7 @@ const persone = (n) => `${n} ${n === 1 ? 'persona' : 'persone'}`
 export default function Iscrizione({ evento }) {
   const { utente } = useAutenticazione()
   const navigate = useNavigate()
+  const ritorno = useRitorno()
   const queryClient = useQueryClient()
   const [scelte, setScelte] = useState(null) // null = quelle già date (o 1)
   const chiave = ['iscrizione', String(evento.id), utente?.username]
@@ -59,7 +61,7 @@ export default function Iscrizione({ evento }) {
   const daConfermare = Boolean(utente) && !utente.emailVerificata && !mia
 
   function invia() {
-    if (!utente) return navigate('/accedi')
+    if (!utente) return navigate('/accedi', { state: ritorno })
     iscrivi.mutate(numero)
   }
 

@@ -128,7 +128,7 @@ public class AccountService {
         String username = RegoleUsername.normalizza(richiesta.username());
 
         controllaUsername(username);
-        controllaPassword(richiesta.password());
+        controllaPassword(richiesta.password(), username, email);
         controllaEta(richiesta.dataNascita());
 
         if (accountRepository.existsByEmail(email)) {
@@ -193,7 +193,7 @@ public class AccountService {
     @Transactional(noRollbackFor = ErroreApplicazione.class)
     public void reimpostaPassword(ReimpostaPasswordRequest richiesta) {
         // Prima la password, poi il link: se la password non va bene, il link non si "brucia"
-        controllaPassword(richiesta.nuovaPassword());
+        controllaPassword(richiesta.nuovaPassword(), null, null);
         Account account = tokenEmailService.usa(richiesta.token(), TipoToken.RESET_PASSWORD);
         account.setPasswordHash(passwordEncoder.encode(richiesta.nuovaPassword()));
         // Chi aveva rubato la vecchia password non deve restare dentro: tutte le sessioni vengono chiuse,
@@ -256,11 +256,15 @@ public class AccountService {
     }
 
     /** BCrypt legge al massimo 72 BYTE (non caratteri): una emoji ne pesa 4, una lettera accentata 2. */
-    private void controllaPassword(String password) {
+    private void controllaPassword(String password, String username, String email) {
         if (password.getBytes(StandardCharsets.UTF_8).length > PASSWORD_MAX_BYTE) {
             throw ErroreApplicazione.datiNonValidi("PASSWORD_TROPPO_LUNGA",
                     "La password è troppo lunga (con emoji e lettere accentate il limite si raggiunge prima)",
                     "password");
+        }
+        if (PasswordFacili.facile(password, username, email)) {
+            throw ErroreApplicazione.datiNonValidi("PASSWORD_TROPPO_FACILE",
+                    "Questa password è facile da indovinare: scegline un'altra, per esempio tre parole a caso", "password");
         }
     }
 

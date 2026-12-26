@@ -166,6 +166,13 @@ public class AvvisiService {
         }
     }
 
+    /** Da chiamare PRIMA di cancellare un account: i suoi eventi non ancora finiti spariscono con lui. */
+    @Transactional
+    public void organizzatoreSeNeVa(long accountId) {
+        db.sql("select id from evento where organizzatore_id = ? and coalesce(fine, inizio + interval '6 hours') > now()")
+                .param(accountId).query(Long.class).list().forEach(this::eventoCancellato);
+    }
+
     // ── Messaggio di chi organizza ──
 
     /** Agli iscritti (anche in lista d'attesa) e a chi ha detto "Ci vado". */
