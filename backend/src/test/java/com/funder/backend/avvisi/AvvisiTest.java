@@ -15,6 +15,8 @@ import com.funder.backend.PuliziaSessioni;
 import com.funder.backend.account.Account;
 import com.funder.backend.account.AccountRepository;
 import com.funder.backend.email.EmailDaInviare;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -125,6 +127,59 @@ class AvvisiTest {
         assertThat(avvisi.conta(cuore.getId())).isEqualTo(2);
         assertThat(avvisi.campanella(cuore.getId()).elenco().getFirst().testo()).contains("cancellato");
         assertThat(email()).isEqualTo(6);
+    }
+
+    @Test
+    void spostandoLEventoIlPromemoriaRiparteUnaVoltaSola() {
+        Account organizza = account("organizza.sp", true);
+        Account cuore = account("cuore.sp", true);
+        long id = evento(organizza.getId(), "Mercatino", "now() + interval '10 hours'");
+        jdbc.update("insert into preferito (account_id, evento_id) values (?, ?)", cuore.getId(), id);
+        avvisi.promemoria();
+        assertThat(avvisi.conta(cuore.getId())).isEqualTo(1);
+
+        // Spostato di poche ore: la data nuova è già nell'avviso del cambiamento, il promemoria non si ripete
+        jdbc.update("update evento set inizio = now() + interval '12 hours' where id = ?", id);
+        avvisi.dataSpostata(id);
+        avvisi.promemoria();
+        assertThat(avvisi.conta(cuore.getId())).isEqualTo(1);
+
+        // Spostato alla settimana dopo: il giorno prima il promemoria arriva di nuovo
+        jdbc.update("update evento set inizio = now() + interval '7 days' where id = ?", id);
+        avvisi.dataSpostata(id);
+        avvisi.promemoria();
+        assertThat(avvisi.conta(cuore.getId())).isEqualTo(1);
+        jdbc.update("update evento set inizio = now() + interval '20 hours' where id = ?", id);
+        avvisi.promemoria();
+        avvisi.promemoria();
+        assertThat(avvisi.conta(cuore.getId())).isEqualTo(2);
+    }
+
+    /** Un evento pubblicato la mattina per la sera stessa non è «Domani». */
+    @Test
+    void ilPromemoriaDiceOggiODomani() {
+        Instant mattina = Instant.parse("2026-12-24T09:00:00Z"); // le 10 in Italia
+        assertThat(AvvisiService.oggiODomani(Instant.parse("2026-12-24T20:00:00Z"), mattina)).isEqualTo("Oggi");
+        assertThat(AvvisiService.oggiODomani(Instant.parse("2026-12-25T08:30:00Z"), mattina)).isEqualTo("Domani");
+        // Conta il giorno in Italia: le 23:30 UTC del 24 qui sono già le 00:30 del 25
+        assertThat(AvvisiService.oggiODomani(Instant.parse("2026-12-24T22:30:00Z"), mattina)).isEqualTo("Oggi");
+        assertThat(AvvisiService.oggiODomani(Instant.parse("2026-12-24T23:30:00Z"), mattina)).isEqualTo("Domani");
+    }
+
+    @Test
+    void ilPromemoriaNonVaAChiESoloInListaDAttesa() {
+        Account organizza = account("organizza.la", true);
+        Account dentro = account("dentro.la", true);
+        Account aspetta = account("aspetta.la", true);
+        long id = evento(organizza.getId(), "Laboratorio", "now() + interval '10 hours'");
+        jdbc.update("insert into iscrizione (account_id, evento_id) values (?, ?)", dentro.getId(), id);
+        jdbc.update("insert into iscrizione (account_id, evento_id, in_attesa) values (?, ?, true)", aspetta.getId(), id);
+
+        String giorno = AvvisiService.oggiODomani(Instant.now().plus(Duration.ofHours(10)), Instant.now());
+        avvisi.promemoria();
+        assertThat(avvisi.campanella(dentro.getId()).elenco()).singleElement()
+                .satisfies(n -> assertThat(n.testo()).startsWith(giorno + ": «Laboratorio»"));
+        assertThat(avvisi.conta(aspetta.getId())).isZero();
     }
 
     @Test

@@ -7,7 +7,9 @@ import org.springframework.stereotype.Component;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.HashMap;
+import java.util.EnumMap;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -24,11 +26,18 @@ public class Limitatore {
     public enum Regola {
         LOGIN_ACCOUNT(5, Duration.ofMinutes(15)),
         LOGIN_INDIRIZZO(30, Duration.ofMinutes(15)),
+        /** Tentativi su un account da qualunque indirizzo: ferma chi si divide su tanti computer. */
+        LOGIN_OVUNQUE(20, Duration.ofMinutes(15)),
+        /** Non è un limite ma un ricordo: da qui quell'account è già entrato (vedi {@link #ricorda}). */
+        INDIRIZZO_NOTO(1, Duration.ofDays(30)),
         ACCOUNT_CREATI(5, Duration.ofHours(1)),
         REGISTRAZIONE_TENTATIVI(30, Duration.ofHours(1)),
         RECUPERO_EMAIL(3, Duration.ofHours(1)),
         RECUPERO_INDIRIZZO(10, Duration.ofHours(1)),
         ELIMINA_ACCOUNT(5, Duration.ofMinutes(15)),
+        /** La password chiesta nelle impostazioni, per cambiare password o email. */
+        PASSWORD_ATTUALE(5, Duration.ofMinutes(15)),
+        CAMBIO_EMAIL(5, Duration.ofHours(1)),
         RICERCA_LUOGHI(30, Duration.ofMinutes(1)),
         SUGGERIMENTI_LUOGHI(90, Duration.ofMinutes(1)),
         VISITA_EVENTO(1, Duration.ofMinutes(30)),
@@ -36,7 +45,8 @@ public class Limitatore {
         SEGNALAZIONI(10, Duration.ofHours(1)),
         USERNAME_DISPONIBILE(120, Duration.ofMinutes(15)),
         MESSAGGI_ISCRITTI(5, Duration.ofDays(1)),
-        DOMANDE(20, Duration.ofHours(1));
+        DOMANDE(20, Duration.ofHours(1)),
+        ISCRIZIONI(30, Duration.ofHours(1));
 
         final int massimo;
         final Duration finestra;
@@ -47,16 +57,17 @@ public class Limitatore {
         }
     }
 
-    /** Oltre questo numero di voci si fa pulizia, per non riempire la memoria. */
+    /** Quante voci al massimo tiene OGNI regola, per non riempire la memoria. */
     static final int MAX_VOCI = 10_000;
-
-    private record Chiave(Regola regola, String chi) {
-    }
 
     private record Finestra(Instant fine, int usati) {
     }
 
-    private final Map<Chiave, Finestra> finestre = new HashMap<>();
+    /**
+     * Un elenco separato per ogni regola: chi ne riempie uno (es. le visite) non fa dimenticare gli altri (es. il login).
+     * Dentro ogni elenco le finestre durano tutte uguale, quindi l'ordine di arrivo è anche l'ordine di scadenza.
+     */
+    private final Map<Regola, LinkedHashMap<String, Finestra>> elenchi = new EnumMap<>(Regola.class);
     private final Clock orologio;
     private final boolean attivo;
 
@@ -71,37 +82,56 @@ public class Limitatore {
             return;
         }
         Instant adesso = orologio.instant();
-        Chiave chiave = new Chiave(regola, chi);
-        Finestra finestra = finestre.get(chiave);
+        LinkedHashMap<String, Finestra> finestre = elenco(regola);
+        Finestra finestra = finestre.get(chi);
         if (finestra == null || !adesso.isBefore(finestra.fine())) {
-            faiPosto(adesso);
+            finestre.remove(chi); // rinasce in fondo alla fila
+            faiPosto(finestre, adesso);
             finestra = new Finestra(adesso.plus(regola.finestra), 0);
         }
         if (finestra.usati() >= regola.massimo) {
             throw ErroreApplicazione.troppeRichieste("TROPPI_TENTATIVI",
                     "Hai fatto troppi tentativi: aspetta un po' e riprova");
         }
-        finestre.put(chiave, new Finestra(finestra.fine(), finestra.usati() + 1));
+        finestre.put(chi, new Finestra(finestra.fine(), finestra.usati() + 1));
     }
 
     /** Il tentativo non andava contato (es. login riuscito dallo stesso indirizzo). */
     public synchronized void restituisci(Regola regola, String chi) {
-        finestre.computeIfPresent(new Chiave(regola, chi),
+        elenco(regola).computeIfPresent(chi,
                 (c, f) -> f.usati() <= 1 ? null : new Finestra(f.fine(), f.usati() - 1));
     }
 
     /** Riparte da zero (es. dopo un login riuscito). */
     public synchronized void azzera(Regola regola, String chi) {
-        finestre.remove(new Chiave(regola, chi));
+        elenco(regola).remove(chi);
     }
 
-    private void faiPosto(Instant adesso) {
-        if (finestre.size() < MAX_VOCI) {
-            return;
-        }
-        finestre.values().removeIf(f -> !adesso.isBefore(f.fine()));
-        if (finestre.size() >= MAX_VOCI) {
-            finestre.clear(); // caso estremo: meglio dimenticare i conteggi che finire la memoria
+    /** Ricorda qualcosa per la durata della regola, ripartendo da adesso. */
+    public synchronized void ricorda(Regola regola, String chi) {
+        azzera(regola, chi);
+        consuma(regola, chi);
+    }
+
+    /** Vero se è stato ricordato e non è ancora scaduto. */
+    public synchronized boolean ricordato(Regola regola, String chi) {
+        Finestra finestra = elenco(regola).get(chi);
+        return finestra != null && orologio.instant().isBefore(finestra.fine());
+    }
+
+    private LinkedHashMap<String, Finestra> elenco(Regola regola) {
+        return elenchi.computeIfAbsent(regola, r -> new LinkedHashMap<>());
+    }
+
+    /** Toglie le voci scadute (sono le prime) e, se l'elenco è ancora pieno, solo la più vecchia. Mai tutte insieme. */
+    private static void faiPosto(LinkedHashMap<String, Finestra> finestre, Instant adesso) {
+        Iterator<Finestra> voci = finestre.values().iterator();
+        while (voci.hasNext()) {
+            boolean scaduta = !adesso.isBefore(voci.next().fine());
+            if (!scaduta && finestre.size() < MAX_VOCI) {
+                return;
+            }
+            voci.remove();
         }
     }
 }

@@ -8,6 +8,7 @@ import PulsanteGoogle from '../../componenti/PulsanteGoogle/PulsanteGoogle.jsx'
 import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
 import styles from '../../componenti/Modulo/Modulo.module.css'
 import { useRitardo } from '../../utilita/useRitardo.js'
+import { useRitorno } from '../../utilita/useRitorno.js'
 import { useTitolo } from '../../utilita/useTitolo.js'
 
 // Data di oggi (del fuso orario di chi usa il sito) nel formato "2026-12-14": nessuno può essere nato nel futuro
@@ -20,6 +21,7 @@ export default function Registrati() {
   // e lo si collega a quello con cui si è già dentro
   const [aggiungi] = useState(() => parametri.get('aggiungi') === '1' && Boolean(utente))
   useTitolo(aggiungi ? 'Crea un altro account' : 'Registrati')
+  const ritorno = useRitorno()
   const [dati, setDati] = useState({ email: '', password: '', username: '', dataNascita: '', accettoTermini: false })
   const [errore, setErrore] = useState(null) // { campo, messaggio }
   const [invioInCorso, setInvioInCorso] = useState(false)
@@ -46,7 +48,7 @@ export default function Registrati() {
   const erroreDi = (campo) => (errore?.campo === campo ? errore.messaggio : null)
 
   // Se la registrazione è fatta, la persona resta dentro: l'email la conferma quando vuole
-  if (utente && !registrato && !aggiungi) return <Navigate to="/" replace />
+  if (utente && !registrato && !aggiungi) return <Navigate to={ritorno?.da ?? '/'} replace />
 
   async function invia(evento) {
     evento.preventDefault()
@@ -68,11 +70,15 @@ export default function Registrati() {
         <h1>Benvenuto su FUNder!</h1>
         <p className={styles.successo}>
           Ti abbiamo scritto a <strong>{dati.email.trim()}</strong>. Apri il link nell&apos;email per confermare il tuo
-          indirizzo: ti servirà per pubblicare eventi.
+          indirizzo: ti serve per pubblicare eventi e per iscriverti.
         </p>
         <p className={styles.link}>
           {/* Con un account in più il sito riparte da zero (niente dati dell'account di prima) */}
-          {aggiungi ? <a href="/">Vai alla home</a> : <Link to="/">Vai alla home</Link>}
+          {aggiungi ? (
+            <a href="/">Vai alla home</a>
+          ) : (
+            <Link to={ritorno?.da ?? '/'}>{ritorno && ritorno.da !== '/' ? 'Torna dov’eri' : 'Vai alla home'}</Link>
+          )}
         </p>
       </main>
     )
@@ -112,7 +118,7 @@ export default function Registrati() {
           valore={dati.password}
           onChange={cambia('password')}
           errore={erroreDi('password')}
-          aiuto="Almeno 8 caratteri."
+          aiuto="Almeno 8 caratteri, non troppo facile da indovinare."
           autoComplete="new-password"
           minLength={8}
           required
@@ -147,7 +153,15 @@ export default function Registrati() {
             required
           />
           <label htmlFor="termini">
-            Accetto i <Link to="/termini">termini d&apos;uso</Link> e l&apos;<Link to="/privacy">informativa privacy</Link>
+            {/* In una scheda nuova: così quello che si è già scritto non si perde */}
+            Accetto i{' '}
+            <a href="/termini" target="_blank" rel="noreferrer">
+              termini d&apos;uso
+            </a>{' '}
+            e l&apos;
+            <a href="/privacy" target="_blank" rel="noreferrer">
+              informativa privacy
+            </a>
           </label>
         </div>
         {erroreDi('accettoTermini') && (
@@ -159,9 +173,9 @@ export default function Registrati() {
           {invioInCorso ? 'Registrazione in corso…' : 'Crea account'}
         </Pulsante>
       </form>
-      <PulsanteGoogle aggiungi={aggiungi} />
+      <PulsanteGoogle dopo={aggiungi ? '/' : (ritorno?.da ?? '/')} aggiungi={aggiungi} />
       <p className={styles.link}>
-        Hai già un account? <Link to={aggiungi ? '/accedi?aggiungi=1' : '/accedi'}>Accedi</Link>
+        Hai già un account? <Link to={aggiungi ? '/accedi?aggiungi=1' : '/accedi'} state={ritorno}>Accedi</Link>
       </p>
     </main>
   )

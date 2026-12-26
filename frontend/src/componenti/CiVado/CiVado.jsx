@@ -2,6 +2,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router'
 import * as api from '../../api/eventi.js'
 import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
+import { eventoFinito } from '../../utilita/date.js'
+import { useRitorno } from '../../utilita/useRitorno.js'
+import ErroreCaricamento from '../ErroreCaricamento/ErroreCaricamento.jsx'
 import styles from './CiVado.module.css'
 
 const SCELTE = [
@@ -9,28 +12,29 @@ const SCELTE = [
   ['FORSE', 'Forse', 'forse'],
   ['NO', 'Non posso', 'non'],
 ]
-const SEI_ORE = 6 * 60 * 60 * 1000
 
 // Il sondaggio "chi viene?": tre risposte, i numeri per tutti e, per chi organizza, l'elenco dei nomi.
 export default function CiVado({ evento }) {
   const { utente } = useAutenticazione()
   const navigate = useNavigate()
+  const ritorno = useRitorno()
   const queryClient = useQueryClient()
   const chiave = ['partecipazione', String(evento.id), utente?.username]
 
-  const { data } = useQuery({ queryKey: chiave, queryFn: () => api.partecipazione(evento.id), enabled: evento.chiediPartecipazione })
+  const richiesta = useQuery({ queryKey: chiave, queryFn: () => api.partecipazione(evento.id), enabled: evento.chiediPartecipazione })
+  const { data } = richiesta
   const cambia = useMutation({
     mutationFn: ({ risposta }) => (risposta ? api.rispondi(evento.id, risposta) : api.ritira(evento.id)),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['partecipazione', String(evento.id)] }),
   })
 
-  if (!evento.chiediPartecipazione || !data) return null
-  const termine = new Date(evento.fine ?? new Date(evento.inizio).getTime() + SEI_ORE)
-  const finito = termine < new Date()
+  if (!evento.chiediPartecipazione) return null
+  if (!data) return richiesta.isError ? <ErroreCaricamento query={richiesta} cosa="il sondaggio «Chi viene?»" /> : null
+  const finito = eventoFinito(evento)
   const totale = data.vanno + data.forse + data.non
 
   function scegli(risposta) {
-    if (!utente) return navigate('/accedi')
+    if (!utente) return navigate('/accedi', { state: ritorno })
     // Cliccando di nuovo la propria risposta, la si toglie
     cambia.mutate({ risposta: data.mia === risposta ? null : risposta })
   }

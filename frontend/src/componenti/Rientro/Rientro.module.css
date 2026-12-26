@@ -1,0 +1,23 @@
+.rientro {
+  padding-top: 8px;
+}
+
+.altro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin: 12px 0 0;
+}
+
+.altro button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--testo-tenue);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}

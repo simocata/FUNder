@@ -137,7 +137,7 @@ com.funder.backend
 ### Link via email (verifica e password dimenticata)
 
 Stesso meccanismo per entrambi, una **chiave usa e getta**:
-1. Il backend genera un codice casuale lunghissimo e salva nella tabella `token_email` **solo la sua impronta** (hash SHA-256, non il codice vero), con tipo (`VERIFICA` / `RESET_PASSWORD`) e scadenza (**24 ore** per la verifica, **1 ora** per la password). Così chi leggesse il database non potrebbe usare i link. Un nuovo link dello stesso tipo cancella il precedente.
+1. Il backend genera un codice casuale lunghissimo e salva nella tabella `token_email` **solo la sua impronta** (hash SHA-256, non il codice vero), con tipo (`VERIFICA` / `RESET_PASSWORD` / `CAMBIO_EMAIL`) e scadenza (**24 ore** per la verifica, **1 ora** per la password). Così chi leggesse il database non potrebbe usare i link. Un nuovo link dello stesso tipo cancella il precedente.
 2. Manda un'email con il link.
 3. Al clic controlla che il codice esista, non sia scaduto e non sia già stato usato, fa l'azione e **cancella il codice**.
 
@@ -202,6 +202,7 @@ Legenda: 🔓 aperto a tutti · 👤 serve il login · 🛡️ solo admin
 | 🔓 | `POST /api/auth/verifica-email` | Conferma dell'email con il token del link |
 | 🔓 | `POST /api/auth/login` | Login con email o username + password (`aggiungi: true` = aggiungi un account) |
 | 🔓 | `GET /api/auth/google/config` · `POST /api/auth/google` | "Continua con Google": c'è l'ID cliente? / accesso con il token di Google |
+| 🔓 | `POST /api/auth/conferma-cambio-email` | Il link di «Cambia email»: da qui l'indirizzo nuovo vale davvero |
 | 👤 | `POST /api/auth/logout` | Esce da tutti gli account del browser |
 | 🔓 | `POST /api/auth/password-dimenticata` | Richiesta del link per una nuova password |
 | 🔓 | `POST /api/auth/reimposta-password` | Nuova password con il token del link |
@@ -213,6 +214,8 @@ Legenda: 🔓 aperto a tutti · 👤 serve il login · 🛡️ solo admin
 | 👤 | `GET /api/me` | I miei dati (email compresa); dice anche al sito se sono loggato |
 | 👤 | `POST /api/me/completa-registrazione` | Username, data di nascita e termini dopo il primo accesso con Google |
 | 👤 | `POST /api/me/reinvia-verifica` | Manda di nuovo l'email di conferma |
+| 👤 | `PUT /api/me/password` | Cambio password (serve quella di adesso); chiude le altre sessioni |
+| 👤 | `POST /api/me/cambia-email` | Manda il link al nuovo indirizzo (serve la password) |
 | 👤 | `PATCH /api/me/profilo` | Nome, bio, link, username |
 | 👤 | `PUT` · `DELETE /api/me/foto` | Foto profilo |
 | 👤 | `PUT` · `DELETE /api/me/copertina` | Immagine di copertina del profilo |
@@ -234,6 +237,8 @@ Legenda: 🔓 aperto a tutti · 👤 serve il login · 🛡️ solo admin
 | 🔓 | `GET /api/profili/{username}/seguaci` · `/seguiti` | Elenchi di chi segue e chi è seguito |
 | 👤 | `POST` · `DELETE /api/profili/{username}/segui` | Segui / non seguire più |
 | 👤 | `PUT` · `DELETE /api/profili/{username}/campanella` | Campanella del profilo: avvisi sui nuovi eventi (accenderla fa anche seguire) |
+| 🔓 | `GET /api/profili/{username}/recensioni` | Media e ultime recensioni ai suoi eventi, anche a quelli finiti che ha cancellato |
+| 👤 | `DELETE /api/recensioni/{id}` | Toglie una recensione rimasta da un evento cancellato (chi l'ha scritta o un admin) |
 
 ### Eventi e categorie (`evento/`, `categoria/`)
 
@@ -246,7 +251,7 @@ Legenda: 🔓 aperto a tutti · 👤 serve il login · 🛡️ solo admin
 | 🔓 | `POST /api/eventi/{id}/visita` | Conta una visita (stesso indirizzo e stesso evento: una ogni mezz'ora) |
 | 👤 | `GET /api/eventi/seguiti` | "Dai profili che segui" |
 | 👤 | `POST /api/eventi` | Pubblica (solo con email verificata), anche ripetuto ogni settimana |
-| 👤 | `PUT` · `DELETE /api/eventi/{id}` | Modifica / cancella (solo il proprietario) |
+| 👤 | `PUT` · `DELETE /api/eventi/{id}` | Modifica / cancella (solo il proprietario). A evento finito la data non si cambia più |
 | 👤 | `PUT` · `DELETE /api/eventi/{id}/preferito` | Il cuore |
 | 👤 | `POST /api/eventi/{id}/segnalazioni` | Segnala un evento |
 | 🔓 | `GET /api/categorie` | Lista delle categorie attive |
@@ -436,6 +441,8 @@ frontend/src/
 
 ### "Chi sono?"
 
+- **Se l'accesso scade mentre si usa il sito** la pagina resta com'è e una finestra (`Rientro`) chiede di nuovo la password: quello che si stava scrivendo non si perde.
+- **I filtri della home** stanno nell'indirizzo (`useFiltri`): Indietro li ritrova e la ricerca si può condividere. La posizione di chi guarda invece no: resta solo nella cronologia di quel browser.
 - All'avvio il sito chiama `GET /api/me` e mette il risultato in un **Context** React: tutte le pagine sanno se si è loggati, se si è admin e se la registrazione è completa.
 
 ### Il proxy di Vite (sviluppo)
@@ -508,7 +515,7 @@ Cose da decidere più avanti, quando serviranno:
 - **Pulizia degli eventi passati**: se e dopo quanto tempo cancellare eventi finiti e foto, per risparmiare spazio.
 - **Geocoding, suggerimenti e mappe a pagamento**, se il traffico crescerà oltre quello che i server gratuiti di OpenStreetMap e Photon permettono (il cambio è facile grazie alle interfacce `Geocoder` e `Suggeritore`).
 - **Testi dell'informativa privacy e dei termini d'uso**: chi li scrive e con quale aiuto.
-- ~~**Test automatici**~~ fatti: JUnit + MockMvc contro un database separato, `funder_test`, creato da solo; girano anche su GitHub a ogni PR (172 test).
+- ~~**Test automatici**~~ fatti: JUnit + MockMvc contro un database separato, `funder_test`, creato da solo; girano anche su GitHub a ogni PR (oltre 200 test).
 - **Eventi di prova** nel database di sviluppo ("Evento di test", "Test 2"): da togliere prima di andare online.
 - **TypeScript** nel frontend: da valutare più avanti.
 
@@ -531,3 +538,10 @@ Cose da decidere più avanti, quando serviranno:
 - **v0.13** (avvisi e "effetto wow", V15): campanella (`notifica`, ultime 30) ed email per nuovo evento da chi segui, evento cambiato o cancellato, promemoria il giorno prima, riepilogo del weekend il giovedì alle 9 (5 eventi), messaggi agli iscritti (massimo 5 al giorno per evento); ogni tipo di email si spegne dalle impostazioni; "chi ci va" mostra solo chi ha scelto `mostra_partecipazioni`; copertina del profilo, seguaci e seguiti, eventi passati, presenti spuntati all'ingresso; home per giorni, "Per te" e "I più popolari"; sito installabile (PWA).
 - **v0.15** (campanella, V17): `segue.campanella` (chi seguiva già la trova accesa) decide chi riceve l'avviso dei nuovi eventi; tabella `campanella_evento` con una riga solo quando la persona tocca la campanella, altrimenti vale la regola di base (accesa con cuore o "Ci vado"/"Forse"); gli iscritti ricevono sempre gli avvisi su cambi e cancellazioni. "I più popolari": punti = cuori + 2 × "Ci vado" + iscritti + visite/10, minimo 3 punti, prossimi 7 giorni. "Ci vanno persone che segui" rispetta `mostra_partecipazioni`. Il promemoria del giorno prima e il riepilogo del giovedì non cambiano.
 - **v0.14** (cambio account e campo "Dove", V16): più account nello stesso browser (massimo 5) dentro una sola sessione, con `account.versione_sessione` per togliere gli account dopo un cambio password o una sospensione; i luoghi suggeriti diventano pubblici (limite 90 al minuto) per il campo "Dove" della home, che sostituisce il pulsante "Vicino a me" con "Usa la tua posizione". Tolto Dependabot: le librerie si aggiornano a mano.
+- **Quando un evento è finito** (V21): una sola regola, la colonna `evento.termine` calcolata dal database (la fine, oppure 6 ore dopo l'inizio se manca). La usano ricerche, profili, sondaggio, iscrizioni, commenti, recensioni, statistiche e, tramite l'API, anche il sito e il calendario: non rifare il conto altrove.
+- **Cambio email e password** (V22): il nuovo indirizzo aspetta in `token_email.nuova_email` finché non si apre il link; cambiando la password i link in sospeso non valgono più.
+- **Eventi finiti e recensioni** (V23): un evento finito si può ancora correggere, ma non spostare (iscritti e recensioni sono di quella volta: per rifarlo c'è "Duplica"). Se chi organizza lo cancella, le recensioni passano in `recensione_rimasta`: restano sul suo profilo e nella media, senza la pagina dell'evento, e nessuno riceve "è stato cancellato". Se lo cancella un admin spariscono anche quelle.
+- **Iscrizioni e posti**: il posto va a chi ci sta. Chi aspetta con una richiesta troppo grande non ferma chi arriva dopo e ne chiede meno, e non si possono chiedere più posti di quelli che esistono in tutto.
+- **Foto dal telefono**: il sito le rimpicciolisce prima di inviarle (2048 px eventi e copertina, 800 px profilo), così non si fermano ai limiti di peso del backend, che restano.
+- **Avvisi**: "è cambiato" arriva per data, luogo e prezzo; c'è un avviso anche se gli eventi spariscono (o tornano) perché chi li organizza è stato sospeso (o riattivato), e se qualcun altro toglie un tuo commento. Chi ha spento i promemoria non riceve nemmeno quello da iscritto.
+- **Accessi**: in `ConfigurazioneSicurezza` tutto ciò che sta sotto `/api` è chiuso se non è scritto il contrario, e il controllo si fa sull'indirizzo già decodificato.

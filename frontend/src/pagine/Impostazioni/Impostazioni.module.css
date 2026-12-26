@@ -77,3 +77,18 @@
     transition: none;
   }
 }
+
+/* Email e password: un indirizzo lungo va a capo, e ogni cambio sta chiuso finché non serve */
+.indirizzo {
+  overflow-wrap: anywhere;
+}
+
+.cambio {
+  border-bottom: 1px solid var(--bordo);
+}
+
+.cambio summary {
+  min-height: 44px;
+  padding: 10px 0;
+  cursor: pointer;
+}

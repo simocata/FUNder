@@ -3,8 +3,10 @@ package com.funder.backend.sicurezza;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -100,6 +102,66 @@ class LimitiTest {
                 .isInstanceOf(ErroreApplicazione.class);
         adesso[0] = adesso[0].plus(Duration.ofMinutes(15));
         assertThatCode(() -> limitatore.consuma(Limitatore.Regola.LOGIN_ACCOUNT, "x")).doesNotThrowAnyException();
+    }
+
+    @Test
+    void chiProvaDaTantiIndirizziSiFermaMaIlProprietarioEntra() throws Exception {
+        account("limite.sparso");
+        login("10.9.0.1", "limite.sparso", "password-giusta").andExpect(status().isOk()); // da casa sua
+        for (int i = 0; i < 20; i++) {
+            login("10.9.1." + i, "limite.sparso", "sbagliata" + i).andExpect(status().isUnauthorized());
+        }
+        // Gli spazi e le maiuscole non fanno ripartire il conto
+        login("10.9.2.1", " Limite.Sparso ", "sbagliata").andExpect(status().isTooManyRequests());
+        login("10.9.0.1", "limite.sparso", "password-giusta").andExpect(status().isOk());
+    }
+
+    /** Prima bastava riempire la memoria con richieste inutili per far dimenticare tutti i blocchi. */
+    @Test
+    void riempireUnElencoNonCancellaGliAltri() {
+        Limitatore limitatore = new Limitatore(Clock.systemUTC(), true);
+        for (int i = 0; i < 5; i++) {
+            limitatore.consuma(Limitatore.Regola.LOGIN_ACCOUNT, "bloccato");
+        }
+        for (int i = 0; i < 3 * Limitatore.MAX_VOCI; i++) {
+            limitatore.consuma(Limitatore.Regola.VISITA_EVENTO, "visita" + i);
+        }
+        assertThatThrownBy(() -> limitatore.consuma(Limitatore.Regola.LOGIN_ACCOUNT, "bloccato"))
+                .isInstanceOf(ErroreApplicazione.class);
+        // Dentro lo stesso elenco si dimentica solo il più vecchio
+        assertThatThrownBy(() -> limitatore.consuma(Limitatore.Regola.VISITA_EVENTO, "visita" + (3 * Limitatore.MAX_VOCI - 1)))
+                .isInstanceOf(ErroreApplicazione.class);
+        assertThatCode(() -> limitatore.consuma(Limitatore.Regola.VISITA_EVENTO, "visita0")).doesNotThrowAnyException();
+    }
+
+    @Test
+    void leVisiteAEventiInventatiNonSiContano() throws Exception {
+        for (int i = 0; i < 2; i++) { // se si contassero, la seconda sarebbe un 429
+            mvc.perform(post("/api/eventi/999999999/visita").with(csrf())).andExpect(status().isNotFound());
+        }
+    }
+
+    @Test
+    void iscriversiHaUnFreno() throws Exception {
+        account("limite.iscrizioni");
+        String io = String.valueOf(accountRepository.findByUsername("limite.iscrizioni").orElseThrow().getId());
+        for (int i = 0; i <= 30; i++) {
+            mvc.perform(put("/api/eventi/999999999/iscrizione").with(csrf()).with(user(io).roles("UTENTE"))
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"persone\":1}")).andExpect(status().is(i < 30 ? 404 : 429));
+        }
+    }
+
+    @Test
+    void provareLaPasswordDalleImpostazioniHaUnFreno() throws Exception {
+        account("limite.impostazioni");
+        String io = String.valueOf(accountRepository.findByUsername("limite.impostazioni").orElseThrow().getId());
+        for (int i = 0; i <= 5; i++) {
+            mvc.perform(put("/api/me/password").with(csrf()).with(user(io).roles("UTENTE")).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"passwordAttuale\":\"sbagliata\",\"nuovaPassword\":\"tre-parole-a-caso\"}")).andExpect(status().is(i < 5 ? 400 : 429));
+        }
+        // Il conto è lo stesso anche per «Cambia email»
+        mvc.perform(post("/api/me/cambia-email").with(csrf()).with(user(io).roles("UTENTE")).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"passwordAttuale\":\"password-giusta\",\"nuovaEmail\":\"limite.nuova@funder.test\"}")).andExpect(status().isTooManyRequests());
     }
 
     @Test

@@ -134,4 +134,21 @@ class EliminazioneAccountTest {
         // Lucia è ancora lì
         assertThat(accountRepository.existsByUsername("elimina.lucia")).isTrue();
     }
+
+    /** Chi si era iscritto deve saperlo: altrimenti si presenterebbe a un evento che non c'è più. */
+    @Test
+    void chiSiEraIscrittoVieneAvvisatoSoloPerGliEventiNonFiniti() throws Exception {
+        for (String quando : List.of("+ interval '3 days'", "- interval '3 days'")) {
+            Long id = jdbc.queryForObject("""
+                    insert into evento (organizzatore_id, titolo, inizio, luogo, indirizzo, latitudine, longitudine, iscrizioni_aperte)
+                    values (?, 'Evento %s', now() %s, 'l', 'i', 45, 9, true) returning id"""
+                    .formatted(quando.charAt(0) == '+' ? "futuro" : "passato", quando), Long.class, mario.getId());
+            jdbc.update("insert into iscrizione (evento_id, account_id, persone) values (?, ?, 1)", id, lucia.getId());
+        }
+        mvc.perform(delete("/api/me").with(user(String.valueOf(mario.getId())).roles("UTENTE")).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"password\": \"" + PASSWORD + "\"}"))
+                .andExpect(status().isNoContent());
+        assertThat(jdbc.queryForList("select testo from notifica where account_id = ?", String.class, lucia.getId()))
+                .singleElement().asString().contains("Evento futuro").contains("cancellato");
+    }
 }

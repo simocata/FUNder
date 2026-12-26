@@ -35,6 +35,7 @@ class RecensioniTest {
     @Autowired AccountRepository accountRepository;
     @Autowired JdbcTemplate jdbc;
     @Autowired RecensioniService servizio;
+    @Autowired jakarta.persistence.EntityManager em;
 
     private Account account(String username) {
         Account a = accountRepository.saveAndFlush(
@@ -152,8 +153,8 @@ class RecensioniTest {
         Account forse = account("forse.ra");
         Account nonPosso = account("nonposso.ra");
         Account iscritta = account("iscritta.ra");
-        long finito = evento(circolo.getId(), "Festa", "now() - interval '5 hours'");
-        long inCorso = evento(circolo.getId(), "Adesso", "now() - interval '30 minutes'");
+        long finito = evento(circolo.getId(), "Festa", "now() - interval '7 hours'"); // senza fine: dura 6 ore
+        long inCorso = evento(circolo.getId(), "Adesso", "now() - interval '5 hours'");
         ciVa(anna, finito);
         ciVa(anna, inCorso);
         jdbc.update("insert into partecipazione (account_id, evento_id, risposta) values (?, ?, 'FORSE')", forse.getId(), finito);
@@ -166,9 +167,110 @@ class RecensioniTest {
         assertThat(jdbc.queryForObject("select count(*) from notifica where account_id = ?", Long.class, anna.getId())).isEqualTo(1);
         assertThat(jdbc.queryForObject("select testo from notifica where account_id = ?", String.class, anna.getId()))
                 .isEqualTo("«Festa» è finito: lascia una recensione");
-        assertThat(jdbc.queryForObject("select count(*) from notifica where account_id in (?, ?)", Long.class,
-                forse.getId(), iscritta.getId())).isEqualTo(2);
-        assertThat(jdbc.queryForObject("select count(*) from notifica where account_id in (?, ?)", Long.class,
-                nonPosso.getId(), circolo.getId())).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from notifica where account_id = ?", Long.class, iscritta.getId())).isEqualTo(1);
+        // Chi non può lasciare una recensione non riceve l'invito a scriverla
+        assertThat(jdbc.queryForObject("select count(*) from notifica where account_id in (?, ?, ?)", Long.class,
+                forse.getId(), nonPosso.getId(), circolo.getId())).isZero();
+    }
+
+    @Test
+    void chiHaRispostoForseONonHaConfermatoLEmailNonVota() throws Exception {
+        Account circolo = account("circolo.rf");
+        Account forse = account("forse.rf");
+        Account finta = account("finta.rf");
+        jdbc.update("update account set email_verificata = false where id = ?", finta.getId());
+        long id = evento(circolo.getId(), "Ieri", "now() - interval '1 day'");
+        jdbc.update("insert into partecipazione (account_id, evento_id, risposta) values (?, ?, 'FORSE')", forse.getId(), id);
+        ciVa(finta, id);
+        for (Account chi : java.util.List.of(forse, finta)) {
+            mvc.perform(get("/api/eventi/" + id + "/recensioni").with(come(chi))).andExpect(jsonPath("$.possoVotare").value(false));
+            mvc.perform(put("/api/eventi/" + id + "/recensione").with(come(chi)).with(csrf())
+                    .contentType(MediaType.APPLICATION_JSON).content(voto(1, null)))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.codice").value(chi == forse ? "NON_C_ERI" : "EMAIL_NON_VERIFICATA"));
+        }
+        jdbc.update("update account set email_verificata = true where id = ?", finta.getId());
+        mvc.perform(get("/api/eventi/" + id + "/recensioni").with(come(finta))).andExpect(jsonPath("$.possoVotare").value(true));
+    }
+
+    private void recensisce(Account chi, long evento, int stelle, String testo) throws Exception {
+        mvc.perform(put("/api/eventi/" + evento + "/recensione").with(come(chi)).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(voto(stelle, testo))).andExpect(status().isOk());
+    }
+
+    private long avvisiDi(Account... persone) {
+        return java.util.Arrays.stream(persone).mapToLong(p -> jdbc.queryForObject(
+                "select count(*) from notifica where account_id = ?", Long.class, p.getId())).sum();
+    }
+
+    @Test
+    void cancellandoUnEventoFinitoLeRecensioniRestanoSulProfiloSenzaAvvisi() throws Exception {
+        Account circolo = account("circolo.rc");
+        Account anna = account("anna.rc");
+        Account luca = account("luca.rc");
+        long brutto = evento(circolo.getId(), "Serata no", "now() - interval '1 day'");
+        long bello = evento(circolo.getId(), "Serata sì", "now() - interval '2 days'");
+        ciVa(anna, brutto);
+        ciVa(luca, brutto);
+        ciVa(anna, bello);
+        recensisce(anna, brutto, 1, "Non c'era nessuno");
+        recensisce(luca, brutto, 2, null);
+        recensisce(anna, bello, 5, "Bellissimo");
+
+        mvc.perform(delete("/api/eventi/" + brutto).with(come(circolo)).with(csrf())).andExpect(status().isNoContent());
+
+        mvc.perform(get("/api/eventi/" + brutto)).andExpect(status().isNotFound());
+        assertThat(avvisiDi(anna, luca)).isZero(); // niente «è stato cancellato»: c'erano già stati
+        // La media è quella di prima: (1 + 2 + 5) / 3
+        mvc.perform(get("/api/profili/circolo.rc/recensioni"))
+                .andExpect(jsonPath("$.riepilogo.totale").value(3))
+                .andExpect(jsonPath("$.riepilogo.media").value(2.7))
+                .andExpect(jsonPath("$.ultime.length()").value(2))
+                .andExpect(jsonPath("$.ultime[?(@.evento.titolo == 'Serata sì')].evento.id").value((int) bello))
+                .andExpect(jsonPath("$.ultime[?(@.testo == \"Non c'era nessuno\")].evento.titolo").value("Serata no"))
+                .andExpect(jsonPath("$.ultime[?(@.testo == \"Non c'era nessuno\")].evento.id").value((Object) null));
+        // Chi la guarda non la può togliere, nemmeno chi organizzava: solo chi l'ha scritta (o un admin)
+        mvc.perform(get("/api/profili/circolo.rc/recensioni").with(come(circolo)))
+                .andExpect(jsonPath("$.ultime[?(@.daTogliere != null)]").isEmpty());
+        long rimasta = jdbc.queryForObject("select id from recensione_rimasta where account_id = ?", Long.class, anna.getId());
+        mvc.perform(get("/api/profili/circolo.rc/recensioni").with(come(anna)))
+                .andExpect(jsonPath("$.ultime[?(@.daTogliere != null)].daTogliere").value((int) rimasta));
+        String url = "/api/recensioni/" + rimasta;
+        mvc.perform(delete(url).with(csrf())).andExpect(status().isUnauthorized());
+        mvc.perform(delete(url).with(come(circolo)).with(csrf())).andExpect(status().isNotFound());
+        mvc.perform(delete(url).with(come(anna)).with(csrf())).andExpect(status().isNoContent());
+        mvc.perform(get("/api/profili/circolo.rc/recensioni"))
+                .andExpect(jsonPath("$.riepilogo.totale").value(2))
+                .andExpect(jsonPath("$.ultime.length()").value(1));
+        assertThat(avvisiDi(anna)).isZero(); // l'ha tolta da sola
+    }
+
+    @Test
+    void lAdminToglieUnaRecensioneRimastaECancellaUnEventoConLeSueRecensioni() throws Exception {
+        Account circolo = account("circolo.rx");
+        Account anna = account("anna.rx");
+        Account capo = account("admin.rx");
+        jdbc.update("update account set ruolo = 'ADMIN' where id = ?", capo.getId());
+        em.refresh(capo);
+        RequestPostProcessor admin = user(String.valueOf(capo.getId())).roles("ADMIN");
+        long primo = evento(circolo.getId(), "Primo", "now() - interval '1 day'");
+        long secondo = evento(circolo.getId(), "Secondo", "now() - interval '1 day'");
+        ciVa(anna, primo);
+        ciVa(anna, secondo);
+        recensisce(anna, primo, 1, "Una parolaccia");
+        recensisce(anna, secondo, 2, "Mah");
+
+        mvc.perform(delete("/api/eventi/" + primo).with(come(circolo)).with(csrf())).andExpect(status().isNoContent());
+        long rimasta = jdbc.queryForObject("select id from recensione_rimasta where account_id = ?", Long.class, anna.getId());
+        mvc.perform(delete("/api/recensioni/" + rimasta).with(admin).with(csrf())).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/recensioni/" + rimasta).with(admin).with(csrf())).andExpect(status().isNotFound());
+        assertThat(jdbc.queryForObject("select testo from notifica where account_id = ?", String.class, anna.getId()))
+                .isEqualTo("La tua recensione di «Primo» è stata tolta perché non rispettava le regole");
+
+        // L'evento cancellato da un admin se ne va con tutto quello che aveva, senza avvisi
+        mvc.perform(delete("/api/admin/eventi/" + secondo).with(admin).with(csrf())).andExpect(status().isNoContent());
+        em.flush(); // qui la prova è tutta in una transazione: sul sito la cancellazione è già salvata
+        mvc.perform(get("/api/profili/circolo.rx/recensioni")).andExpect(jsonPath("$.riepilogo.totale").value(0));
+        assertThat(avvisiDi(anna)).isEqualTo(1);
     }
 }

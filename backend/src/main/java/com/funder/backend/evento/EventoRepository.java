@@ -26,11 +26,11 @@ public interface EventoRepository extends JpaRepository<Evento, Long>, JpaSpecif
     @EntityGraph(attributePaths = "organizzatore")
     Page<Evento> findByOrganizzatoreIdOrderByInizioDesc(Long organizzatoreId, Pageable pagina);
 
-    /** Gli eventi non ancora finiti di una persona (per il limite di eventi attivi). Senza fine: valgono dall'inizio. */
+    /** Gli eventi non ancora finiti di una persona (per il limite di eventi attivi). */
     @Query("""
             select count(e) from Evento e
             where e.organizzatore.id = :organizzatoreId
-              and ((e.fine is not null and e.fine >= :adesso) or (e.fine is null and e.inizio >= :adesso))
+              and e.termine >= :adesso
             """)
     long contaAttivi(Long organizzatoreId, Instant adesso);
 
@@ -58,7 +58,7 @@ public interface EventoRepository extends JpaRepository<Evento, Long>, JpaSpecif
     @Query("""
             select e from Evento e
             where e.id in :ids and e.visibile = true and e.organizzatore.sospeso = false
-              and coalesce(e.fine, e.inizio) >= :adesso
+              and e.termine >= :adesso
             order by e.inizio, e.id
             """)
     Page<Evento> visibiliInArrivoTra(Collection<Long> ids, Instant adesso, Pageable pagina);
@@ -68,7 +68,7 @@ public interface EventoRepository extends JpaRepository<Evento, Long>, JpaSpecif
     @Query("""
             select e from Evento e
             where e.id in :ids and e.visibile = true and e.organizzatore.sospeso = false
-              and coalesce(e.fine, e.inizio) < :adesso
+              and e.termine < :adesso
             order by e.inizio desc, e.id desc
             """)
     Page<Evento> visibiliPassatiTra(Collection<Long> ids, Instant adesso, Pageable pagina);
@@ -133,7 +133,7 @@ public interface EventoRepository extends JpaRepository<Evento, Long>, JpaSpecif
     @Query("""
             select e from Evento e
             where e.organizzatore.id = :organizzatoreId and e.visibile = true
-              and coalesce(e.fine, e.inizio) < :adesso
+              and e.termine < :adesso
             order by e.inizio desc
             """)
     Page<Evento> passatiDi(Long organizzatoreId, Instant adesso, Pageable pagina);

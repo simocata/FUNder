@@ -48,7 +48,7 @@ class RegistrazioneTest {
 
     @Test
     void registrazioneRiuscita() throws Exception {
-        registra("  Simo@Esempio.IT ", "password123", "Simo.Cata", NATO_NEL_2000, true)
+        registra("  Simo@Esempio.IT ", "tre-parole-a-caso", "Simo.Cata", NATO_NEL_2000, true)
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.email").value("simo@esempio.it"))   // in minuscolo
                 .andExpect(jsonPath("$.username").value("simo.cata"))      // in minuscolo
@@ -57,14 +57,14 @@ class RegistrazioneTest {
                 .andExpect(jsonPath("$.password").doesNotExist());
 
         Account salvato = accountRepository.findByUsername("simo.cata").orElseThrow();
-        assertThat(salvato.getPasswordHash()).startsWith("$2").isNotEqualTo("password123"); // BCrypt
+        assertThat(salvato.getPasswordHash()).startsWith("$2").isNotEqualTo("tre-parole-a-caso"); // BCrypt
     }
 
     @Test
     void usernameGiaPresoAncheConMaiuscole() throws Exception {
-        registra("uno@esempio.it", "password123", "simocata", NATO_NEL_2000, true).andExpect(status().isCreated());
+        registra("uno@esempio.it", "tre-parole-a-caso", "simocata", NATO_NEL_2000, true).andExpect(status().isCreated());
 
-        registra("due@esempio.it", "password123", "SimoCata", NATO_NEL_2000, true)
+        registra("due@esempio.it", "tre-parole-a-caso", "SimoCata", NATO_NEL_2000, true)
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.codice").value("USERNAME_PRESO"))
                 .andExpect(jsonPath("$.campo").value("username"));
@@ -72,9 +72,9 @@ class RegistrazioneTest {
 
     @Test
     void emailGiaRegistrata() throws Exception {
-        registra("uno@esempio.it", "password123", "primo", NATO_NEL_2000, true).andExpect(status().isCreated());
+        registra("uno@esempio.it", "tre-parole-a-caso", "primo", NATO_NEL_2000, true).andExpect(status().isCreated());
 
-        registra("UNO@esempio.it", "password123", "secondo", NATO_NEL_2000, true)
+        registra("UNO@esempio.it", "tre-parole-a-caso", "secondo", NATO_NEL_2000, true)
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.codice").value("EMAIL_GIA_REGISTRATA"));
     }
@@ -82,7 +82,7 @@ class RegistrazioneTest {
     @Test
     void menoDi14Anni() throws Exception {
         String tredicenne = LocalDate.now().minusYears(13).toString();
-        registra("giovane@esempio.it", "password123", "giovane", tredicenne, true)
+        registra("giovane@esempio.it", "tre-parole-a-caso", "giovane", tredicenne, true)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.codice").value("ETA_MINIMA"))
                 .andExpect(jsonPath("$.campo").value("dataNascita"));
@@ -90,13 +90,27 @@ class RegistrazioneTest {
 
     @Test
     void usernameRiservatoOFormatoSbagliato() throws Exception {
-        registra("a@esempio.it", "password123", "admin", NATO_NEL_2000, true)
+        registra("a@esempio.it", "tre-parole-a-caso", "admin", NATO_NEL_2000, true)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.codice").value("USERNAME_RISERVATO"));
 
-        registra("b@esempio.it", "password123", "simo cata!", NATO_NEL_2000, true)
+        registra("b@esempio.it", "tre-parole-a-caso", "simo cata!", NATO_NEL_2000, true)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.codice").value("USERNAME_NON_VALIDO"));
+    }
+
+    @Test
+    void lePasswordFaciliNonSiAccettano() throws Exception {
+        for (String facile : java.util.List.of("password", "Password123!", "p4ssw0rd", "12345678", "19900131", "aaaaaaaa",
+                "Juventus1897", "qwertyuiop", "nome.utente", "nome.utente99", "la.mia.email")) {
+            registra("la.mia.email@esempio.it", facile, "nome.utente", NATO_NEL_2000, true)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.codice").value("PASSWORD_TROPPO_FACILE"))
+                    .andExpect(jsonPath("$.campo").value("password"));
+        }
+        // Contenere una parola comune va bene, se c'è altro
+        registra("la.mia.email@esempio.it", "napoli-e-il-mare", "nome.utente", NATO_NEL_2000, true)
+                .andExpect(status().isCreated());
     }
 
     @Test
@@ -106,7 +120,7 @@ class RegistrazioneTest {
                 .andExpect(jsonPath("$.codice").value("DATI_NON_VALIDI"))
                 .andExpect(jsonPath("$.campo").value("password"));
 
-        registra("d@esempio.it", "password123", "termini", NATO_NEL_2000, false)
+        registra("d@esempio.it", "tre-parole-a-caso", "termini", NATO_NEL_2000, false)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.campo").value("accettoTermini"));
     }
@@ -119,8 +133,8 @@ class RegistrazioneTest {
                 .andExpect(jsonPath("$.codice").value("PASSWORD_TROPPO_LUNGA"))
                 .andExpect(jsonPath("$.campo").value("password"));
 
-        // 72 byte esatti (18 emoji) sono ancora ammessi
-        registra("emoji@esempio.it", "😀".repeat(18), "emoji", NATO_NEL_2000, true)
+        // 72 byte esatti (17 emoji e 4 lettere) sono ancora ammessi
+        registra("emoji@esempio.it", "😀".repeat(17) + "xkwz", "emoji", NATO_NEL_2000, true)
                 .andExpect(status().isCreated());
     }
 
@@ -133,7 +147,7 @@ class RegistrazioneTest {
 
     @Test
     void controlloUsernameDisponibile() throws Exception {
-        registra("e@esempio.it", "password123", "preso", NATO_NEL_2000, true).andExpect(status().isCreated());
+        registra("e@esempio.it", "tre-parole-a-caso", "preso", NATO_NEL_2000, true).andExpect(status().isCreated());
 
         mvc.perform(get("/api/auth/username-disponibile").param("username", "libero"))
                 .andExpect(jsonPath("$.disponibile").value(true));

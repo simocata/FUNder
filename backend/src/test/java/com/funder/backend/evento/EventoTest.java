@@ -131,6 +131,18 @@ class EventoTest {
     }
 
     /** Gli id delle foto di un evento (per dire "tienile" in modifica). */
+    /** Una libreria vecchia ci metteva un tempo enorme a leggere un numero fatto di moltissime cifre (CVE-2026-89407). */
+    @Test
+    void unPrezzoLunghissimoSiRifiutaSubito() throws Exception {
+        Account chi = nuovoAccount("prezzo.lungo", true);
+        for (int cifre : new int[] {19_000, 200_000}) {
+            Map<String, Object> corpo = evento("Prezzo lungo");
+            corpo.put("prezzo", "1".repeat(cifre) + "x");
+            org.junit.jupiter.api.Assertions.assertTimeout(java.time.Duration.ofSeconds(1),
+                    () -> pubblica(chi, corpo).andExpect(status().isBadRequest()));
+        }
+    }
+
     private Long[] fotoDi(long id) throws Exception {
         String testo = mvc.perform(get("/api/eventi/" + id)).andReturn().getResponse().getContentAsString();
         return json.readTree(testo).get("foto").findValues("id").stream().map(JsonNode::asLong).toArray(Long[]::new);
@@ -366,6 +378,65 @@ class EventoTest {
         Map<String, Object> nuovo = evento("Prima", Instant.now().minus(1, ChronoUnit.DAYS), musica);
         mvc.perform(multipartEvento(HttpMethod.PUT, "/api/eventi/" + id, nuovo, 1, fotoDi(id)).with(user(String.valueOf(mario.getId())).roles("UTENTE")).with(csrf()))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.codice").value("DATA_NEL_PASSATO"));
+    }
+
+    private ResultActions modifica(long id, Map<String, Object> corpo) throws Exception {
+        return mvc.perform(multipartEvento(HttpMethod.PUT, "/api/eventi/" + id, corpo, 0, fotoDi(id))
+                .with(user(String.valueOf(mario.getId())).roles("UTENTE")).with(csrf()));
+    }
+
+    @Test
+    void modificandoUnEventoConIscrittiNessunoSparisceInSilenzio() throws Exception {
+        Map<String, Object> corpo = evento("Con iscritti", tra(5), musica);
+        corpo.put("iscrizione", true);
+        corpo.put("postiMassimi", 5);
+        long id = pubblicaOk(mario, corpo);
+        jdbc.update("insert into iscrizione (account_id, evento_id, persone) values (?, ?, 4)", lucia.getId(), id);
+        jdbc.update("update evento set promemoria_inviato_il = now() where id = ?", id);
+
+        corpo.put("postiMassimi", 1);
+        modifica(id, corpo).andExpect(status().isBadRequest()).andExpect(jsonPath("$.codice").value("POSTI_TROPPO_POCHI"))
+                .andExpect(jsonPath("$.campo").value("postiMassimi"));
+        corpo.put("postiMassimi", 4);
+        corpo.put("inizio", tra(9).toString());
+        modifica(id, corpo).andExpect(status().isOk());
+        // Spostato: il promemoria del giorno prima dovrà ripartire
+        assertThat(jdbc.queryForObject("select promemoria_inviato_il is null from evento where id = ?", Boolean.class, id)).isTrue();
+
+        corpo.put("iscrizione", false);
+        modifica(id, corpo).andExpect(status().isConflict()).andExpect(jsonPath("$.codice").value("CI_SONO_ISCRITTI"));
+        corpo.put("togliIscritti", true);
+        modifica(id, corpo).andExpect(status().isOk()).andExpect(jsonPath("$.iscrizioniAperte").value(false));
+        mvc.perform(get("/api/eventi/" + id + "/chi-ci-va")).andExpect(jsonPath("$.totale").value(0));
+    }
+
+    /** Da 12,50 a 99 euro dopo le iscrizioni: chi si è già iscritto deve saperlo. */
+    @Test
+    void seCambiaIlPrezzoChiSiEIscrittoRiceveUnAvviso() throws Exception {
+        Map<String, Object> corpo = evento("Cena", tra(5), musica);
+        corpo.put("iscrizione", true);
+        corpo.put("prezzo", 12.5);
+        long id = pubblicaOk(mario, corpo);
+        jdbc.update("insert into iscrizione (account_id, evento_id) values (?, ?)", lucia.getId(), id);
+
+        corpo.put("prezzo", "12.50"); // scritto in un altro modo, ma è lo stesso
+        corpo.put("titolo", "Cena in piazza");
+        modifica(id, corpo).andExpect(status().isOk());
+        assertThat(avvisiDi(lucia)).isEmpty();
+
+        corpo.put("prezzo", 99);
+        modifica(id, corpo).andExpect(status().isOk());
+        corpo.put("prezzo", 0);
+        modifica(id, corpo).andExpect(status().isOk());
+        assertThat(avvisiDi(lucia)).containsExactly(
+                "«Cena in piazza» è cambiato: ora costa 99,00 € (prima 12,50 €)",
+                "«Cena in piazza» è cambiato: ora è gratis (prima 99,00 €)");
+    }
+
+    /** I testi degli avvisi, dal primo all'ultimo (lo spazio prima di € è di quelli che non vanno a capo). */
+    private List<String> avvisiDi(Account a) {
+        return jdbc.queryForList("select replace(testo, chr(160), ' ') from notifica where account_id = ? order by id",
+                String.class, a.getId());
     }
 
     @Test

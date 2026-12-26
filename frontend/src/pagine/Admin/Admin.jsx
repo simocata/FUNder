@@ -3,9 +3,10 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { Link } from 'react-router'
 import * as api from '../../api/admin.js'
 import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
+import ErroreCaricamento from '../../componenti/ErroreCaricamento/ErroreCaricamento.jsx'
 import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
 import NonTrovata from '../NonTrovata/NonTrovata.jsx'
-import { formattaDataOra } from '../../utilita/date.js'
+import { eventoFinito, formattaDataOra } from '../../utilita/date.js'
 import Messaggi from './Messaggi.jsx'
 import Panoramica from './Panoramica.jsx'
 import Segnalazioni from './Segnalazioni.jsx'
@@ -94,11 +95,12 @@ function Eventi() {
   const queryClient = useQueryClient()
   const [pagina, setPagina] = useState(0)
   const [errore, setErrore] = useState(null)
-  const { data, isPending } = useQuery({
+  const richiesta = useQuery({
     queryKey: ['admin', 'eventi', pagina],
     queryFn: () => api.eventi(pagina),
     placeholderData: keepPreviousData,
   })
+  const { data, isPending } = richiesta
   const dopo = {
     onSuccess: () => {
       setErrore(null)
@@ -114,6 +116,7 @@ function Eventi() {
     <section aria-label="Eventi">
       <Errore errore={errore} />
       {isPending && <p>Carico…</p>}
+      {!data && richiesta.isError && <ErroreCaricamento query={richiesta} cosa="gli eventi" />}
       {data && data.contenuto.length === 0 && <p>Nessun evento.</p>}
       <ul className={styles.righe}>
         {data?.contenuto.map((e) => (
@@ -138,7 +141,9 @@ function Eventi() {
               variante="secondario"
               disabled={cancella.isPending}
               onClick={() => {
-                if (window.confirm(`Cancellare per sempre «${e.titolo}»? Non si può annullare.`)) cancella.mutate(e.id)
+                // Chi organizza le recensioni non le può far sparire, un admin sì: meglio dirlo prima
+                const recensioni = eventoFinito(e) ? ' Spariscono anche le sue recensioni.' : ''
+                if (window.confirm(`Cancellare per sempre «${e.titolo}»? Non si può annullare.${recensioni}`)) cancella.mutate(e.id)
               }}
             >
               Cancella
@@ -157,11 +162,12 @@ function Utenti() {
   const [testo, setTesto] = useState('')
   const [ricerca, setRicerca] = useState('')
   const [errore, setErrore] = useState(null)
-  const { data, isPending } = useQuery({
+  const richiesta = useQuery({
     queryKey: ['admin', 'utenti', ricerca, pagina],
     queryFn: () => api.utenti(ricerca, pagina),
     placeholderData: keepPreviousData,
   })
+  const { data, isPending } = richiesta
   const verifica = useMutation({
     mutationFn: ({ id, verificato }) => api.verifica(id, verificato),
     onSuccess: () => {
@@ -205,6 +211,7 @@ function Utenti() {
       </form>
       <Errore errore={errore} />
       {isPending && <p>Carico…</p>}
+      {!data && richiesta.isError && <ErroreCaricamento query={richiesta} cosa="gli utenti" />}
       {data && data.contenuto.length === 0 && <p>Nessun utente trovato.</p>}
       <ul className={styles.righe}>
         {data?.contenuto.map((u) => (
@@ -248,7 +255,8 @@ function Categorie() {
   const queryClient = useQueryClient()
   const [nome, setNome] = useState('')
   const [errore, setErrore] = useState(null)
-  const { data, isPending } = useQuery({ queryKey: ['admin', 'categorie'], queryFn: api.categorie })
+  const richiesta = useQuery({ queryKey: ['admin', 'categorie'], queryFn: api.categorie })
+  const { data, isPending } = richiesta
   const dopo = {
     onSuccess: () => {
       setErrore(null)
@@ -283,6 +291,7 @@ function Categorie() {
       </form>
       <Errore errore={errore} />
       {isPending && <p>Carico…</p>}
+      {!data && richiesta.isError && <ErroreCaricamento query={richiesta} cosa="le categorie" />}
       <ul className={styles.righe}>
         {data?.map((c) => (
           <li key={c.id} className={styles.riga}>

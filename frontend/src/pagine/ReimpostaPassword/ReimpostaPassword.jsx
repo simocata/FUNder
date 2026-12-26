@@ -65,7 +65,7 @@ export default function ReimpostaPassword() {
             tipo="password"
             valore={password}
             onChange={setPassword}
-            aiuto="Almeno 8 caratteri."
+            aiuto="Almeno 8 caratteri, non troppo facile da indovinare."
             autoComplete="new-password"
             minLength={8}
             required

@@ -8,11 +8,15 @@ import SceltaAvatar from '../../componenti/Avatar/SceltaAvatar.jsx'
 import Campo from '../../componenti/Campo/Campo.jsx'
 import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
 import styles from '../../componenti/Modulo/Modulo.module.css'
+import { cancellaBozza } from '../../utilita/bozze.js'
 import { mostraMessaggio } from '../../utilita/messaggi.js'
+import { riduciFoto } from '../../utilita/riduciFoto.js'
 import { useTitolo } from '../../utilita/useTitolo.js'
+import Accesso from './Accesso.jsx'
 import stili from './Impostazioni.module.css'
 
 const MAX_BYTE_FOTO = 2 * 1024 * 1024
+const LATO_FOTO = 800 // si vede sempre piccola: il server la tiene larga 400 px
 
 // Le impostazioni: foto, profilo pubblico, eliminazione dell'account.
 export default function Impostazioni() {
@@ -81,17 +85,7 @@ function ImpostazioniDi({ utente }) {
   async function scegliFoto(evento) {
     const file = evento.target.files[0]
     evento.target.value = ''
-    if (!file) return
-    setErroreFoto(null)
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-      setErroreFoto('Puoi usare solo foto JPEG, PNG o WebP.')
-      return
-    }
-    if (file.size > MAX_BYTE_FOTO) {
-      setErroreFoto('La foto profilo può pesare al massimo 2 MB.')
-      return
-    }
-    await caricaFoto(file)
+    if (file) await caricaFoto(file)
   }
 
   // Vale per una foto scelta dal computer, per un omino e per le iniziali
@@ -99,7 +93,7 @@ function ImpostazioniDi({ utente }) {
     setErroreFoto(null)
     setFotoInCorso(true)
     try {
-      const aggiornato = await api.cambiaFoto(file)
+      const aggiornato = await api.cambiaFoto(await riduciFoto(file, LATO_FOTO, MAX_BYTE_FOTO))
       impostaUtente(aggiornato)
       profiloCambiato()
       return aggiornato.foto
@@ -130,6 +124,7 @@ function ImpostazioniDi({ utente }) {
     setEliminando(true)
     try {
       await api.eliminaAccount(utente.haPassword ? { password } : { conferma: password })
+      cancellaBozza(utente.id)
       // Si riparte da zero con la home: niente dati rimasti in memoria
       window.location.replace('/')
     } catch (e) {
@@ -163,7 +158,7 @@ function ImpostazioniDi({ utente }) {
             Togli la foto
           </Pulsante>
         )}
-        <p>Massimo 2 MB. JPEG, PNG o WebP.</p>
+        <p>JPEG, PNG o WebP. Se è grande la rimpiccioliamo noi.</p>
         <SceltaAvatar nome={utente.nome || utente.username} foto={utente.foto} occupato={fotoInCorso} onScelta={caricaFoto} />
         {fotoInCorso && <p role="status">Carico…</p>}
         {erroreFoto && (
@@ -215,6 +210,7 @@ function ImpostazioniDi({ utente }) {
 
       <Copertina utente={utente} onCambiata={profiloCambiato} />
       <Avvisi utente={utente} />
+      <Accesso utente={utente} />
 
       <section aria-labelledby="titolo-elimina">
         <h2 id="titolo-elimina">Elimina l’account</h2>
@@ -249,6 +245,7 @@ function ImpostazioniDi({ utente }) {
 }
 
 const MAX_BYTE_COPERTINA = 5 * 1024 * 1024
+const LATO_COPERTINA = 2048
 
 // La foto larga in cima al profilo pubblico
 function Copertina({ utente, onCambiata }) {
@@ -272,10 +269,7 @@ function Copertina({ utente, onCambiata }) {
   function scegli(evento) {
     const file = evento.target.files[0]
     evento.target.value = ''
-    if (!file) return
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) return setErrore('Puoi usare solo foto JPEG, PNG o WebP.')
-    if (file.size > MAX_BYTE_COPERTINA) return setErrore('La copertina può pesare al massimo 5 MB.')
-    esegui(() => api.cambiaCopertina(file))
+    if (file) esegui(async () => api.cambiaCopertina(await riduciFoto(file, LATO_COPERTINA, MAX_BYTE_COPERTINA)))
   }
 
   return (
@@ -304,7 +298,7 @@ function Copertina({ utente, onCambiata }) {
 
 const SCELTE = [
   ['nuoviEventi', 'avvisiNuoviEventi', 'Nuovi eventi dei profili con la campanella', 'Un’email quando pubblica un evento un profilo di cui hai attivato gli avvisi (🔔 sul suo profilo).'],
-  ['promemoria', 'avvisiPromemoria', 'Promemoria il giorno prima', 'Per gli eventi a cui hai messo il cuore o detto «Ci vado».'],
+  ['promemoria', 'avvisiPromemoria', 'Promemoria il giorno prima', 'Per gli eventi a cui sei iscritto, hai messo il cuore o detto «Ci vado».'],
   ['riepilogo', 'avvisiRiepilogo', 'Il weekend in arrivo', 'Ogni giovedì, i 5 eventi più amati del fine settimana.'],
 ]
 

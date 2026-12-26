@@ -5,6 +5,7 @@ import com.funder.backend.account.AccountRepository;
 import com.funder.backend.account.Ruolo;
 import com.funder.backend.admin.dto.CategoriaAdminResponse;
 import com.funder.backend.admin.dto.UtenteAdminResponse;
+import com.funder.backend.avvisi.AvvisiService;
 import com.funder.backend.categoria.Categoria;
 import com.funder.backend.categoria.CategoriaRepository;
 import com.funder.backend.comune.ErroreApplicazione;
@@ -32,6 +33,7 @@ public class AdminService {
     private final AccountRepository accountRepository;
     private final CategoriaRepository categoriaRepository;
     private final GestoreSessione gestoreSessione;
+    private final AvvisiService avvisi;
 
     // ── Utenti ──
 
@@ -46,13 +48,19 @@ public class AdminService {
         return Pagina.da(risultato, UtenteAdminResponse::da);
     }
 
-    /** Sospende o riattiva un account. Non si sospende se stessi né un altro admin. Sospendere chiude le sessioni. */
+    /**
+     * Sospende o riattiva un account. Non si sospende se stessi né un altro admin. Sospendere chiude le sessioni.
+     * I suoi eventi spariscono (o tornano): chi ci voleva andare riceve un avviso.
+     */
     @Transactional
     public UtenteAdminResponse sospendi(long adminId, long accountId, boolean sospeso) {
         Account account = accountRepository.findById(accountId)
                 .orElseThrow(() -> ErroreApplicazione.nonTrovato("UTENTE_NON_TROVATO", "Questo utente non esiste"));
         if (sospeso && (account.getId().equals(adminId) || account.getRuolo() == Ruolo.ADMIN)) {
             throw ErroreApplicazione.vietato("SOSPENSIONE_NON_CONSENTITA", "Non puoi sospendere un amministratore");
+        }
+        if (account.isSospeso() != sospeso) { // premere due volte non manda due avvisi
+            avvisi.organizzatoreSospeso(accountId, sospeso);
         }
         account.setSospeso(sospeso);
         if (sospeso) {

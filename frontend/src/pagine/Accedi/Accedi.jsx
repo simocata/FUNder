@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
 import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
 import Campo from '../../componenti/Campo/Campo.jsx'
 import PulsanteGoogle from '../../componenti/PulsanteGoogle/PulsanteGoogle.jsx'
 import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
 import styles from '../../componenti/Modulo/Modulo.module.css'
+import { useRitorno } from '../../utilita/useRitorno.js'
 import { useTitolo } from '../../utilita/useTitolo.js'
 
 export default function Accedi() {
@@ -14,14 +15,15 @@ export default function Accedi() {
   const aggiungi = parametri.get('aggiungi') === '1' && Boolean(utente)
   useTitolo(aggiungi ? 'Aggiungi un account' : 'Accedi')
   const navigate = useNavigate()
-  const posizione = useLocation()
+  const ritorno = useRitorno()
+  const dopo = ritorno?.da ?? '/'
   const [identificativo, setIdentificativo] = useState('')
   const [password, setPassword] = useState('')
   const [errore, setErrore] = useState(null)
   const [invioInCorso, setInvioInCorso] = useState(false)
 
   // Chi è già dentro non ha bisogno di questa pagina (tranne per aggiungere un account)
-  if (utente && !aggiungi) return <Navigate to="/" replace />
+  if (utente && !aggiungi) return <Navigate to={dopo} replace />
 
   async function invia(evento) {
     evento.preventDefault()
@@ -31,7 +33,7 @@ export default function Accedi() {
       await accedi(identificativo, password, { aggiungi })
       // Con un account in più il sito riparte da zero, così non resta niente dell'account di prima
       if (aggiungi) window.location.assign('/')
-      else navigate(posizione.state?.da ?? '/', { replace: true })
+      else navigate(dopo, { replace: true })
     } catch (e) {
       setErrore(e.message)
       setInvioInCorso(false)
@@ -72,9 +74,9 @@ export default function Accedi() {
           {invioInCorso ? 'Accesso in corso…' : 'Accedi'}
         </Pulsante>
       </form>
-      <PulsanteGoogle dopo={aggiungi ? '/' : (posizione.state?.da ?? '/')} aggiungi={aggiungi} />
+      <PulsanteGoogle dopo={aggiungi ? '/' : dopo} aggiungi={aggiungi} />
       <p className={styles.link}>
-        <Link to="/password-dimenticata">Password dimenticata?</Link>
+        <Link to="/password-dimenticata" state={ritorno}>Password dimenticata?</Link>
       </p>
       {aggiungi ? (
         <p className={styles.link}>
@@ -84,7 +86,7 @@ export default function Accedi() {
         </p>
       ) : (
         <p className={styles.link}>
-          Non hai un account? <Link to="/registrati">Registrati</Link>
+          Non hai un account? <Link to="/registrati" state={ritorno}>Registrati</Link>
         </p>
       )}
     </main>

@@ -12,6 +12,7 @@ import com.funder.backend.iscrizione.IscrizioneService;
 import com.funder.backend.avvisi.AvvisiService;
 import com.funder.backend.foto.FotoService;
 import com.funder.backend.evento.dto.EventoResponse;
+import com.funder.backend.recensioni.RecensioniService;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -19,6 +20,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZonedDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -60,6 +62,7 @@ public class EventoService {
     private final EventoRicercaVicina ricercaVicina;
     private final IscrizioneService iscrizioneService;
     private final AvvisiService avvisi;
+    private final RecensioniService recensioni;
 
     /** L'elenco pubblico con i filtri: visibili e non ancora finiti, i più vicini nel tempo prima. */
     @Transactional(readOnly = true)
@@ -214,29 +217,38 @@ public class EventoService {
     public EventoResponse modifica(long id, long accountId, EventoRequest richiesta, List<Long> fotoDaTenere,
                                    List<MultipartFile> nuoveFoto) {
         Evento evento = trovaDelProprietario(id, accountId);
+        Instant adesso = orologio.instant();
+        boolean finito = finito(evento, adesso);
+        boolean inizioCambiato = !stessoMinuto(richiesta.inizio(), evento.getInizio());
+        boolean spostato = inizioCambiato || !stessoMinuto(richiesta.fine(), evento.getFine());
+        // Iscritti e recensioni sono di quella volta: spostandolo diventerebbero di un evento nuovo
+        if (finito && spostato) {
+            throw ErroreApplicazione.conflitto("EVENTO_FINITO",
+                    "L'evento è finito: la data non si cambia più. Per rifarlo usa «Duplica»", inizioCambiato ? "inizio" : "fine");
+        }
         // Un evento già iniziato si può correggere, ma la data d'inizio non si può spostare nel passato
-        if (richiesta.inizio().isBefore(orologio.instant()) && !richiesta.inizio().equals(evento.getInizio())) {
+        if (inizioCambiato && richiesta.inizio().isBefore(adesso)) {
             throw ErroreApplicazione.datiNonValidi("DATA_NEL_PASSATO", "La data non può essere nel passato", "inizio");
         }
         controllaDate(richiesta);
         controllaLink(richiesta.linkEsterno());
-        // Spostando nel futuro un evento già finito si supererebbe il limite degli eventi in programma
-        Instant adesso = orologio.instant();
-        if (finito(evento.getInizio(), evento.getFine(), adesso) && !finito(richiesta.inizio(), richiesta.fine(), adesso)) {
-            controllaLimiteEventi(accountId, adesso);
-        }
         Set<Long> daTenere = new LinkedHashSet<>(fotoDaTenere);
         Set<Long> presenti = evento.getFoto().stream().map(Foto::getId).collect(Collectors.toSet());
         if (!presenti.containsAll(daTenere)) {
             throw ErroreApplicazione.datiNonValidi("FOTO_NON_VALIDA", "Una delle foto da tenere non fa parte dell'evento", "foto");
         }
         controllaNumeroFoto(daTenere.size(), nuoveFoto.size());
-        String cambiamento = cambiamento(evento, richiesta);
+        if (richiesta.iscrizione()) {
+            iscrizioneService.controllaNuoviPosti(id, richiesta.postiMassimi());
+        } else if (evento.isIscrizioniAperte()) {
+            iscrizioneService.chiudi(id, richiesta.togliIscritti());
+        }
+        String cambiamento = finito ? null : cambiamento(evento, richiesta); // a evento finito non interessa più a nessuno
         applica(evento, richiesta);
         // Più posti: chi era in lista d'attesa e ora ci sta viene iscritto (e avvisato)
         if (evento.isIscrizioniAperte()) {
             eventoRepository.flush();
-            iscrizioneService.promuovi(evento.getId(), evento.getPostiMassimi());
+            iscrizioneService.promuovi(evento.getId());
         }
         // Le foto non tenute si tolgono (i file solo dopo il commit); le nuove si aggiungono in coda
         List<String> daCancellare = new ArrayList<>();
@@ -251,6 +263,10 @@ public class EventoService {
         fotoService.cancellaDopoCommit(daCancellare);
         aggiungiFoto(evento, fotoService.salva(nuoveFoto));
         evento.setModificatoIl(orologio.instant());
+        if (spostato) {
+            eventoRepository.flush();
+            avvisi.dataSpostata(evento.getId());
+        }
         if (cambiamento != null) {
             eventoRepository.flush();
             avvisi.eventoCambiato(evento.getId(), cambiamento);
@@ -260,10 +276,14 @@ public class EventoService {
 
     @Transactional
     public void cancella(long id, long accountId) {
-        elimina(trovaDelProprietario(id, accountId));
+        Evento evento = trovaDelProprietario(id, accountId);
+        if (finito(evento, orologio.instant())) {
+            recensioni.conserva(id);
+        }
+        elimina(evento);
     }
 
-    /** L'admin cancella qualsiasi evento. */
+    /** L'admin cancella qualsiasi evento, e con lui le sue recensioni. */
     @Transactional
     public void cancellaComeAdmin(long id) {
         elimina(trova(id));
@@ -359,6 +379,14 @@ public class EventoService {
         trovaDelProprietario(id, accountId);
     }
 
+    /** 404 se l'evento non c'è. */
+    @Transactional(readOnly = true)
+    public void controllaEsiste(long id) {
+        if (!eventoRepository.existsById(id)) {
+            throw nonTrovato();
+        }
+    }
+
     /** Una visita in più alla pagina dell'evento. Chi lo organizza non si conta. */
     @Transactional
     public void visita(long id, Long chiGuarda) {
@@ -367,23 +395,36 @@ public class EventoService {
         }
     }
 
-    /** Cosa cambia per chi ci va (data, ora o luogo); null se niente di importante. */
+    /** Cosa cambia per chi ci va (data, ora, luogo o prezzo); null se niente di importante. */
     private static String cambiamento(Evento evento, EventoRequest richiesta) {
         List<String> cose = new ArrayList<>();
-        if (!richiesta.inizio().equals(evento.getInizio())) {
+        if (!stessoMinuto(richiesta.inizio(), evento.getInizio())) {
             cose.add("ora " + AVVISO_QUANDO.format(richiesta.inizio()));
         }
         if (!richiesta.luogo().equals(evento.getLuogo()) || !richiesta.indirizzo().equals(evento.getIndirizzo())) {
             cose.add("ora è a " + richiesta.luogo() + " (" + richiesta.indirizzo() + ")");
         }
+        if (richiesta.prezzo().compareTo(evento.getPrezzo()) != 0) { // 10 e 10.00 sono lo stesso prezzo
+            boolean gratis = richiesta.prezzo().signum() == 0;
+            boolean eraGratis = evento.getPrezzo().signum() == 0;
+            cose.add((gratis ? "ora è gratis" : "ora costa " + euro(richiesta.prezzo()))
+                    + (eraGratis ? " (prima era gratis)" : " (prima " + euro(evento.getPrezzo()) + ")"));
+        }
         return cose.isEmpty() ? null : String.join(", ", cose);
+    }
+
+    /** 12.5 → "12,50 €" */
+    private static String euro(BigDecimal prezzo) {
+        return java.text.NumberFormat.getCurrencyInstance(java.util.Locale.ITALY).format(prezzo);
     }
 
     private static final java.time.format.DateTimeFormatter AVVISO_QUANDO = java.time.format.DateTimeFormatter
             .ofPattern("EEEE d MMMM 'alle' HH:mm", java.util.Locale.ITALIAN).withZone(FUSO);
 
     private void elimina(Evento evento) {
-        avvisi.eventoCancellato(evento.getId()); // prima: dopo non si saprebbe più chi era interessato
+        if (!finito(evento, orologio.instant())) { // "è stato cancellato", per una cosa già passata, confonde e basta
+            avvisi.eventoCancellato(evento.getId()); // prima: dopo non si saprebbe più chi era interessato
+        }
         List<String> file = evento.getFoto().stream()
                 .flatMap(f -> java.util.stream.Stream.of(f.getPercorso(), f.getPercorsoMiniatura())).toList();
         eventoRepository.delete(evento);
@@ -438,10 +479,6 @@ public class EventoService {
         return ErroreApplicazione.nonTrovato("EVENTO_NON_TROVATO", "Questo evento non esiste");
     }
 
-    private void controllaLimiteEventi(long accountId, Instant adesso) {
-        controllaLimiteEventi(accountId, adesso, 1);
-    }
-
     private void controllaLimiteEventi(long accountId, Instant adesso, int nuovi) {
         if (eventoRepository.contaAttivi(accountId, adesso) + nuovi > MAX_EVENTI_ATTIVI) {
             throw ErroreApplicazione.conflitto("TROPPI_EVENTI",
@@ -449,9 +486,14 @@ public class EventoService {
         }
     }
 
-    private static boolean finito(Instant inizio, Instant fine, Instant adesso) {
-        Instant termine = fine != null ? fine : inizio.plus(EventoRicerca.DURATA_PRESUNTA);
-        return termine.isBefore(adesso);
+    private static boolean finito(Evento evento, Instant adesso) {
+        return evento.getTermine().isBefore(adesso);
+    }
+
+    /** Il sito manda ore e minuti: i secondi, se ci sono, non contano come un cambiamento. */
+    private static boolean stessoMinuto(Instant uno, Instant altro) {
+        return uno == null || altro == null ? uno == altro
+                : uno.truncatedTo(ChronoUnit.MINUTES).equals(altro.truncatedTo(ChronoUnit.MINUTES));
     }
 
     /** Date fuori da ogni logica (anno 1 milione...) manderebbero in errore il database. */

@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router'
 import * as api from '../../api/profili.js'
+import ErroreCaricamento from '../../componenti/ErroreCaricamento/ErroreCaricamento.jsx'
 import { ErroreApi } from '../../api/client.js'
 import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
 import Avatar from '../../componenti/Avatar/Avatar.jsx'
@@ -254,12 +255,13 @@ function ProfiloDi({ username }) {
 
 // Chi segue questo profilo, o chi segue lui
 function ElencoProfili({ username, tipo, onScelto }) {
-  const { data, isPending, isError } = useQuery({
+  const richiesta = useQuery({
     queryKey: ['profilo', username, tipo],
     queryFn: () => (tipo === 'seguiti' ? api.seguiti(username) : api.seguaci(username)),
   })
+  const { data, isPending } = richiesta
   if (isPending) return <p role="status">Carico…</p>
-  if (isError) return <p role="alert">Non riesco a caricare l’elenco. Riprova tra poco.</p>
+  if (!data) return <ErroreCaricamento query={richiesta} cosa="l’elenco" />
   if (data.length === 0) return <p className={styles.tenue}>{tipo === 'seguiti' ? 'Non segue ancora nessuno.' : 'Ancora nessun seguace.'}</p>
   return (
     <ul className={styles.elencoProfili}>

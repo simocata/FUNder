@@ -3,6 +3,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { Link } from 'react-router'
 import * as api from '../../api/dashboard.js'
 import { cancellaEvento } from '../../api/eventi.js'
+import ErroreCaricamento from '../../componenti/ErroreCaricamento/ErroreCaricamento.jsx'
 import Grafico from '../Admin/Grafico.jsx'
 import Variazione from '../Admin/Variazione.jsx'
 import pannello from '../Admin/Panoramica.module.css'
@@ -29,21 +30,22 @@ export default function IMieiEventi() {
   const [giorni, setGiorni] = useState(30)
   const [misura, setMisura] = useState('visite')
   const [filtro, setFiltro] = useState('programma')
-  const { data, isPending, isError } = useQuery({
+  const richiesta = useQuery({
     queryKey: ['dashboard', giorni],
     queryFn: () => api.dashboard(giorni),
     placeholderData: keepPreviousData,
   })
+  const { data, isPending, isError } = richiesta
   const cancella = useMutation({
     mutationFn: cancellaEvento,
     onSuccess: () => queryClient.invalidateQueries(),
   })
 
   if (isPending) return <main className={styles.pagina}>Carico i tuoi eventi…</main>
-  if (isError) {
+  if (isError && !data) {
     return (
       <main className={styles.pagina}>
-        <p role="alert">Non riesco a caricare i tuoi eventi.</p>
+        <ErroreCaricamento query={richiesta} cosa="i tuoi eventi" />
       </main>
     )
   }
@@ -53,7 +55,8 @@ export default function IMieiEventi() {
   const visibili = data.eventi.filter((e) => filtro === 'tutti' || (filtro === 'finiti') === e.finito)
 
   function conferma(evento) {
-    if (window.confirm(`Cancellare «${evento.titolo}»? Non si può annullare.`)) cancella.mutate(evento.id)
+    const recensioni = evento.finito ? ' Le recensioni, se ce ne sono, restano sul tuo profilo.' : ''
+    if (window.confirm(`Cancellare «${evento.titolo}»? Non si può annullare.${recensioni}`)) cancella.mutate(evento.id)
   }
 
   return (

@@ -202,6 +202,27 @@
   cursor: default;
 }
 
+.avviso {
+  margin: 14px 0 0;
+  padding: 10px 14px;
+  border: 1px solid #f0803c;
+  border-radius: var(--raggio);
+  background: rgba(240, 128, 60, 0.12);
+  font-size: 0.92rem;
+}
+
+:root[data-tema='chiaro'] .avviso {
+  border-color: #a8470f;
+}
+
+.daConfermare {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: var(--raggio);
+  background: var(--successo-sfondo);
+  color: var(--successo);
+}
+
 .errore {
   margin: 0;
   color: var(--accento);

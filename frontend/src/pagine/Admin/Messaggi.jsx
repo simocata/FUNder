@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import * as api from '../../api/admin.js'
+import ErroreCaricamento from '../../componenti/ErroreCaricamento/ErroreCaricamento.jsx'
 import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
 import { formattaDataOra } from '../../utilita/date.js'
 import styles from './Admin.module.css'
@@ -8,11 +9,13 @@ import styles from './Admin.module.css'
 // La posta dell'assistenza: a sinistra i messaggi, a destra quello aperto e la risposta.
 export default function Messaggi() {
   const [aperto, setAperto] = useState(null)
-  const { data, isPending } = useQuery({ queryKey: ['admin', 'messaggi'], queryFn: api.messaggi })
+  const richiesta = useQuery({ queryKey: ['admin', 'messaggi'], queryFn: api.messaggi })
+  const { data, isPending } = richiesta
   const messaggio = data?.find((m) => m.id === aperto) ?? data?.[0]
 
   if (isPending) return <p>Carico…</p>
-  if (!data?.length) return <p>Nessun messaggio.</p>
+  if (!data) return <ErroreCaricamento query={richiesta} cosa="i messaggi" />
+  if (!data.length) return <p>Nessun messaggio.</p>
   return (
     <section aria-label="Messaggi" className={styles.posta}>
       <ul className={styles.elencoPosta}>

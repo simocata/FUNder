@@ -21,7 +21,8 @@ import org.springframework.transaction.annotation.Transactional;
  * Gli avvisi: la campanella sul sito (tabella notifica) e le email che riportano la gente su FUNder.
  * <ul>
  *   <li>un profilo che segui, con la campanella accesa, pubblica un evento;</li>
- *   <li>un evento con la campanella accesa (o a cui sei iscritto) cambia data o luogo, o viene cancellato;</li>
+ *   <li>un evento con la campanella accesa (o a cui sei iscritto) cambia data, luogo o prezzo, viene cancellato
+ *       o sparisce perché chi lo organizza è stato sospeso;</li>
  *   <li>promemoria il giorno prima (a chi ha messo il cuore o ha detto "Ci vado");</li>
  *   <li>il giovedì, il riepilogo del weekend;</li>
  *   <li>i messaggi di chi organizza agli iscritti.</li>
@@ -128,7 +129,7 @@ public class AvvisiService {
 
     // ── Un evento che ti interessa cambia o viene cancellato ──
 
-    /** Data o luogo cambiati: avvisa gli iscritti e chi ha la campanella dell'evento accesa. */
+    /** Data, luogo o prezzo cambiati: avvisa gli iscritti e chi ha la campanella dell'evento accesa. */
     @Transactional
     public void eventoCambiato(long eventoId, String cosaCambia) {
         EventoBreve evento = evento(eventoId);
@@ -148,6 +149,20 @@ public class AvvisiService {
         }
     }
 
+    /**
+     * L'evento si è spostato: promemoria e "com'è andata?" devono ripartire con la data nuova.
+     * Se inizia entro 24 ore il promemoria non si ripete: la data nuova è già scritta nell'avviso del cambiamento.
+     */
+    @Transactional
+    public void dataSpostata(long eventoId) {
+        db.sql("""
+                        update evento set
+                          promemoria_inviato_il = case when inizio > now() + interval '24 hours' then null else promemoria_inviato_il end,
+                          promemoria_interessati_il = case when inizio > now() + interval '24 hours' then null else promemoria_interessati_il end,
+                          com_e_andata_chiesto_il = case when termine > now() then null else com_e_andata_chiesto_il end
+                        where id = ?""").param(eventoId).update();
+    }
+
     /** Da chiamare PRIMA di cancellare l'evento (dopo non si saprebbe più chi era interessato). */
     @Transactional
     public void eventoCancellato(long eventoId) {
@@ -162,6 +177,47 @@ public class AvvisiService {
                         %s
                         era previsto %s, a %s.
                         """.formatted(evento.titolo(), QUANDO.format(evento.inizio()), evento.luogo()), null);
+            }
+        }
+    }
+
+    /** Da chiamare PRIMA di cancellare un account: i suoi eventi non ancora finiti spariscono con lui. */
+    @Transactional
+    public void organizzatoreSeNeVa(long accountId) {
+        db.sql("select id from evento where organizzatore_id = ? and termine >= now()")
+                .param(accountId).query(Long.class).list().forEach(this::eventoCancellato);
+    }
+
+    /**
+     * Un admin ha sospeso chi organizza: i suoi eventi non si vedono più, e chi ci voleva andare deve saperlo.
+     * Se poi l'account viene riattivato gli eventi tornano, con le stesse iscrizioni: si avvisa di nuovo.
+     * Della sospensione non si parla: riguarda solo chi l'ha ricevuta.
+     */
+    @Transactional
+    public void organizzatoreSospeso(long accountId, boolean sospeso) {
+        List<Long> eventiInProgramma = db.sql("select id from evento where organizzatore_id = ? and visibile and termine >= now()")
+                .param(accountId).query(Long.class).list();
+        for (long eventoId : eventiInProgramma) {
+            EventoBreve evento = evento(eventoId);
+            String quando = QUANDO.format(evento.inizio());
+            String testo = (sospeso ? "«%s» di %s non è più su FUNder: non sappiamo dirti se si farà"
+                    : "«%s» di %s è di nuovo su FUNder: se eri iscritto lo sei ancora").formatted(evento.titolo(), quando);
+            for (Persona p : campanellaAccesa(eventoId)) {
+                notifica(p.id(), testo, sospeso ? null : "/eventi/" + eventoId);
+                if (p.vuoleEmail()) {
+                    email(p, (sospeso ? "Non è più su FUNder: " : "Di nuovo su FUNder: ") + evento.titolo(), sospeso ? """
+                            un evento che ti interessava non è più su FUNder, e non sappiamo dirti se si farà:
+
+                            %s
+                            era previsto %s, a %s.
+                            """.formatted(evento.titolo(), quando, evento.luogo()) : """
+                            un evento che ti interessa è di nuovo su FUNder. Se eri iscritto, lo sei ancora.
+
+                            %s
+                            %s, a %s
+                            %s/eventi/%d
+                            """.formatted(evento.titolo(), quando, evento.luogo(), indirizzoSito, eventoId), null);
+                }
             }
         }
     }
@@ -212,11 +268,12 @@ public class AvvisiService {
         for (long id : daAvvisare) {
             db.sql("update evento set promemoria_interessati_il = now() where id = ?").param(id).update();
             EventoBreve evento = evento(id);
+            String giorno = oggiODomani(evento.inizio(), Instant.now());
             for (Persona p : interessati(id, "a.avvisi_promemoria")) {
-                notifica(p.id(), "Domani: «%s», %s".formatted(evento.titolo(), QUANDO.format(evento.inizio())),
+                notifica(p.id(), "%s: «%s», %s".formatted(giorno, evento.titolo(), QUANDO.format(evento.inizio())),
                         "/eventi/" + id);
                 if (p.vuoleEmail() && !iscritto(id, p.id())) {
-                    email(p, "Domani: " + evento.titolo(), """
+                    email(p, giorno + ": " + evento.titolo(), """
                             un promemoria per un evento che ti interessa:
 
                             %s
@@ -227,6 +284,11 @@ public class AvvisiService {
                 }
             }
         }
+    }
+
+    /** Un evento delle prossime 24 ore è oggi o domani, secondo il calendario italiano. */
+    static String oggiODomani(Instant inizio, Instant adesso) {
+        return LocalDate.ofInstant(inizio, ROMA).equals(LocalDate.ofInstant(adesso, ROMA)) ? "Oggi" : "Domani";
     }
 
     // ── Il riepilogo del giovedì ──
@@ -278,6 +340,7 @@ public class AvvisiService {
 
     /**
      * Chi si interessa a un evento (esclusa la persona che lo organizza): iscritti, "Ci vado"/"Forse", cuori.
+     * Chi è solo in lista d'attesa no: il promemoria gli farebbe credere di avere un posto.
      * condizioneEmail: espressione SQL su "a" che dice se vuole l'email (es. a.avvisi_promemoria).
      */
     private List<Persona> interessati(long eventoId, String condizioneEmail) {
@@ -285,7 +348,7 @@ public class AvvisiService {
                         select a.id, a.username, a.email, (%s) and a.email_verificata from account a
                         where not a.sospeso
                           and a.id <> (select organizzatore_id from evento where id = :evento)
-                          and a.id in (select account_id from iscrizione where evento_id = :evento
+                          and a.id in (select account_id from iscrizione where evento_id = :evento and not in_attesa
                                        union select account_id from partecipazione where evento_id = :evento and risposta in ('SI', 'FORSE')
                                        union select account_id from preferito where evento_id = :evento)"""
                         .formatted(condizioneEmail))

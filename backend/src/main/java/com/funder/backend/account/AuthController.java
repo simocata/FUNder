@@ -59,12 +59,23 @@ public class AuthController {
                                     HttpServletRequest httpRichiesta, HttpServletResponse httpRisposta) {
         String indirizzo = httpRichiesta.getRemoteAddr();
         // La chiave tiene insieme indirizzo e account: chi sbaglia apposta non blocca il vero proprietario
-        String chi = indirizzo + " " + richiesta.identificativo().strip().toLowerCase(Locale.ROOT);
+        String identificativo = richiesta.identificativo().strip().toLowerCase(Locale.ROOT);
+        String chi = indirizzo + " " + identificativo;
         limitatore.consuma(Regola.LOGIN_INDIRIZZO, indirizzo);
         limitatore.consuma(Regola.LOGIN_ACCOUNT, chi);
+        // Limite in tutto, da qualunque indirizzo. Non vale da dove l'account è già entrato:
+        // altrimenti basterebbe sbagliare apposta per lasciare fuori il vero proprietario
+        boolean indirizzoNuovo = !limitatore.ricordato(Regola.INDIRIZZO_NOTO, chi);
+        if (indirizzoNuovo) {
+            limitatore.consuma(Regola.LOGIN_OVUNQUE, identificativo);
+        }
         Account account = accountService.autentica(richiesta.identificativo(), richiesta.password());
         limitatore.restituisci(Regola.LOGIN_INDIRIZZO, indirizzo);
         limitatore.azzera(Regola.LOGIN_ACCOUNT, chi);
+        if (indirizzoNuovo) {
+            limitatore.restituisci(Regola.LOGIN_OVUNQUE, identificativo);
+        }
+        limitatore.ricorda(Regola.INDIRIZZO_NOTO, chi);
         accountCollegati.accedi(account, richiesta.aggiungiAccount(), httpRichiesta, httpRisposta);
         return MioAccountResponse.da(account);
     }
@@ -80,6 +91,13 @@ public class AuthController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void verificaEmail(@Valid @RequestBody VerificaEmailRequest richiesta) {
         accountService.verificaEmail(richiesta);
+    }
+
+    /** Il link di «Cambia email», arrivato al nuovo indirizzo. */
+    @PostMapping("/conferma-cambio-email")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void confermaCambioEmail(@Valid @RequestBody VerificaEmailRequest richiesta) {
+        accountService.confermaCambioEmail(richiesta);
     }
 
     @PostMapping("/password-dimenticata")

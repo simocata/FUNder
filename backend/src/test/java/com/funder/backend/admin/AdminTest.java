@@ -21,6 +21,7 @@ import com.funder.backend.evento.EventoRepository;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,6 +30,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
@@ -45,6 +47,7 @@ class AdminTest {
     @Autowired ObjectMapper json;
     @Autowired AccountRepository accountRepository;
     @Autowired EventoRepository eventoRepository;
+    @Autowired JdbcTemplate jdbc;
 
     Account admin;
     Account mario;
@@ -118,6 +121,38 @@ class AdminTest {
         // E si può rimostrare
         invia(patch("/api/admin/eventi/" + evento.getId() + "/visibilita"), admin, Map.of("visibile", true)).andExpect(status().isOk());
         mvc.perform(get("/api/eventi/" + evento.getId())).andExpect(status().isOk());
+    }
+
+    /** Chi si era iscritto non deve presentarsi a un evento che sul sito non c'è più. */
+    @Test
+    void sospendendoChiOrganizzaChiCiVolevaAndareVieneAvvisato() throws Exception {
+        Account iscritta = account("iscritta.admin", Ruolo.UTENTE);
+        Account cuore = account("cuore.admin", Ruolo.UTENTE);
+        Account estraneo = account("estraneo.admin", Ruolo.UTENTE);
+        long finito = jdbc.queryForObject("""
+                insert into evento (organizzatore_id, titolo, inizio, luogo, indirizzo, latitudine, longitudine, iscrizioni_aperte)
+                values (?, 'Vecchia', now() - interval '3 days', 'l', 'i', 45, 9, true) returning id""", Long.class, mario.getId());
+        for (long id : new long[] {evento.getId(), finito}) {
+            jdbc.update("insert into iscrizione (account_id, evento_id) values (?, ?)", iscritta.getId(), id);
+        }
+        jdbc.update("insert into preferito (account_id, evento_id) values (?, ?)", cuore.getId(), evento.getId());
+        String sospensione = "/api/admin/utenti/" + mario.getId() + "/sospensione";
+
+        invia(patch(sospensione), admin, Map.of("sospeso", true)).andExpect(status().isOk());
+        invia(patch(sospensione), admin, Map.of("sospeso", true)).andExpect(status().isOk()); // di nuovo: niente doppioni
+        for (Account a : new Account[] {iscritta, cuore}) {
+            assertThat(avvisiDi(a)).singleElement().asString().startsWith("«Sagra» di ")
+                    .contains("non è più su FUNder").doesNotContain("sospes");
+        }
+        assertThat(avvisiDi(estraneo)).isEmpty();
+
+        invia(patch(sospensione), admin, Map.of("sospeso", false)).andExpect(status().isOk());
+        assertThat(avvisiDi(iscritta)).hasSize(2).last().asString().contains("è di nuovo su FUNder");
+        assertThat(avvisiDi(mario)).isEmpty();
+    }
+
+    private List<String> avvisiDi(Account a) {
+        return jdbc.queryForList("select testo from notifica where account_id = ? order by id", String.class, a.getId());
     }
 
     @Test

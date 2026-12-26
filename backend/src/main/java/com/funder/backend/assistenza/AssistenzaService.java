@@ -161,7 +161,7 @@ public class AssistenzaService {
     public Riepilogo riepilogo() {
         return db.sql("""
                         select (select count(*) from account),
-                               (select count(*) from evento where coalesce(fine, inizio) >= now()),
+                               (select count(*) from evento where termine >= now()),
                                (select coalesce(sum(visite), 0) from evento),
                                (select count(*) from preferito),
                                (select count(*) from segnalazione where risolta_il is null),

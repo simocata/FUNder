@@ -6,6 +6,7 @@ import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
 import Domande from '../Domande/Domande.jsx'
 import Recensioni from '../Recensioni/Recensioni.jsx'
 import { chiaveCommenti, chiaveRecensioni } from '../Recensioni/chiavi.js'
+import { eventoFinito } from '../../utilita/date.js'
 import { Stella } from '../Stelle/Stelle.jsx'
 import styles from './RecensioniECommenti.module.css'
 
@@ -18,7 +19,7 @@ export default function RecensioniECommenti({ evento, mio, nomeOrganizzatore }) 
   const { utente } = useAutenticazione()
   const { hash } = useLocation()
   const sezione = useRef(null)
-  const finito = new Date(evento.fine ?? evento.inizio) < new Date()
+  const finito = eventoFinito(evento)
   const [stato, setStato] = useState({ hash, scheda: SCHEDA_DAL_LINK[hash] ?? (finito ? 'recensioni' : 'commenti') })
   // Arrivando da un avviso della campanella (…#recensioni o …#commenti) si apre la scheda giusta
   if (stato.hash !== hash) setStato({ hash, scheda: SCHEDA_DAL_LINK[hash] ?? stato.scheda })
@@ -26,15 +27,18 @@ export default function RecensioniECommenti({ evento, mio, nomeOrganizzatore }) 
   const setScheda = (nuova) => setStato({ hash, scheda: nuova })
 
   // Stesse richieste delle schede (partono una volta sola): servono per i numeri nei titoli
-  const { data: recensioni } = useQuery({
+  const { data: recensioni, isPending: attendoRecensioni } = useQuery({
     queryKey: chiaveRecensioni(evento.id, utente),
     queryFn: () => api.recensioni(evento.id),
   })
-  const { data: commenti } = useQuery({ queryKey: chiaveCommenti(evento.id, utente), queryFn: () => api.domande(evento.id) })
+  const { data: commenti, isPending: attendoCommenti } = useQuery({
+    queryKey: chiaveCommenti(evento.id, utente),
+    queryFn: () => api.domande(evento.id),
+  })
 
-  // …e la pagina scende fin qui, quando recensioni e commenti sono arrivati. Si riprova dopo un attimo
+  // …e la pagina scende fin qui, quando recensioni e commenti sono arrivati (o non arriveranno). Si riprova dopo un attimo
   // perché sopra la mappa arriva dopo e spinge giù la sezione.
-  const caricati = Boolean(recensioni && commenti)
+  const caricati = !attendoRecensioni && !attendoCommenti
   useEffect(() => {
     if (!caricati || !SCHEDA_DAL_LINK[hash]) return
     const scendi = () => sezione.current?.scrollIntoView({ block: 'start' })

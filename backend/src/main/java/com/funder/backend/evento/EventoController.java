@@ -150,6 +150,7 @@ public class EventoController {
     @PostMapping("/api/eventi/{id}/visita")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void visita(@PathVariable long id, Authentication autenticazione, HttpServletRequest richiesta) {
+        eventoService.controllaEsiste(id); // prima: un evento inventato non deve occupare posto nei conteggi
         // (la chiave comprende chi guarda: la visita di chi organizza non "brucia" quella di un altro sullo stesso computer)
         limitatore.consuma(Limitatore.Regola.VISITA_EVENTO, richiesta.getRemoteAddr() + ":" + id + ":" + chi(autenticazione));
         eventoService.visita(id, chi(autenticazione));

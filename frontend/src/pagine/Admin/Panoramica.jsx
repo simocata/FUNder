@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import * as api from '../../api/admin.js'
+import ErroreCaricamento from '../../componenti/ErroreCaricamento/ErroreCaricamento.jsx'
 import Grafico from './Grafico.jsx'
 import Variazione from './Variazione.jsx'
 import styles from './Panoramica.module.css'
@@ -18,14 +19,15 @@ export default function Panoramica({ vai }) {
   const [giorni, setGiorni] = useState(30)
   const [misura, setMisura] = useState('visite')
   const { data: riepilogo } = useQuery({ queryKey: ['admin', 'riepilogo'], queryFn: api.riepilogo })
-  const { data, isPending, isError } = useQuery({
+  const richiesta = useQuery({
     queryKey: ['admin', 'statistiche', giorni],
     queryFn: () => api.statistiche(giorni),
     placeholderData: keepPreviousData,
   })
 
+  const { data, isPending } = richiesta
   if (isPending) return <p>Carico…</p>
-  if (isError) return <p role="alert">Non riesco a caricare le statistiche.</p>
+  if (!data) return <ErroreCaricamento query={richiesta} cosa="le statistiche" />
 
   const totale = (chiave) => data.serie.reduce((somma, g) => somma + g[chiave], 0)
   const nomeMisura = MISURE.find(([chiave]) => chiave === misura)[1]

@@ -4,6 +4,7 @@ import com.funder.backend.account.Account;
 import com.funder.backend.account.AccountRepository;
 import com.funder.backend.account.RegoleUsername;
 import com.funder.backend.account.dto.MioAccountResponse;
+import com.funder.backend.avvisi.AvvisiService;
 import com.funder.backend.comune.ErroreApplicazione;
 import com.funder.backend.comune.Pagina;
 import com.funder.backend.evento.EventoService;
@@ -11,6 +12,7 @@ import com.funder.backend.evento.dto.EventoResponse;
 import com.funder.backend.foto.Foto;
 import com.funder.backend.foto.FotoRepository;
 import com.funder.backend.foto.FotoService;
+import com.funder.backend.iscrizione.IscrizioneService;
 import com.funder.backend.profilo.dto.ProfiloRequest;
 import com.funder.backend.profilo.dto.ProfiloResponse;
 import com.funder.backend.sicurezza.GestoreSessione;
@@ -40,6 +42,8 @@ public class ProfiloService {
     private final FotoRepository fotoRepository;
     private final PasswordEncoder passwordEncoder;
     private final GestoreSessione gestoreSessione;
+    private final AvvisiService avvisi;
+    private final IscrizioneService iscrizioneService;
 
     // ── Profili pubblici ──
 
@@ -226,8 +230,11 @@ public class ProfiloService {
             file.add(f.getPercorso());
             file.add(f.getPercorsoMiniatura());
         }
+        List<Long> postiLiberati = iscrizioneService.bloccaEventiDi(accountId);
+        avvisi.organizzatoreSeNeVa(accountId); // prima di cancellare: dopo non si saprebbe più chi avvisare
         accountRepository.delete(account);
         accountRepository.flush();
+        postiLiberati.forEach(iscrizioneService::promuovi); // chi era in lista d'attesa prende il posto
         fotoService.cancellaDopoCommit(file);
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override

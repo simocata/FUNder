@@ -219,3 +219,9 @@
     padding: 18px;
   }
 }
+
+/* A evento finito: perché la data non si cambia */
+.nota {
+  margin: 0 0 14px;
+  color: var(--testo-tenue);
+}

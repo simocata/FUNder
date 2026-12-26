@@ -28,8 +28,8 @@ class PuliziaCodiciTest {
                 Account.nuovo("codici@funder.test", "hash", "codici.test", LocalDate.of(1990, 1, 1)));
         Instant adesso = Instant.now();
         TokenEmail scaduto = codici.saveAndFlush(
-                new TokenEmail(account, "a".repeat(64), TipoToken.RESET_PASSWORD, adesso.minus(Duration.ofDays(3))));
-        TokenEmail valido = codici.saveAndFlush(new TokenEmail(account, "b".repeat(64), TipoToken.VERIFICA, adesso));
+                new TokenEmail(account, "a".repeat(64), TipoToken.RESET_PASSWORD, null, adesso.minus(Duration.ofDays(3))));
+        TokenEmail valido = codici.saveAndFlush(new TokenEmail(account, "b".repeat(64), TipoToken.VERIFICA, null, adesso));
 
         servizio.cancellaScaduti();
 

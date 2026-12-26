@@ -1,19 +1,22 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
-import * as api from '../../api/auth.js'
 import * as apiEventi from '../../api/eventi.js'
 import { cercaLuogo, cittaDi } from '../../api/geocodifica.js'
 import * as apiProfili from '../../api/profili.js'
 import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
+import ErroreCaricamento from '../../componenti/ErroreCaricamento/ErroreCaricamento.jsx'
 import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
+import RimandaConferma from '../../componenti/RimandaConferma/RimandaConferma.jsx'
 import { MenuLuoghi } from '../../componenti/CampoLuogo/MenuLuoghi.jsx'
 import { useMenuLuoghi } from '../../componenti/CampoLuogo/useMenuLuoghi.js'
 import RigaScorrevole from '../../componenti/RigaScorrevole/RigaScorrevole.jsx'
 import Vetrina from '../../componenti/Vetrina/Vetrina.jsx'
 import { gruppoDelGiorno, intervalloDate, intervalloQuando } from '../../utilita/date.js'
+import { useRitorno } from '../../utilita/useRitorno.js'
 import { useTitolo } from '../../utilita/useTitolo.js'
 import styles from './Home.module.css'
+import { useFiltri } from './useFiltri.js'
 
 // La mappa con tutte le puntine (e Leaflet) si scarica solo quando si sceglie la vista a mappa
 const MappaEventi = lazy(() => import('../../componenti/MappaEventi/MappaEventi.jsx'))
@@ -21,83 +24,66 @@ const MappaEventi = lazy(() => import('../../componenti/MappaEventi/MappaEventi.
 // La home: filtri + elenco degli eventi in programma.
 export default function Home() {
   const { utente } = useAutenticazione()
+  const ritorno = useRitorno()
   useTitolo(null)
-  const [reinvio, setReinvio] = useState({ stato: 'fermo', messaggio: '' }) // fermo | invio | ok | errore
-  const [categorieScelte, setCategorieScelte] = useState([])
-  const [prezzo, setPrezzo] = useState('tutti') // tutti | gratis | 10 | 20
-  const [quando, setQuando] = useState('sempre') // sempre | stasera | weekend
-  const [pagina, setPagina] = useState(0)
-  const [parola, setParola] = useState('') // quello che si sta scrivendo
-  const [parolaCercata, setParolaCercata] = useState('') // quello che si cerca davvero (dopo una piccola pausa)
-  const [dalGiorno, setDalGiorno] = useState('')
-  const [alGiorno, setAlGiorno] = useState('')
-  const [vista, setVista] = useState('elenco') // elenco | mappa
-  // "Vicino a me": la posizione di chi cerca resta solo qui nel browser, il backend non la salva
-  const [vicino, setVicino] = useState(null) // { lat, lng, etichetta }
-  const [raggio, setRaggio] = useState('25')
+  const { filtri, cambia, azzera } = useFiltri()
+  const { categoria, prezzo, quando, dal: dalGiorno, al: alGiorno, q: parolaCercata, raggio, vista, vicino, pagina } = filtri
+  const [parola, setParola] = useState(parolaCercata) // quello che si sta scrivendo (si cerca dopo una piccola pausa)
   const [citta, setCitta] = useState('')
   const [messaggioPosizione, setMessaggioPosizione] = useState('')
   const [cercandoCitta, setCercandoCitta] = useState(false)
 
+  // Se la ricerca cambia dall'indirizzo (tasto Indietro, clic sul logo), la casella la segue.
+  // "mia" è la ricerca chiesta da qui: quando arriva nell'indirizzo la casella non si tocca, magari si sta ancora scrivendo
+  const [ultima, setUltima] = useState({ indirizzo: parolaCercata, mia: parolaCercata })
+  if (ultima.indirizzo !== parolaCercata) {
+    setUltima({ indirizzo: parolaCercata, mia: parolaCercata })
+    if (ultima.mia !== parolaCercata) setParola(parolaCercata)
+  }
+
   // Si cerca quando chi scrive fa una piccola pausa, non a ogni lettera
   useEffect(() => {
+    if (parola.trim() === parolaCercata) return
     const attesa = setTimeout(() => {
-      setParolaCercata(parola.trim())
-      setPagina(0)
+      setUltima((u) => ({ ...u, mia: parola.trim() }))
+      cambia({ q: parola.trim() })
     }, 400)
     return () => clearTimeout(attesa)
-  }, [parola])
+  }, [parola, parolaCercata, cambia])
 
   const periodo = quando === 'date' ? intervalloDate(dalGiorno, alGiorno) : intervalloQuando(quando)
   const filtriBase = {
-    categorie: categorieScelte,
+    categorie: categoria ? [categoria] : [],
     prezzoMax: prezzo === 'tutti' ? undefined : prezzo === 'gratis' ? 0 : Number(prezzo),
     ...periodo,
     q: parolaCercata,
     ...(vicino ? { lat: vicino.lat, lng: vicino.lng, raggioKm: Number(raggio) } : {}),
   }
-  const chiaveFiltri = { categorieScelte, prezzo, quando, dalGiorno, alGiorno, parolaCercata, lat: vicino?.lat, lng: vicino?.lng, raggio }
+  const chiaveFiltri = { categoria, prezzo, quando, dalGiorno, alGiorno, parolaCercata, lat: vicino?.lat, lng: vicino?.lng, raggio }
 
-  const { data: punti, isPending: caricoMappa, isError: erroreMappa } = useQuery({
+  const mappa = useQuery({
     queryKey: ['eventi', 'mappa', chiaveFiltri],
     queryFn: () => apiEventi.eventiPerMappa(filtriBase),
     enabled: vista === 'mappa',
     placeholderData: keepPreviousData,
   })
 
+  const { data: punti } = mappa
+
   const { data: categorie } = useQuery({ queryKey: ['categorie'], queryFn: apiEventi.categorie, staleTime: 5 * 60_000 })
 
-  const { data, isPending, isError, isFetching, refetch } = useQuery({
+  const elenco = useQuery({
     queryKey: ['eventi', { ...chiaveFiltri, pagina }],
     queryFn: () => apiEventi.cercaEventi({ ...filtriBase, pagina }),
     enabled: vista === 'elenco',
     placeholderData: keepPreviousData,
   })
 
-  async function rimandaEmail() {
-    setReinvio({ stato: 'invio', messaggio: '' })
-    try {
-      await api.reinviaVerifica()
-      setReinvio({ stato: 'ok', messaggio: 'Fatto: ti abbiamo scritto un nuovo link.' })
-    } catch (e) {
-      setReinvio({ stato: 'errore', messaggio: e.message || 'Non riusciamo a inviarla ora, riprova più tardi.' })
-    }
-  }
+  const { data, isPending, isError, isFetching } = elenco
 
   function azzeraFiltri() {
-    setCategorieScelte([])
-    setPrezzo('tutti')
-    setQuando('sempre')
     setParola('')
-    setParolaCercata('')
-    setVicino(null)
-    setPagina(0)
-  }
-
-  // Ogni volta che cambia un filtro si riparte dalla prima pagina
-  const cambia = (imposta) => (valore) => {
-    imposta(valore)
-    setPagina(0)
+    azzera()
   }
 
   // Porta ai risultati DOPO che la pagina si è ridisegnata (con un filtro le righe speciali spariscono
@@ -111,7 +97,6 @@ export default function Home() {
 
   function usaLaMiaPosizione() {
     setCitta('')
-    setParolaCercata(parola.trim())
     if (!navigator.geolocation) {
       setMessaggioPosizione('Il tuo browser non sa dirci dove sei: scrivi una città.')
       return
@@ -120,12 +105,14 @@ export default function Home() {
     navigator.geolocation.getCurrentPosition(
       (p) => {
         const { latitude: lat, longitude: lng } = p.coords
-        cambia(setVicino)({ lat, lng, etichetta: 'la tua posizione' })
+        cambia({ q: parola.trim(), vicino: { lat, lng, etichetta: 'la tua posizione', mia: true } })
         setMessaggioPosizione('')
         vaiAiRisultati()
         // Appena si sa il nome della città prende il posto di "la tua posizione"; se non si sa, pazienza
         cittaDi(lat, lng)
-          .then(({ nome }) => setVicino((v) => (v?.lat === lat && v?.lng === lng ? { ...v, etichetta: nome } : v)))
+          .then(({ nome }) =>
+            cambia(({ vicino: v, pagina: p }) => (v?.mia && v.lat === lat && v.lng === lng ? { vicino: { ...v, etichetta: nome }, pagina: p } : { pagina: p })),
+          )
           .catch(() => {})
       },
       () => setMessaggioPosizione('Non riesco a leggere la tua posizione: scrivi una città.'),
@@ -134,9 +121,8 @@ export default function Home() {
 
   // Un luogo scelto dal menu del campo «Dove»: si cerca subito lì, senza premere la lente
   function scegliLuogo(voce) {
-    setParolaCercata(parola.trim())
     setMessaggioPosizione('')
-    cambia(setVicino)({ lat: voce.latitudine, lng: voce.longitudine, etichetta: voce.nome || voce.indirizzo })
+    cambia({ q: parola.trim(), vicino: { lat: voce.latitudine, lng: voce.longitudine, etichetta: voce.nome || voce.indirizzo } })
     setCitta('')
     vaiAiRisultati()
   }
@@ -147,8 +133,7 @@ export default function Home() {
   async function cerca(evento) {
     evento.preventDefault()
     dove.chiudi()
-    setParolaCercata(parola.trim())
-    setPagina(0)
+    cambia({ q: parola.trim() })
     if (citta.trim().length < 3) {
       vaiAiRisultati()
       return
@@ -157,7 +142,7 @@ export default function Home() {
     setMessaggioPosizione('')
     try {
       const trovata = await cercaLuogo(citta.trim())
-      cambia(setVicino)({ lat: trovata.latitudine, lng: trovata.longitudine, etichetta: citta.trim() })
+      cambia({ vicino: { lat: trovata.latitudine, lng: trovata.longitudine, etichetta: citta.trim() } })
       setCitta('')
       vaiAiRisultati()
     } catch (e) {
@@ -175,7 +160,7 @@ export default function Home() {
   })
 
   // Le righe speciali si vedono solo senza filtri: con un filtro si guarda l'elenco
-  const senzaFiltri = !parolaCercata && categorieScelte.length === 0 && prezzo === 'tutti' && quando === 'sempre' && !vicino
+  const senzaFiltri = !parolaCercata && !categoria && prezzo === 'tutti' && quando === 'sempre' && !vicino
   const { data: popolari } = useQuery({ queryKey: ['eventi', 'popolari'], queryFn: apiEventi.popolari, enabled: senzaFiltri })
   const { data: perTe } = useQuery({
     queryKey: ['eventi', 'per-te', utente?.username],
@@ -215,7 +200,7 @@ export default function Home() {
               <select
                 aria-label="Raggio di ricerca"
                 value={raggio}
-                onChange={(e) => cambia(setRaggio)(e.target.value)}
+                onChange={(e) => cambia({ raggio: e.target.value })}
               >
                 {['5', '10', '25', '50', '100'].map((km) => (
                   <option key={km} value={km}>
@@ -224,7 +209,7 @@ export default function Home() {
                 ))}
               </select>{' '}
               da <strong>{vicino.etichetta}</strong>{' '}
-              <button type="button" onClick={() => cambia(setVicino)(null)}>
+              <button type="button" onClick={() => cambia({ vicino: null })}>
                 Togli
               </button>
             </p>
@@ -294,12 +279,8 @@ export default function Home() {
       <div className={styles.pagina}>
       {utente && !utente.emailVerificata && (
         <p role="status" className={styles.avviso}>
-          Conferma la tua email: ti abbiamo scritto un link a <strong>{utente.email}</strong>. Ti servirà per
-          pubblicare eventi.{' '}
-          <button type="button" onClick={rimandaEmail} disabled={reinvio.stato === 'invio'}>
-            Rimandami l’email
-          </button>
-          {reinvio.messaggio && <span> {reinvio.messaggio}</span>}
+          Conferma la tua email: ti abbiamo scritto un link a <strong>{utente.email}</strong>. Ti serve per
+          pubblicare eventi e per iscriverti. <RimandaConferma />
         </p>
       )}
 
@@ -319,7 +300,7 @@ export default function Home() {
           </Link>
         ) : (
           <span>
-            <Link to="/registrati">Crea un account</Link> per pubblicare i tuoi.
+            <Link to="/registrati" state={ritorno}>Crea un account</Link> per pubblicare i tuoi.
           </span>
         )}
       </div>
@@ -328,7 +309,7 @@ export default function Home() {
           {parolaCercata && (
             <p className={styles.parolaAttiva}>
               Cerchi «{parolaCercata}»{' '}
-              <button type="button" onClick={() => { setParola(''); setParolaCercata(''); setPagina(0) }}>
+              <button type="button" onClick={() => { setParola(''); cambia({ q: '' }) }}>
                 Togli
               </button>
             </p>
@@ -336,8 +317,8 @@ export default function Home() {
           <label>
             Categoria{' '}
             <select
-              value={categorieScelte[0] ?? ''}
-              onChange={(e) => cambia(setCategorieScelte)(e.target.value ? [e.target.value] : [])}
+              value={categoria}
+              onChange={(e) => cambia({ categoria: e.target.value })}
             >
               <option value="">Tutte</option>
               {(categorie ?? []).map((c) => (
@@ -349,7 +330,7 @@ export default function Home() {
           </label>
           <label>
             Quando{' '}
-            <select value={quando} onChange={(e) => cambia(setQuando)(e.target.value)}>
+            <select value={quando} onChange={(e) => cambia({ quando: e.target.value })}>
               <option value="sempre">Quando vuoi</option>
               <option value="stasera">Stasera</option>
               <option value="weekend">Questo weekend</option>
@@ -360,17 +341,17 @@ export default function Home() {
             <>
               <label>
                 Dal{' '}
-                <input type="date" value={dalGiorno} max={alGiorno || undefined} onChange={(e) => cambia(setDalGiorno)(e.target.value)} />
+                <input type="date" value={dalGiorno} max={alGiorno || undefined} onChange={(e) => cambia({ dal: e.target.value })} />
               </label>
               <label>
                 Al{' '}
-                <input type="date" value={alGiorno} min={dalGiorno || undefined} onChange={(e) => cambia(setAlGiorno)(e.target.value)} />
+                <input type="date" value={alGiorno} min={dalGiorno || undefined} onChange={(e) => cambia({ al: e.target.value })} />
               </label>
             </>
           )}
           <label>
             Prezzo{' '}
-            <select value={prezzo} onChange={(e) => cambia(setPrezzo)(e.target.value)}>
+            <select value={prezzo} onChange={(e) => cambia({ prezzo: e.target.value })}>
               <option value="tutti">Tutti</option>
               <option value="gratis">Gratis</option>
               <option value="10">Fino a 10 €</option>
@@ -378,10 +359,10 @@ export default function Home() {
             </select>
           </label>
           <div role="group" aria-label="Come vedere gli eventi" className={styles.vista}>
-            <button type="button" aria-pressed={vista === 'elenco'} onClick={() => setVista('elenco')}>
+            <button type="button" aria-pressed={vista === 'elenco'} onClick={() => cambia({ vista: 'elenco' })}>
               Elenco
             </button>
-            <button type="button" aria-pressed={vista === 'mappa'} onClick={() => setVista('mappa')}>
+            <button type="button" aria-pressed={vista === 'mappa'} onClick={() => cambia({ vista: 'mappa' })}>
               Mappa
             </button>
           </div>
@@ -390,8 +371,8 @@ export default function Home() {
 
       {vista === 'mappa' && (
         <>
-          {caricoMappa && <p role="status">Carico la mappa…</p>}
-          {erroreMappa && <p role="alert" className={styles.errore}>Non riesco a caricare la mappa. Riprova tra poco.</p>}
+          {mappa.isPending && <p role="status">Carico la mappa…</p>}
+          {mappa.isError && <ErroreCaricamento query={mappa} cosa="la mappa" />}
           {punti && punti.length === 0 && <p className={styles.vuoto}>Nessun evento da mostrare sulla mappa. Prova a cambiare i filtri.</p>}
           {punti && punti.length > 0 && (
             <>
@@ -418,14 +399,7 @@ export default function Home() {
           </ul>
         </>
       )}
-      {vista === 'elenco' && isError && (
-        <p role="alert" className={styles.errore}>
-          Non riesco a caricare gli eventi.{' '}
-          <button type="button" onClick={() => refetch()}>
-            Riprova
-          </button>
-        </p>
-      )}
+      {vista === 'elenco' && isError && <ErroreCaricamento query={elenco} cosa="gli eventi" />}
       {vista === 'elenco' && data && eventi.length === 0 && (
         <div className={styles.vuoto}>
           <p className={styles.vuotoTitolo}>Nessun evento con questi filtri</p>
@@ -455,13 +429,13 @@ export default function Home() {
       )}
       {vista === 'elenco' && data && data.totalePagine > 1 && (
         <nav className={styles.pagine} aria-label="Pagine">
-          <Pulsante variante="secondario" disabled={pagina === 0} onClick={() => setPagina(pagina - 1)}>
+          <Pulsante variante="secondario" disabled={pagina === 0} onClick={() => cambia({ pagina: pagina - 1 })}>
             ← Prima
           </Pulsante>
           <span>
             Pagina {data.pagina + 1} di {data.totalePagine}
           </span>
-          <Pulsante variante="secondario" disabled={pagina + 1 >= data.totalePagine} onClick={() => setPagina(pagina + 1)}>
+          <Pulsante variante="secondario" disabled={pagina + 1 >= data.totalePagine} onClick={() => cambia({ pagina: pagina + 1 })}>
             Dopo →
           </Pulsante>
         </nav>

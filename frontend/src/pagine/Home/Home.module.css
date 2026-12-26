@@ -107,10 +107,6 @@
   border-radius: var(--raggio-grande);
 }
 
-.errore {
-  color: var(--errore);
-}
-
 .pagine {
   display: flex;
   align-items: center;

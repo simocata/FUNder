@@ -1,5 +1,7 @@
 package com.funder.backend.account;
 
+import com.funder.backend.account.dto.CambiaEmailRequest;
+import com.funder.backend.account.dto.CambiaPasswordRequest;
 import com.funder.backend.account.dto.CompletaRegistrazioneRequest;
 import com.funder.backend.account.dto.MioAccountResponse;
 import com.funder.backend.account.dto.RegistrazioneRequest;
@@ -128,7 +130,7 @@ public class AccountService {
         String username = RegoleUsername.normalizza(richiesta.username());
 
         controllaUsername(username);
-        controllaPassword(richiesta.password());
+        controllaPassword(richiesta.password(), username, email);
         controllaEta(richiesta.dataNascita());
 
         if (accountRepository.existsByEmail(email)) {
@@ -193,9 +195,11 @@ public class AccountService {
     @Transactional(noRollbackFor = ErroreApplicazione.class)
     public void reimpostaPassword(ReimpostaPasswordRequest richiesta) {
         // Prima la password, poi il link: se la password non va bene, il link non si "brucia"
-        controllaPassword(richiesta.nuovaPassword());
+        controllaPassword(richiesta.nuovaPassword(), null, null);
         Account account = tokenEmailService.usa(richiesta.token(), TipoToken.RESET_PASSWORD);
         account.setPasswordHash(passwordEncoder.encode(richiesta.nuovaPassword()));
+        // Se chi è entrato di nascosto aveva chiesto di cambiare l'email, quel link non deve più valere
+        tokenEmailService.annulla(account, TipoToken.CAMBIO_EMAIL);
         // Chi aveva rubato la vecchia password non deve restare dentro: tutte le sessioni vengono chiuse,
         // ma SOLO dopo che il database ha salvato la nuova password (se il salvataggio fallisse,
         // nessuno verrebbe disconnesso per niente)
@@ -206,6 +210,103 @@ public class AccountService {
                 gestoreSessione.chiudiTutte(accountId);
             }
         });
+    }
+
+    /**
+     * «Cambia password» dalle impostazioni: serve la password di adesso (una sessione lasciata aperta non basta).
+     * Le altre sessioni le chiude il controller, dopo il salvataggio.
+     */
+    @Transactional
+    public void cambiaPassword(long accountId, CambiaPasswordRequest richiesta) {
+        Account account = conPassword(accountId, richiesta.passwordAttuale());
+        controllaPassword(richiesta.nuovaPassword(), account.getUsername(), account.getEmail());
+        if (passwordEncoder.matches(richiesta.nuovaPassword(), account.getPasswordHash())) {
+            throw ErroreApplicazione.datiNonValidi("PASSWORD_UGUALE", "È la password che usi già: scegline un'altra", "password");
+        }
+        account.setPasswordHash(passwordEncoder.encode(richiesta.nuovaPassword()));
+        tokenEmailService.annulla(account, TipoToken.RESET_PASSWORD, TipoToken.CAMBIO_EMAIL);
+        if (account.isEmailVerificata()) {
+            eventi.publishEvent(new EmailDaInviare(account.getEmail(), "La tua password su FUNder è cambiata", """
+                    Ciao @%s,
+
+                    la password del tuo account FUNder è stata appena cambiata, e gli altri dispositivi sono stati disconnessi.
+
+                    Se non sei stato tu, scegline subito una nuova da qui:
+                    %s/password-dimenticata
+                    """.formatted(nome(account), indirizzoSito)));
+        }
+    }
+
+    /** «Cambia email»: il link va al NUOVO indirizzo. Finché non viene aperto non cambia niente. */
+    @Transactional
+    public void chiediCambioEmail(long accountId, CambiaEmailRequest richiesta) {
+        Account account = conPassword(accountId, richiesta.passwordAttuale());
+        String nuova = richiesta.nuovaEmail().strip().toLowerCase(Locale.ROOT);
+        if (nuova.equals(account.getEmail())) {
+            throw ErroreApplicazione.datiNonValidi("EMAIL_UGUALE", "È già l'email del tuo account", "nuovaEmail");
+        }
+        if (accountRepository.existsByEmail(nuova)) {
+            throw emailPresa();
+        }
+        String link = indirizzoSito + "/verifica-email?cambio=1&token=" + tokenEmailService.crea(account, TipoToken.CAMBIO_EMAIL, nuova);
+        eventi.publishEvent(new EmailDaInviare(nuova, "Conferma la tua nuova email su FUNder", """
+                Ciao @%s,
+
+                hai chiesto di usare questo indirizzo per il tuo account FUNder. Per confermare apri questo link:
+
+                %s
+
+                Il link vale 1 ora. Se non sei stato tu, ignora questa email: non cambia niente.
+                """.formatted(nome(account), link)));
+    }
+
+    /** Il clic sul link arrivato al nuovo indirizzo: da ora l'email dell'account è quella. */
+    @Transactional(noRollbackFor = ErroreApplicazione.class)
+    public void confermaCambioEmail(VerificaEmailRequest richiesta) {
+        TokenEmail link = tokenEmailService.consuma(richiesta.token(), TipoToken.CAMBIO_EMAIL);
+        Account account = link.getAccount();
+        if (accountRepository.existsByEmail(link.getNuovaEmail())) {
+            throw emailPresa(); // qualcuno si è iscritto con quell'indirizzo mentre il link aspettava
+        }
+        String vecchia = account.getEmail();
+        boolean vecchiaConfermata = account.isEmailVerificata();
+        account.setEmail(link.getNuovaEmail());
+        account.setEmailVerificata(true);
+        // I link mandati al vecchio indirizzo (conferma, nuova password) non devono più funzionare
+        tokenEmailService.annulla(account, TipoToken.VERIFICA, TipoToken.RESET_PASSWORD);
+        accountRepository.saveAndFlush(account);
+        if (vecchiaConfermata) { // un indirizzo mai confermato può essere di un'altra persona: non le si scrive
+            eventi.publishEvent(new EmailDaInviare(vecchia, "L'email del tuo account FUNder è cambiata", """
+                    Ciao @%s,
+
+                    da ora il tuo account FUNder usa un altro indirizzo email, e qui non ti scriveremo più.
+
+                    Se non sei stato tu, scrivici subito: %s/assistenza
+                    """.formatted(nome(account), indirizzoSito)));
+        }
+    }
+
+    /** L'account, dopo aver controllato la sua password. */
+    private Account conPassword(long accountId, String password) {
+        Account account = accountRepository.findById(accountId)
+                .orElseThrow(() -> ErroreApplicazione.nonAutenticato("SESSIONE_NON_VALIDA", "Devi accedere per continuare"));
+        if (account.getPasswordHash() == null) {
+            throw ErroreApplicazione.conflitto("SENZA_PASSWORD",
+                    "Entri con Google e non hai ancora una password: scegline prima una", null);
+        }
+        if (password.getBytes(StandardCharsets.UTF_8).length > PASSWORD_MAX_BYTE
+                || !passwordEncoder.matches(password, account.getPasswordHash())) {
+            throw ErroreApplicazione.datiNonValidi("PASSWORD_ERRATA", "La password non è corretta", "passwordAttuale");
+        }
+        return account;
+    }
+
+    private static String nome(Account account) {
+        return account.getUsername() != null ? account.getUsername() : "";
+    }
+
+    private static ErroreApplicazione emailPresa() {
+        return ErroreApplicazione.conflitto("EMAIL_GIA_REGISTRATA", "Esiste già un account con questa email", "nuovaEmail");
     }
 
     private void mandaEmailDiReset(Account account) {
@@ -256,11 +357,15 @@ public class AccountService {
     }
 
     /** BCrypt legge al massimo 72 BYTE (non caratteri): una emoji ne pesa 4, una lettera accentata 2. */
-    private void controllaPassword(String password) {
+    private void controllaPassword(String password, String username, String email) {
         if (password.getBytes(StandardCharsets.UTF_8).length > PASSWORD_MAX_BYTE) {
             throw ErroreApplicazione.datiNonValidi("PASSWORD_TROPPO_LUNGA",
                     "La password è troppo lunga (con emoji e lettere accentate il limite si raggiunge prima)",
                     "password");
+        }
+        if (PasswordFacili.facile(password, username, email)) {
+            throw ErroreApplicazione.datiNonValidi("PASSWORD_TROPPO_FACILE",
+                    "Questa password è facile da indovinare: scegline un'altra, per esempio tre parole a caso", "password");
         }
     }
 
