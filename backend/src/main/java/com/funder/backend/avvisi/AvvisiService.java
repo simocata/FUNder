@@ -148,6 +148,20 @@ public class AvvisiService {
         }
     }
 
+    /**
+     * L'evento si è spostato: promemoria e "com'è andata?" devono ripartire con la data nuova.
+     * Se inizia entro 24 ore il promemoria non si ripete: la data nuova è già scritta nell'avviso del cambiamento.
+     */
+    @Transactional
+    public void dataSpostata(long eventoId) {
+        db.sql("""
+                        update evento set
+                          promemoria_inviato_il = case when inizio > now() + interval '24 hours' then null else promemoria_inviato_il end,
+                          promemoria_interessati_il = case when inizio > now() + interval '24 hours' then null else promemoria_interessati_il end,
+                          com_e_andata_chiesto_il = case when termine > now() then null else com_e_andata_chiesto_il end
+                        where id = ?""").param(eventoId).update();
+    }
+
     /** Da chiamare PRIMA di cancellare l'evento (dopo non si saprebbe più chi era interessato). */
     @Transactional
     public void eventoCancellato(long eventoId) {

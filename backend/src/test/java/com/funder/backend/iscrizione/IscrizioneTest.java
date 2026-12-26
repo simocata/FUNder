@@ -178,6 +178,37 @@ class IscrizioneTest {
     }
 
     @Test
+    void chiOrganizzaNonOccupaUnPosto() throws Exception {
+        Account organizza = account("organizza.o", "Org");
+        long id = evento(organizza.getId(), 1, "now() + interval '5 days'");
+        mvc.perform(put("/api/eventi/" + id + "/iscrizione").with(user(String.valueOf(organizza.getId())).roles("UTENTE")).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"persone\":1}"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.codice").value("EVENTO_TUO"));
+        // Chi si era iscritto quando si poteva, può ancora togliersi
+        jdbc.update("insert into iscrizione (account_id, evento_id, persone) values (?, ?, 1)", organizza.getId(), id);
+        disdici(organizza, id);
+        assertThat(jdbc.queryForObject("select count(*) from iscrizione where evento_id = ?", Long.class, id)).isZero();
+    }
+
+    @Test
+    void togliereLIscrizioneChiedeConfermaEAvvisa() throws Exception {
+        Account organizza = account("organizza.t", "Org");
+        Account anna = account("anna.t", "Anna");
+        long id = evento(organizza.getId(), 5, "now() + interval '5 days'");
+        servizio.chiudi(id, false); // nessun iscritto: niente da chiedere
+        iscrivi(anna, id, 2);
+        long prima = email();
+        assertThatThrownBy(() -> servizio.chiudi(id, false)).hasMessageContaining("C'è già un'iscrizione");
+        assertThat(jdbc.queryForObject("select count(*) from iscrizione where evento_id = ?", Long.class, id)).isEqualTo(1);
+        servizio.chiudi(id, true);
+        assertThat(jdbc.queryForObject("select count(*) from iscrizione where evento_id = ?", Long.class, id)).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from notifica where account_id = ?", Long.class, anna.getId())).isEqualTo(1);
+        assertThat(email() - prima).isEqualTo(1);
+        assertThat(eventiRegistrati.stream(EmailDaInviare.class).reduce((a, b) -> b).orElseThrow().testo())
+                .contains("la tua non vale più").doesNotContain("Per disdire");
+    }
+
+    @Test
     void iPostiNonScendonoSottoGliIscritti() throws Exception {
         Account organizza = account("organizza.p", "Org");
         Account anna = account("anna.p", "Anna");

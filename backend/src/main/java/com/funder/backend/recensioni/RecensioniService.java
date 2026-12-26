@@ -67,11 +67,11 @@ public class RecensioniService {
     private record Evento(long id, String titolo, long organizzatoreId, boolean pubblico, Instant termine) {
     }
 
-    /** Condizione SQL: l'account :io era iscritto all'evento :evento, o ha risposto "Ci vado"/"Forse" al sondaggio. */
+    /** Condizione SQL: l'account :io era iscritto all'evento :evento (non in lista d'attesa) o ha risposto "Ci vado". */
     private static final String C_ERA = """
             exists (select 1 from iscrizione i where i.evento_id = :evento and i.account_id = :io and not i.in_attesa)
             or exists (select 1 from partecipazione p where p.evento_id = :evento and p.account_id = :io
-                       and p.risposta in ('SI', 'FORSE'))""";
+                       and p.risposta = 'SI')""";
 
     /** Gli autori sospesi non contano. */
     private static final String AUTORI_ATTIVI = "join account a on a.id = r.account_id and not a.sospeso";
@@ -120,9 +120,12 @@ public class RecensioniService {
             throw ErroreApplicazione.datiNonValidi("TROPPO_TARDI",
                     "Le recensioni si lasciano fino a " + GIORNI_PER_VOTARE + " giorni dopo l'evento", null);
         }
+        if (!emailConfermata(io)) { // altrimenti bastano pochi account inventati per rovinare la media di qualcuno
+            throw ErroreApplicazione.vietato("EMAIL_NON_VERIFICATA", "Conferma la tua email prima di lasciare una recensione");
+        }
         if (!c_era(eventoId, io)) {
             throw ErroreApplicazione.vietato("NON_C_ERI",
-                    "La recensione la lascia chi si era iscritto o aveva risposto «Ci vado» o «Forse»");
+                    "La recensione la lascia chi si era iscritto o aveva risposto «Ci vado»");
         }
         String pulito = testo == null || testo.isBlank() ? null : testo.strip();
         Timestamp ora = Timestamp.from(adesso);
@@ -168,7 +171,7 @@ public class RecensioniService {
 
     /**
      * Ogni quarto d'ora: per gli eventi appena finiti (da meno di 3 giorni), un avviso a chi era iscritto
-     * o ha risposto "Ci vado"/"Forse": «… è finito: lascia una recensione». Una volta sola per evento.
+     * o ha risposto "Ci vado", cioè a chi può davvero scriverla: «… è finito: lascia una recensione». Una volta sola per evento.
      */
     @Scheduled(initialDelayString = "PT2M", fixedDelayString = "PT15M")
     @Transactional
@@ -186,9 +189,9 @@ public class RecensioniService {
             String titolo = db.sql("select titolo from evento where id = ?").param(id).query(String.class).single();
             List<Long> cerano = db.sql("""
                             select a.id from account a
-                            where not a.sospeso and a.id in (
+                            where not a.sospeso and a.email_verificata and a.id in (
                               select account_id from iscrizione where evento_id = :evento and not in_attesa
-                              union select account_id from partecipazione where evento_id = :evento and risposta in ('SI', 'FORSE'))
+                              union select account_id from partecipazione where evento_id = :evento and risposta = 'SI')
                               and a.id <> (select organizzatore_id from evento where id = :evento)""")
                     .param("evento", id).query(Long.class).list();
             for (long persona : cerano) {
@@ -220,7 +223,11 @@ public class RecensioniService {
 
     private boolean puòVotare(Evento evento, long io, Instant adesso) {
         return io != evento.organizzatoreId() && evento.pubblico() && evento.termine().isBefore(adesso)
-                && !evento.termine().plus(Duration.ofDays(GIORNI_PER_VOTARE)).isBefore(adesso) && c_era(evento.id(), io);
+                && !evento.termine().plus(Duration.ofDays(GIORNI_PER_VOTARE)).isBefore(adesso) && emailConfermata(io) && c_era(evento.id(), io);
+    }
+
+    private boolean emailConfermata(long io) {
+        return db.sql("select email_verificata from account where id = ?").param(io).query(Boolean.class).optional().orElse(false);
     }
 
     private boolean c_era(long eventoId, long io) {

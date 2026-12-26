@@ -128,6 +128,32 @@ class AvvisiTest {
     }
 
     @Test
+    void spostandoLEventoIlPromemoriaRiparteUnaVoltaSola() {
+        Account organizza = account("organizza.sp", true);
+        Account cuore = account("cuore.sp", true);
+        long id = evento(organizza.getId(), "Mercatino", "now() + interval '10 hours'");
+        jdbc.update("insert into preferito (account_id, evento_id) values (?, ?)", cuore.getId(), id);
+        avvisi.promemoria();
+        assertThat(avvisi.conta(cuore.getId())).isEqualTo(1);
+
+        // Spostato di poche ore: la data nuova è già nell'avviso del cambiamento, il promemoria non si ripete
+        jdbc.update("update evento set inizio = now() + interval '12 hours' where id = ?", id);
+        avvisi.dataSpostata(id);
+        avvisi.promemoria();
+        assertThat(avvisi.conta(cuore.getId())).isEqualTo(1);
+
+        // Spostato alla settimana dopo: il giorno prima il promemoria arriva di nuovo
+        jdbc.update("update evento set inizio = now() + interval '7 days' where id = ?", id);
+        avvisi.dataSpostata(id);
+        avvisi.promemoria();
+        assertThat(avvisi.conta(cuore.getId())).isEqualTo(1);
+        jdbc.update("update evento set inizio = now() + interval '20 hours' where id = ?", id);
+        avvisi.promemoria();
+        avvisi.promemoria();
+        assertThat(avvisi.conta(cuore.getId())).isEqualTo(2);
+    }
+
+    @Test
     void chiCiVaMostraSoloLeFacceDiChiLoHaScelto() throws Exception {
         Account organizza = account("organizza.cv", true);
         Account anna = account("anna.cv", true);
