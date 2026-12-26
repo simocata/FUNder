@@ -138,6 +138,10 @@ class DomandeTest {
         mvc.perform(delete(url + "/" + seconda).with(come(organizza)).with(csrf())).andExpect(status().isOk());
         mvc.perform(delete(url + "/" + seconda).with(come(organizza)).with(csrf())).andExpect(status().isNotFound());
 
+        // Tolto da chi organizza: chi l'aveva scritto riceve un avviso (per il primo no, l'ha cancellato da solo)
+        assertThat(jdbc.queryForList("select testo from notifica where account_id = ?", String.class, luca.getId()))
+                .containsExactly("Chi organizza «Mercato» ha tolto il tuo commento: Commento 2");
+
         // A evento finito si può ancora commentare
         long finito = evento(organizza.getId(), "Ieri", "now() - interval '1 day'");
         mvc.perform(post("/api/eventi/" + finito + "/domande").with(come(luca)).with(csrf())

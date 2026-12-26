@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.funder.backend.account.AccountRepository;
 import com.funder.backend.comune.ErroreResponse;
 import jakarta.servlet.DispatcherType;
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import org.springframework.context.annotation.Bean;
@@ -27,9 +26,9 @@ import org.springframework.security.web.header.writers.StaticHeadersWriter;
  * Le regole della "portineria" del backend: chi può entrare dove.
  *
  * <ul>
- *   <li>Visitatore (nessuna sessione): /api/auth/** e la spia /actuator/health</li>
+ *   <li>Visitatore (nessuna sessione): /api/auth/**, la spia /actuator/health, la lettura degli eventi e le pagine del sito</li>
  *   <li>Admin: tutto ciò che sta sotto /api/admin/**</li>
- *   <li>Tutto il resto: serve il login</li>
+ *   <li>Tutto il resto delle API: serve il login</li>
  * </ul>
  */
 @Configuration
@@ -51,9 +50,6 @@ public class ConfigurazioneSicurezza {
                         "/media/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/eventi/{id}/visita", "/api/assistenza").permitAll()
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
-                // Online il backend serve anche il sito React (vedi ConfigurazioneSito): pagine, script e
-                // immagini sono pubblici. Tutto ciò che sta sotto /api/ e /actuator/ resta sotto le regole qui sopra.
-                .requestMatchers(ConfigurazioneSicurezza::paginaDelSito).permitAll()
                 // Chi ha fatto il primo accesso con Google ma non ha finito la registrazione (permesso INCOMPLETO)
                 // può solo vedere chi è, finire la registrazione ed eliminare l'account
                 .requestMatchers(HttpMethod.GET, "/api/me").authenticated()
@@ -61,6 +57,13 @@ public class ConfigurazioneSicurezza {
                 .requestMatchers(HttpMethod.DELETE, "/api/me").authenticated()
                 // Cambio account: anche chi non ha ancora finito la registrazione con Google può tornare a un altro account
                 .requestMatchers("/api/me/account-collegati", "/api/me/account-collegati/**").authenticated()
+                // Tutto il resto delle API e della spia chiede il login: un indirizzo nuovo nasce quindi chiuso.
+                // Qui l'indirizzo si confronta già decodificato, cioè come lo leggeranno i controller.
+                .requestMatchers("/api/**", "/actuator/**").hasAnyRole("UTENTE", "ADMIN")
+                // Quello che rimane è il sito React, che online è servito dal backend (vedi ConfigurazioneSito):
+                // pagine, script e immagini si leggono senza login
+                .requestMatchers(HttpMethod.GET, "/**").permitAll()
+                .requestMatchers(HttpMethod.HEAD, "/**").permitAll()
                 .anyRequest().hasAnyRole("UTENTE", "ADMIN"))
 
             // Protezione CSRF con cookie XSRF-TOKEN (vedi SpaCsrfTokenRequestHandler)
@@ -126,14 +129,6 @@ public class ConfigurazioneSicurezza {
             "base-uri 'self'",
             "form-action 'self'",
             "frame-ancestors 'none'");
-
-    /** Una richiesta di lettura che non riguarda le API né la spia: una pagina o un file del sito. */
-    static boolean paginaDelSito(HttpServletRequest richiesta) {
-        String percorso = richiesta.getRequestURI().substring(richiesta.getContextPath().length());
-        return ("GET".equals(richiesta.getMethod()) || "HEAD".equals(richiesta.getMethod()))
-                && !percorso.startsWith("/api/") && !percorso.equals("/api")
-                && !percorso.startsWith("/actuator");
-    }
 
     /** Le password vengono "macinate" con BCrypt: non si torna indietro. */
     @Bean

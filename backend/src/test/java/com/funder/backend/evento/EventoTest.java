@@ -410,6 +410,35 @@ class EventoTest {
         mvc.perform(get("/api/eventi/" + id + "/chi-ci-va")).andExpect(jsonPath("$.totale").value(0));
     }
 
+    /** Da 12,50 a 99 euro dopo le iscrizioni: chi si è già iscritto deve saperlo. */
+    @Test
+    void seCambiaIlPrezzoChiSiEIscrittoRiceveUnAvviso() throws Exception {
+        Map<String, Object> corpo = evento("Cena", tra(5), musica);
+        corpo.put("iscrizione", true);
+        corpo.put("prezzo", 12.5);
+        long id = pubblicaOk(mario, corpo);
+        jdbc.update("insert into iscrizione (account_id, evento_id) values (?, ?)", lucia.getId(), id);
+
+        corpo.put("prezzo", "12.50"); // scritto in un altro modo, ma è lo stesso
+        corpo.put("titolo", "Cena in piazza");
+        modifica(id, corpo).andExpect(status().isOk());
+        assertThat(avvisiDi(lucia)).isEmpty();
+
+        corpo.put("prezzo", 99);
+        modifica(id, corpo).andExpect(status().isOk());
+        corpo.put("prezzo", 0);
+        modifica(id, corpo).andExpect(status().isOk());
+        assertThat(avvisiDi(lucia)).containsExactly(
+                "«Cena in piazza» è cambiato: ora costa 99,00 € (prima 12,50 €)",
+                "«Cena in piazza» è cambiato: ora è gratis (prima 99,00 €)");
+    }
+
+    /** I testi degli avvisi, dal primo all'ultimo (lo spazio prima di € è di quelli che non vanno a capo). */
+    private List<String> avvisiDi(Account a) {
+        return jdbc.queryForList("select replace(testo, chr(160), ' ') from notifica where account_id = ? order by id",
+                String.class, a.getId());
+    }
+
     @Test
     void siCancellaSoloIlProprioEvento() throws Exception {
         long id = pubblicaOk(mario, evento("Da cancellare"));

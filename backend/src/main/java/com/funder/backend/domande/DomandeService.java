@@ -20,7 +20,8 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>risponde (e può correggere la risposta) solo chi organizza;</li>
  *   <li>un commento lo cancella chi l'ha scritto, chi organizza o un admin.</li>
  * </ul>
- * Chi organizza riceve un avviso nella campanella a ogni commento, chi ha scritto quando arriva la risposta.
+ * Chi organizza riceve un avviso nella campanella a ogni commento; chi ha scritto quando arriva la risposta
+ * o quando il suo commento viene tolto da altri.
  */
 @Service
 @RequiredArgsConstructor
@@ -120,7 +121,14 @@ public class DomandeService {
         if (autore != io && io != evento.organizzatoreId() && !admin) {
             throw ErroreApplicazione.vietato("NON_TUA", "Puoi cancellare solo i tuoi commenti");
         }
+        String testo = db.sql("select testo from domanda where id = ?").param(domandaId).query(String.class).single();
         db.sql("delete from domanda where id = ?").param(domandaId).update();
+        if (autore != io && evento.pubblico()) { // tolto da altri: chi l'ha scritto non deve scoprirlo da solo
+            avvisi.notifica(autore, io == evento.organizzatoreId()
+                            ? "Chi organizza «%s» ha tolto il tuo commento: %s".formatted(evento.titolo(), testo)
+                            : "Il tuo commento su «%s» è stato tolto perché non rispettava le regole".formatted(evento.titolo()),
+                    "/eventi/" + eventoId + "#commenti");
+        }
         return elenco(eventoId, io, admin);
     }
 

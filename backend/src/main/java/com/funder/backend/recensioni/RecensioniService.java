@@ -23,7 +23,8 @@ import org.springframework.transaction.annotation.Transactional;
  *       non chi organizza;</li>
  *   <li>si scrive da quando l'evento finisce fino a {@value #GIORNI_PER_VOTARE} giorni dopo; si può cambiare o togliere;</li>
  *   <li>tutti vedono la media e le recensioni, sull'evento e sul profilo di chi organizza;</li>
- *   <li>appena l'evento finisce, queste persone ricevono un avviso nella campanella per lasciare una recensione.</li>
+ *   <li>appena l'evento finisce, queste persone ricevono un avviso nella campanella per lasciare una recensione;</li>
+ *   <li>se chi organizza cancella un evento finito, le recensioni restano sul suo profilo (V23).</li>
  * </ul>
  */
 @Service
@@ -55,10 +56,16 @@ public class RecensioniService {
             boolean finito) {
     }
 
-    public record EventoBreve(long id, String titolo) {
+    /** id: null se l'evento è stato cancellato (la sua pagina non c'è più, la recensione sì). */
+    public record EventoBreve(Long id, String titolo) {
     }
 
-    public record RecensioneProfilo(Faccia autore, int voto, String testo, Instant quando, EventoBreve evento) {
+    /**
+     * daTogliere: solo per le recensioni rimaste da un evento cancellato, e solo a chi le può togliere (chi l'ha scritta
+     * o un admin); altrimenti null. Le altre si tolgono dalla pagina dell'evento.
+     */
+    public record RecensioneProfilo(Faccia autore, int voto, String testo, Instant quando, EventoBreve evento,
+            Long daTogliere) {
     }
 
     public record RecensioniProfilo(Riepilogo riepilogo, List<RecensioneProfilo> ultime) {
@@ -76,10 +83,21 @@ public class RecensioniService {
     /** Gli autori sospesi non contano. */
     private static final String AUTORI_ATTIVI = "join account a on a.id = r.account_id and not a.sospeso";
 
+    private static final String DI_UN_EVENTO = "(select account_id, voto from recensione where evento_id = :chi) r";
+
+    /** Tutte quelle di chi organizza: dei suoi eventi visibili e di quelli finiti che poi ha cancellato. */
+    private static final String DI_UN_PROFILO = """
+            (select x.account_id, x.voto, x.testo, x.modificata_il, e.id as evento_id, e.titolo, null::bigint as rimasta
+             from recensione x join evento e on e.id = x.evento_id
+             where e.organizzatore_id = :chi and e.visibile
+             union all
+             select account_id, voto, testo, modificata_il, null, titolo_evento, id
+             from recensione_rimasta where organizzatore_id = :chi) r""";
+
     @Transactional(readOnly = true)
     public RecensioniEvento evento(long eventoId, Long io, boolean admin) {
         Evento evento = trova(eventoId, io, admin);
-        Riepilogo riepilogo = riepilogo("r.evento_id = :chi", eventoId);
+        Riepilogo riepilogo = riepilogo(DI_UN_EVENTO, eventoId);
         List<Recensione> elenco = db.sql("""
                         select a.username, a.nome, a.foto, r.voto, r.testo, r.modificata_il, r.account_id
                         from recensione r %s
@@ -145,26 +163,58 @@ public class RecensioniService {
         return evento(eventoId, io, false);
     }
 
-    /** I voti agli eventi pubblici organizzati da questo profilo. */
+    /** I voti agli eventi pubblici organizzati da questo profilo. io: null se chi guarda non ha fatto l'accesso. */
     @Transactional(readOnly = true)
-    public RecensioniProfilo profilo(String username) {
+    public RecensioniProfilo profilo(String username, Long io, boolean admin) {
         Long organizzatore = db.sql("select id from account where lower(username) = lower(?) and not sospeso")
                 .param(username).query(Long.class).optional()
                 .orElseThrow(() -> ErroreApplicazione.nonTrovato("PROFILO_NON_TROVATO", "Questo profilo non esiste"));
-        Riepilogo riepilogo = riepilogo("r.evento_id in (select id from evento where organizzatore_id = :chi and visibile)",
-                organizzatore);
+        Riepilogo riepilogo = riepilogo(DI_UN_PROFILO, organizzatore);
         List<RecensioneProfilo> ultime = db.sql("""
-                        select a.username, a.nome, a.foto, r.voto, r.testo, r.modificata_il, e.id, e.titolo
-                        from recensione r %s
-                        join evento e on e.id = r.evento_id and e.visibile and e.organizzatore_id = :chi
+                        select a.username, a.nome, a.foto, r.voto, r.testo, r.modificata_il, r.evento_id, r.titolo,
+                               r.rimasta, r.account_id
+                        from %s %s
                         where r.testo is not null
                         order by r.modificata_il desc
-                        limit :quante""".formatted(AUTORI_ATTIVI))
+                        limit :quante""".formatted(DI_UN_PROFILO, AUTORI_ATTIVI))
                 .param("chi", organizzatore).param("quante", ULTIME_SUL_PROFILO)
                 .query((r, n) -> new RecensioneProfilo(faccia(r), r.getInt(4), r.getString(5), r.getTimestamp(6).toInstant(),
-                        new EventoBreve(r.getLong(7), r.getString(8))))
+                        new EventoBreve(r.getObject(7, Long.class), r.getString(8)),
+                        admin || (io != null && r.getLong(10) == io) ? r.getObject(9, Long.class) : null))
                 .list();
         return new RecensioniProfilo(riepilogo, ultime);
+    }
+
+    // ── Quando l'evento finito viene cancellato ──
+
+    /**
+     * Le recensioni di un evento finito restano sul profilo di chi lo organizzava: altrimenti basterebbe cancellarlo
+     * per far sparire quelle brutte. Da chiamare PRIMA di cancellarlo. Quelle di un evento nascosto non si vedevano:
+     * se ne vanno con lui.
+     */
+    @Transactional
+    public void conserva(long eventoId) {
+        db.sql("""
+                        insert into recensione_rimasta (organizzatore_id, account_id, titolo_evento, voto, testo, creata_il, modificata_il)
+                        select e.organizzatore_id, r.account_id, e.titolo, r.voto, r.testo, r.creata_il, r.modificata_il
+                        from recensione r join evento e on e.id = r.evento_id
+                        where e.id = ? and e.visibile""").param(eventoId).update();
+    }
+
+    /** Una recensione rimasta la toglie chi l'ha scritta, o un admin (e allora chi l'ha scritta riceve un avviso). */
+    @Transactional
+    public void togliRimasta(long id, long io, boolean admin) {
+        record Rimasta(long autore, String titolo) {
+        }
+        Rimasta rimasta = db.sql("select account_id, titolo_evento from recensione_rimasta where id = ?").param(id)
+                .query((r, n) -> new Rimasta(r.getLong(1), r.getString(2))).optional()
+                .filter(r -> admin || r.autore() == io)
+                .orElseThrow(() -> ErroreApplicazione.nonTrovato("RECENSIONE_NON_TROVATA", "Questa recensione non c'è più"));
+        db.sql("delete from recensione_rimasta where id = ?").param(id).update();
+        if (rimasta.autore() != io) {
+            avvisi.notifica(rimasta.autore(),
+                    "La tua recensione di «%s» è stata tolta perché non rispettava le regole".formatted(rimasta.titolo()), null);
+        }
     }
 
     // ── L'avviso a fine evento ──
@@ -203,11 +253,9 @@ public class RecensioniService {
 
     // ── Aiuti ──
 
-    private Riepilogo riepilogo(String condizione, long chi) {
+    private Riepilogo riepilogo(String recensioni, long chi) {
         long[] conteggi = new long[5];
-        db.sql("""
-                        select r.voto, count(*) from recensione r %s
-                        where %s group by r.voto""".formatted(AUTORI_ATTIVI, condizione))
+        db.sql("select r.voto, count(*) from %s %s group by r.voto".formatted(recensioni, AUTORI_ATTIVI))
                 .param("chi", chi)
                 .query((r, n) -> conteggi[r.getInt(1) - 1] = r.getLong(2))
                 .list();

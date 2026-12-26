@@ -8,7 +8,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * La campanella di un evento ("Avvisami se cambia"): se è accesa arriva un avviso quando l'evento cambia data,
- * ora o luogo, o viene cancellato.
+ * ora, luogo o prezzo, o viene cancellato.
  * <p>
  * Nella tabella campanella_evento c'è una riga solo se la persona ha toccato la campanella. Senza riga è accesa
  * per chi ha messo il cuore o ha risposto "Ci vado"/"Forse". Chi è iscritto riceve comunque gli avvisi sui

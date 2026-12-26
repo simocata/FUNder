@@ -6,8 +6,10 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
@@ -119,9 +121,12 @@ public class IscrizioneService {
             throw ErroreApplicazione.datiNonValidi("PERSONE_NON_VALIDE", "Le persone possono essere da 1 a " + MAX_PERSONE, "persone");
         }
         Evento evento = trovaPerIscriversi(eventoId, chi);
-        long occupati = occupati(eventoId);
-        boolean attesaPresente = db.sql("select count(*) from iscrizione where evento_id = ? and in_attesa")
-                .param(eventoId).query(Long.class).single() > 0;
+        Integer posti = evento.postiMassimi();
+        if (posti != null && persone > posti) { // non ci starebbero mai, nemmeno aspettando
+            throw ErroreApplicazione.datiNonValidi("PERSONE_TROPPE", posti == 1
+                    ? "C'è un posto solo in tutto: puoi iscrivere una persona"
+                    : "I posti in tutto sono %d: puoi iscrivere al massimo %d persone".formatted(posti, posti), "persone");
+        }
         Boolean esistente = db.sql("select in_attesa from iscrizione where evento_id = ? and account_id = ?")
                 .params(eventoId, chi).query(Boolean.class).optional().orElse(null);
 
@@ -130,20 +135,27 @@ public class IscrizioneService {
                 throw ErroreApplicazione.conflitto("EVENTO_TUO", "È un tuo evento: non serve iscriverti, e il posto resta per gli altri", null);
             }
             controllaEmailConfermata(chi);
-            // Chi arriva dopo non passa avanti a chi aspetta già
-            boolean sta = evento.postiMassimi() == null || (!attesaPresente && occupati + persone <= evento.postiMassimi());
+            // Prima chi aspetta già e ora ci sta. Chi resta in attesa chiede più posti di quelli liberi:
+            // non deve fermare chi arriva dopo e ne chiede meno (è la stessa regola di promuovi)
+            promuovi(eventoId);
+            long liberi = posti == null ? Long.MAX_VALUE : Math.max(posti - occupati(eventoId), 0);
+            boolean sta = persone <= liberi;
             db.sql("insert into iscrizione (account_id, evento_id, persone, in_attesa) values (?, ?, ?, ?)")
                     .params(chi, eventoId, persone, !sta).update();
             email(chi, sta ? "Sei iscritto: " + evento.titolo() : "Sei in lista d'attesa: " + evento.titolo(), evento,
-                    sta ? "ti sei iscritto per %d %s.".formatted(persone, persone == 1 ? "persona" : "persone")
-                            : "i posti sono finiti: sei in lista d'attesa per %d %s. Se si libera un posto ti scriviamo.".formatted(persone, persone == 1 ? "persona" : "persone"));
+                    sta ? "ti sei iscritto per %s.".formatted(quante(persone))
+                            : liberi == 0
+                            ? "i posti sono finiti: sei in lista d'attesa per %s. Se si libera un posto ti scriviamo.".formatted(quante(persone))
+                            : ("%s e tu ne hai chiesti %d: sei in lista d'attesa, ti scriviamo appena si liberano. "
+                                    + "Se ti basta meno, cambia il numero di persone dalla pagina dell'evento e sei dentro subito.")
+                                    .formatted(liberi == 1 ? "resta un posto solo" : "restano %d posti".formatted(liberi), persone));
             return;
         }
         // Già iscritto: si cambia il numero di persone. Se non ci stanno più, si resta come si era.
         if (!esistente) {
             long attuali = db.sql("select persone from iscrizione where evento_id = ? and account_id = ?")
                     .params(eventoId, chi).query(Long.class).single();
-            if (evento.postiMassimi() != null && occupati - attuali + persone > evento.postiMassimi()) {
+            if (posti != null && occupati(eventoId) - attuali + persone > posti) {
                 throw ErroreApplicazione.conflitto("POSTI_FINITI", "Non ci sono abbastanza posti per tutte queste persone", "persone");
             }
         }
@@ -187,7 +199,7 @@ public class IscrizioneService {
             avvisi.notifica(chi.account(), "Si è liberato un posto: ora sei iscritto a «%s»".formatted(evento.titolo()),
                     "/eventi/" + eventoId);
             email(chi.account(), "Si è liberato un posto: " + evento.titolo(), evento,
-                    "si è liberato un posto: ora sei iscritto per %d %s.".formatted(chi.persone(), chi.persone() == 1 ? "persona" : "persone"));
+                    "si è liberato un posto: ora sei iscritto per %s.".formatted(quante(chi.persone())));
         }
     }
 
@@ -264,7 +276,11 @@ public class IscrizioneService {
             Evento evento = trova(id, null, true, false);
             List<Iscritto> tutti = elenco(id);
             List<Iscritto> confermati = tutti.stream().filter(i -> !i.inAttesa()).toList();
+            Set<String> loVogliono = chiVuoleIlPromemoria(id);
             for (Iscritto iscritto : confermati) {
+                if (!loVogliono.contains(iscritto.username())) {
+                    continue;
+                }
                 eventi.publishEvent(new EmailDaInviare(iscritto.email(), "Promemoria: " + evento.titolo(), """
                         Ciao @%s,
 
@@ -274,9 +290,12 @@ public class IscrizioneService {
                         I dettagli: %s
 
                         Se non puoi più venire, disdici dalla pagina dell'evento: libererai il posto per qualcun altro.
+
+                        ---
+                        Non vuoi più ricevere promemoria? Cambia le tue scelte qui: %s/impostazioni
                         """.formatted(iscritto.username(), evento.titolo(), QUANDO.format(evento.inizio()), evento.luogo(),
                         evento.indirizzo(), iscritto.persone(), iscritto.persone() == 1 ? "persona" : "persone",
-                        link(evento))));
+                        link(evento), indirizzoSito)));
             }
             long persone = confermati.stream().mapToLong(Iscritto::persone).sum();
             long attesa = tutti.size() - confermati.size();
@@ -298,7 +317,19 @@ public class IscrizioneService {
         }
     }
 
+    /** Gli iscritti che ricevono l'email: chi ha spento i promemoria nelle Impostazioni ha solo l'avviso sul sito. */
+    private Set<String> chiVuoleIlPromemoria(long eventoId) {
+        return new HashSet<>(db.sql("""
+                        select a.username from iscrizione i join account a on a.id = i.account_id
+                        where i.evento_id = ? and a.avvisi_promemoria and a.email_verificata and not a.sospeso""")
+                .param(eventoId).query(String.class).list());
+    }
+
     // ── Dettagli ──
+
+    private static String quante(int persone) {
+        return persone + (persone == 1 ? " persona" : " persone");
+    }
 
     private long occupati(long eventoId) {
         return db.sql("select coalesce(sum(persone), 0) from iscrizione where evento_id = ? and not in_attesa")

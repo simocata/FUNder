@@ -237,6 +237,8 @@ Legenda: 🔓 aperto a tutti · 👤 serve il login · 🛡️ solo admin
 | 🔓 | `GET /api/profili/{username}/seguaci` · `/seguiti` | Elenchi di chi segue e chi è seguito |
 | 👤 | `POST` · `DELETE /api/profili/{username}/segui` | Segui / non seguire più |
 | 👤 | `PUT` · `DELETE /api/profili/{username}/campanella` | Campanella del profilo: avvisi sui nuovi eventi (accenderla fa anche seguire) |
+| 🔓 | `GET /api/profili/{username}/recensioni` | Media e ultime recensioni ai suoi eventi, anche a quelli finiti che ha cancellato |
+| 👤 | `DELETE /api/recensioni/{id}` | Toglie una recensione rimasta da un evento cancellato (chi l'ha scritta o un admin) |
 
 ### Eventi e categorie (`evento/`, `categoria/`)
 
@@ -249,7 +251,7 @@ Legenda: 🔓 aperto a tutti · 👤 serve il login · 🛡️ solo admin
 | 🔓 | `POST /api/eventi/{id}/visita` | Conta una visita (stesso indirizzo e stesso evento: una ogni mezz'ora) |
 | 👤 | `GET /api/eventi/seguiti` | "Dai profili che segui" |
 | 👤 | `POST /api/eventi` | Pubblica (solo con email verificata), anche ripetuto ogni settimana |
-| 👤 | `PUT` · `DELETE /api/eventi/{id}` | Modifica / cancella (solo il proprietario) |
+| 👤 | `PUT` · `DELETE /api/eventi/{id}` | Modifica / cancella (solo il proprietario). A evento finito la data non si cambia più |
 | 👤 | `PUT` · `DELETE /api/eventi/{id}/preferito` | Il cuore |
 | 👤 | `POST /api/eventi/{id}/segnalazioni` | Segnala un evento |
 | 🔓 | `GET /api/categorie` | Lista delle categorie attive |
@@ -538,3 +540,8 @@ Cose da decidere più avanti, quando serviranno:
 - **v0.14** (cambio account e campo "Dove", V16): più account nello stesso browser (massimo 5) dentro una sola sessione, con `account.versione_sessione` per togliere gli account dopo un cambio password o una sospensione; i luoghi suggeriti diventano pubblici (limite 90 al minuto) per il campo "Dove" della home, che sostituisce il pulsante "Vicino a me" con "Usa la tua posizione". Tolto Dependabot: le librerie si aggiornano a mano.
 - **Quando un evento è finito** (V21): una sola regola, la colonna `evento.termine` calcolata dal database (la fine, oppure 6 ore dopo l'inizio se manca). La usano ricerche, profili, sondaggio, iscrizioni, commenti, recensioni, statistiche e, tramite l'API, anche il sito e il calendario: non rifare il conto altrove.
 - **Cambio email e password** (V22): il nuovo indirizzo aspetta in `token_email.nuova_email` finché non si apre il link; cambiando la password i link in sospeso non valgono più.
+- **Eventi finiti e recensioni** (V23): un evento finito si può ancora correggere, ma non spostare (iscritti e recensioni sono di quella volta: per rifarlo c'è "Duplica"). Se chi organizza lo cancella, le recensioni passano in `recensione_rimasta`: restano sul suo profilo e nella media, senza la pagina dell'evento, e nessuno riceve "è stato cancellato". Se lo cancella un admin spariscono anche quelle.
+- **Iscrizioni e posti**: il posto va a chi ci sta. Chi aspetta con una richiesta troppo grande non ferma chi arriva dopo e ne chiede meno, e non si possono chiedere più posti di quelli che esistono in tutto.
+- **Foto dal telefono**: il sito le rimpicciolisce prima di inviarle (2048 px eventi e copertina, 800 px profilo), così non si fermano ai limiti di peso del backend, che restano.
+- **Avvisi**: "è cambiato" arriva per data, luogo e prezzo; c'è un avviso anche se gli eventi spariscono (o tornano) perché chi li organizza è stato sospeso (o riattivato), e se qualcun altro toglie un tuo commento. Chi ha spento i promemoria non riceve nemmeno quello da iscritto.
+- **Accessi**: in `ConfigurazioneSicurezza` tutto ciò che sta sotto `/api` è chiuso se non è scritto il contrario, e il controllo si fa sull'indirizzo già decodificato.

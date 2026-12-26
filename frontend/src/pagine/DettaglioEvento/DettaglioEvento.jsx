@@ -62,6 +62,7 @@ export default function DettaglioEvento() {
       queryClient.removeQueries({ queryKey: ['evento', id] })
       queryClient.invalidateQueries({ queryKey: ['eventi'] })
       queryClient.invalidateQueries({ queryKey: ['mieiEventi'] })
+      queryClient.invalidateQueries({ queryKey: ['recensioni-profilo'] })
       navigate('/i-miei-eventi', { replace: true })
     },
     onError: (e) => setErrore(e.message),
@@ -100,7 +101,8 @@ export default function DettaglioEvento() {
   const nomeOrganizzatore = evento.organizzatore.nome || `@${evento.organizzatore.username}`
 
   function conferma() {
-    if (window.confirm('Vuoi cancellare questo evento? Non si può annullare.')) {
+    const recensioni = finito ? ' Le recensioni, se ce ne sono, restano sul tuo profilo.' : ''
+    if (window.confirm(`Vuoi cancellare questo evento? Non si può annullare.${recensioni}`)) {
       setErrore(null)
       cancella.mutate()
     }
