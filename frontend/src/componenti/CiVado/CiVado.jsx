@@ -4,6 +4,7 @@ import * as api from '../../api/eventi.js'
 import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
 import { eventoFinito } from '../../utilita/date.js'
 import { useRitorno } from '../../utilita/useRitorno.js'
+import ErroreCaricamento from '../ErroreCaricamento/ErroreCaricamento.jsx'
 import styles from './CiVado.module.css'
 
 const SCELTE = [
@@ -20,13 +21,15 @@ export default function CiVado({ evento }) {
   const queryClient = useQueryClient()
   const chiave = ['partecipazione', String(evento.id), utente?.username]
 
-  const { data } = useQuery({ queryKey: chiave, queryFn: () => api.partecipazione(evento.id), enabled: evento.chiediPartecipazione })
+  const richiesta = useQuery({ queryKey: chiave, queryFn: () => api.partecipazione(evento.id), enabled: evento.chiediPartecipazione })
+  const { data } = richiesta
   const cambia = useMutation({
     mutationFn: ({ risposta }) => (risposta ? api.rispondi(evento.id, risposta) : api.ritira(evento.id)),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['partecipazione', String(evento.id)] }),
   })
 
-  if (!evento.chiediPartecipazione || !data) return null
+  if (!evento.chiediPartecipazione) return null
+  if (!data) return richiesta.isError ? <ErroreCaricamento query={richiesta} cosa="il sondaggio «Chi viene?»" /> : null
   const finito = eventoFinito(evento)
   const totale = data.vanno + data.forse + data.non
 

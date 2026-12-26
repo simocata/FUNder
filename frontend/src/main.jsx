@@ -74,8 +74,17 @@ const router = createBrowserRouter([
   },
 ])
 
-// TanStack Query: si occupa di caricamento, errori e memoria delle risposte
-const queryClient = new QueryClient()
+// TanStack Query: si occupa di caricamento, errori e memoria delle risposte.
+// Se una richiesta va male riprova da solo un paio di volte, ma solo quando può servire: non se il server ha detto di no
+// (errori 4xx) e non dopo una lunga attesa andata a vuoto. Così il messaggio con «Riprova» arriva subito.
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: (tentativi, errore) =>
+        tentativi < 2 && errore.codice !== 'TEMPO_SCADUTO' && !(errore.stato >= 400 && errore.stato < 500),
+    },
+  },
+})
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

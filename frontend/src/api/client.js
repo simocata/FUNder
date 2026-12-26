@@ -4,9 +4,14 @@
 // Cosa fa per noi:
 //  - manda sempre il cookie di sessione (credentials);
 //  - aggiunge il timbro CSRF (copiato dal cookie XSRF-TOKEN) alle richieste che cambiano qualcosa;
-//  - trasforma gli errori del backend ({codice, messaggio, campo}) in un ErroreApi leggibile.
+//  - trasforma gli errori del backend ({codice, messaggio, campo}) in un ErroreApi leggibile;
+//  - non aspetta all'infinito: dopo 15 secondi senza risposta lo dice.
 
 export const SESSIONE_FINITA = 'funder:sessione-finita'
+
+// Dopo quanto smettere di aspettare una risposta. Con le foto si aspetta di più: da telefono possono volerci minuti.
+const ATTESA = 15_000
+const ATTESA_FILE = 180_000
 
 export class ErroreApi extends Error {
   constructor(stato, codice, messaggio, campo = null) {
@@ -24,9 +29,9 @@ function leggiCookie(nome) {
 
 // Il backend manda il timbro CSRF in un cookie a ogni risposta. Se per caso non c'è ancora
 // (prima richiesta in assoluto), ne chiediamo uno con una richiesta innocua.
-async function timbroCsrf() {
+async function timbroCsrf(signal) {
   if (!leggiCookie('XSRF-TOKEN')) {
-    await fetch('/api/me', { credentials: 'same-origin' })
+    await fetch('/api/me', { credentials: 'same-origin', signal })
   }
   return leggiCookie('XSRF-TOKEN')
 }
@@ -36,24 +41,36 @@ async function invia(metodo, indirizzo, corpo, giaRiprovato = false) {
   // Con FormData (file) il browser scrive da solo il Content-Type, con il "confine" tra le parti
   const conFile = corpo instanceof FormData
   if (corpo !== undefined && !conFile) intestazioni['Content-Type'] = 'application/json'
-  if (metodo !== 'GET') {
-    const timbro = await timbroCsrf()
-    if (timbro) intestazioni['X-XSRF-TOKEN'] = timbro
-  }
+  const signal = AbortSignal.timeout?.(conFile ? ATTESA_FILE : ATTESA) // i browser vecchi non ce l'hanno: aspettano e basta
 
   let risposta
+  let testo
   try {
+    if (metodo !== 'GET') {
+      const timbro = await timbroCsrf(signal)
+      if (timbro) intestazioni['X-XSRF-TOKEN'] = timbro
+    }
     risposta = await fetch(indirizzo, {
       method: metodo,
       credentials: 'same-origin',
       headers: intestazioni,
       body: corpo === undefined ? undefined : conFile ? corpo : JSON.stringify(corpo),
+      signal,
     })
-  } catch {
+    testo = await risposta.text()
+  } catch (e) {
+    if (e.name === 'TimeoutError') {
+      throw new ErroreApi(
+        0,
+        'TEMPO_SCADUTO',
+        metodo === 'GET'
+          ? 'Il server ci mette troppo a rispondere. Riprova tra poco.'
+          : 'Il server ci mette troppo a rispondere. Prima di riprovare, ricarica la pagina e controlla se è già andata a buon fine.',
+      )
+    }
     throw new ErroreApi(0, 'RETE', 'Non riesco a raggiungere il server. Controlla la connessione e riprova.')
   }
 
-  const testo = await risposta.text()
   let dati = null
   if (testo) {
     try {

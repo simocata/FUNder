@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import * as api from '../../api/eventi.js'
@@ -10,8 +10,11 @@ import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
 import SchedaEvento from '../../componenti/SchedaEvento/SchedaEvento.jsx'
 import styles from '../../componenti/Modulo/Modulo.module.css'
 import stiliFoto from './ModuloEvento.module.css'
+import { cancellaBozza, leggiBozza, salvaBozza } from '../../utilita/bozze.js'
 import { inputDaIso, isoDaInput } from '../../utilita/date.js'
+import { useAvvisoUscita } from '../../utilita/useAvvisoUscita.js'
 import { useTitolo } from '../../utilita/useTitolo.js'
+import { controllaEvento } from './controllaEvento.js'
 
 // La mappa (e la libreria Leaflet) si scarica solo quando serve
 const Mappa = lazy(() => import('../../componenti/Mappa/Mappa.jsx'))
@@ -19,37 +22,6 @@ const Mappa = lazy(() => import('../../componenti/Mappa/Mappa.jsx'))
 const MAX_CATEGORIE = 3
 const MAX_FOTO = 3
 const MAX_BYTE_FOTO = 5 * 1024 * 1024
-
-// La bozza di un evento nuovo resta in questo browser: chiudendo la pagina per sbaglio non si perde niente
-// (le foto no: sono file, vanno riscelte)
-const CHIAVE_BOZZA = 'funder:bozza-evento'
-
-function leggiBozza() {
-  try {
-    const bozza = JSON.parse(localStorage.getItem(CHIAVE_BOZZA))
-    return bozza && typeof bozza === 'object' && bozza.titolo !== undefined ? { ...vuoto, ...bozza } : null
-  } catch {
-    return null
-  }
-}
-
-function salvaBozza(dati) {
-  try {
-    const qualcosa = dati.titolo || dati.descrizione || dati.luogo || dati.indirizzo || dati.inizio
-    if (qualcosa) localStorage.setItem(CHIAVE_BOZZA, JSON.stringify(dati))
-    else localStorage.removeItem(CHIAVE_BOZZA)
-  } catch {
-    // memoria del browser piena o bloccata: niente bozza
-  }
-}
-
-function cancellaBozza() {
-  try {
-    localStorage.removeItem(CHIAVE_BOZZA)
-  } catch {
-    // niente
-  }
-}
 
 const vuoto = {
   titolo: '',
@@ -144,10 +116,12 @@ function FormEvento({ id, iniziale, fotoIniziali, fotoDaCopiare = [], copiaDi = 
   const queryClient = useQueryClient()
   // Un evento nuovo (non una copia) riparte dalla bozza, se c'è
   const usaBozza = !modifica && !copiaDi
-  const [bozzaRipresa, setBozzaRipresa] = useState(() => usaBozza && leggiBozza() !== null)
-  const [dati, setDati] = useState(() => (usaBozza && leggiBozza()) || iniziale)
+  const [bozza] = useState(() => (usaBozza ? leggiBozza(utente.id) : null))
+  const [bozzaRipresa, setBozzaRipresa] = useState(bozza !== null)
+  const [dati, setDati] = useState(() => (bozza ? { ...vuoto, ...bozza } : iniziale))
   const [sopra, setSopra] = useState(false) // una foto trascinata sopra la zona delle foto
-  const [errore, setErrore] = useState(null) // { campo, messaggio }
+  const [errori, setErrori] = useState({}) // { campo: messaggio }, tutti insieme; "generale" se non riguarda un campo
+  const [invii, setInvii] = useState(0) // quante volte il modulo è tornato indietro con errori
   const [posizione, setPosizione] = useState('')
   const [cercando, setCercando] = useState(false)
   const [fotoTenute, setFotoTenute] = useState(fotoIniziali) // foto già pubblicate (in modifica)
@@ -155,14 +129,19 @@ function FormEvento({ id, iniziale, fotoIniziali, fotoDaCopiare = [], copiaDi = 
   const anteprime = useRef([])
   const modulo = useRef(null)
 
-  // Quando qualcosa non va, la pagina va dritta al punto sbagliato (e il cursore nella casella)
+  function respingi(nuovi) {
+    setErrori(nuovi)
+    setInvii((n) => n + 1)
+  }
+
+  // Quando il modulo torna indietro, la pagina va dritta al primo punto sbagliato (e il cursore nella casella)
   useEffect(() => {
-    const punto = errore && modulo.current.querySelector('[aria-invalid="true"], [data-errore]')
+    const punto = invii > 0 && modulo.current.querySelector('[aria-invalid="true"], [data-errore]')
     if (!punto) return
     const calmo = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     punto.scrollIntoView({ block: 'center', behavior: calmo ? 'auto' : 'smooth' })
     punto.focus({ preventScroll: true })
-  }, [errore])
+  }, [invii])
 
   // L'email può essere stata confermata in un'altra scheda: richiediamo "chi sono?" prima di avvisare a vuoto
   useEffect(() => {
@@ -198,13 +177,23 @@ function FormEvento({ id, iniziale, fotoIniziali, fotoDaCopiare = [], copiaDi = 
   // La bozza si salva da sola mezzo secondo dopo l'ultima modifica
   useEffect(() => {
     if (!usaBozza) return
-    const attesa = setTimeout(() => salvaBozza(dati), 500)
+    const attesa = setTimeout(() => salvaBozza(utente.id, dati), 500)
     return () => clearTimeout(attesa)
-  }, [dati, usaBozza])
+  }, [dati, usaBozza, utente.id])
+
+  // Modificando (o copiando) un evento la bozza non c'è: uscendo senza salvare si perderebbe tutto
+  const salvato = useRef(false)
+  const [allInizio] = useState(() => JSON.stringify(iniziale))
+  const cambiato =
+    !usaBozza &&
+    (JSON.stringify(dati) !== allInizio || (modifica && (nuoveFoto.length > 0 || fotoTenute.length !== fotoIniziali.length)))
+  const daChiedere = useCallback(() => cambiato && !salvato.current, [cambiato])
+  useAvvisoUscita(daChiedere, 'Hai delle modifiche non salvate. Vuoi uscire e perderle?')
 
   function ricomincia() {
-    cancellaBozza()
+    cancellaBozza(utente.id)
     setDati(vuoto)
+    setErrori({})
     setBozzaRipresa(false)
   }
 
@@ -219,7 +208,8 @@ function FormEvento({ id, iniziale, fotoIniziali, fotoDaCopiare = [], copiaDi = 
         ? api.modificaEvento(id, corpo, nuoveFoto.map((f) => f.file), fotoTenute.map((f) => f.id))
         : api.creaEvento(corpo, nuoveFoto.map((f) => f.file)),
     onSuccess: (evento) => {
-      if (usaBozza) cancellaBozza()
+      if (usaBozza) cancellaBozza(utente.id)
+      salvato.current = true
       queryClient.setQueryData(['evento', String(evento.id)], evento)
       queryClient.invalidateQueries({ queryKey: ['eventi'] })
       queryClient.invalidateQueries({ queryKey: ['mieiEventi'] })
@@ -231,14 +221,21 @@ function FormEvento({ id, iniziale, fotoIniziali, fotoDaCopiare = [], copiaDi = 
         invio.mutate({ ...corpo, togliIscritti: true })
         return
       }
-      setErrore({ campo: e.campo, messaggio: e.message })
+      respingi({ [e.campo ?? 'generale']: e.message })
     },
   })
 
-  const cambia = (campo) => (valore) => setDati((d) => ({ ...d, [campo]: valore }))
-  const erroreDi = (campo) => (errore?.campo === campo ? errore.messaggio : undefined)
+  // Correggendo un campo, il suo errore se ne va
+  const togliErrori = (...campi) =>
+    setErrori((tutti) => (campi.some((c) => tutti[c]) ? Object.fromEntries(Object.entries(tutti).filter(([c]) => !campi.includes(c))) : tutti))
+  const cambia = (campo) => (valore) => {
+    setDati((d) => ({ ...d, [campo]: valore }))
+    togliErrori(campo, ...(campo === 'inizio' ? ['fine'] : campo === 'partecipazione' ? ['iscrizione', 'postiMassimi'] : []))
+  }
+  const erroreDi = (campo) => errori[campo]
 
   function alternaCategoria(idCategoria) {
+    togliErrori('categorie')
     setDati((d) => ({
       ...d,
       categorie: d.categorie.includes(idCategoria)
@@ -260,7 +257,8 @@ function FormEvento({ id, iniziale, fotoIniziali, fotoDaCopiare = [], copiaDi = 
     aggiungiFile(Array.from(evento.dataTransfer.files))
   }
 
-  function aggiungiFile(scelte) {    const posti = MAX_FOTO - fotoTenute.length - nuoveFoto.length
+  function aggiungiFile(scelte) {
+    const posti = MAX_FOTO - fotoTenute.length - nuoveFoto.length
     const valide = []
     let messaggio = null
     for (const file of scelte) {
@@ -277,7 +275,8 @@ function FormEvento({ id, iniziale, fotoIniziali, fotoDaCopiare = [], copiaDi = 
       }
     }
     setNuoveFoto((attuali) => [...attuali, ...valide])
-    setErrore(messaggio ? { campo: 'foto', messaggio } : null)
+    togliErrori('foto')
+    if (messaggio) setErrori((tutti) => ({ ...tutti, foto: messaggio }))
   }
 
   function togliNuovaFoto(anteprima) {
@@ -289,6 +288,7 @@ function FormEvento({ id, iniziale, fotoIniziali, fotoDaCopiare = [], copiaDi = 
 
   function scegliPosizione(lat, lng) {
     setDati((d) => ({ ...d, latitudine: lat.toFixed(6), longitudine: lng.toFixed(6) }))
+    togliErrori('latitudine', 'longitudine')
     setPosizione('')
   }
 
@@ -301,6 +301,7 @@ function FormEvento({ id, iniziale, fotoIniziali, fotoDaCopiare = [], copiaDi = 
       latitudine: voce.latitudine.toFixed(6),
       longitudine: voce.longitudine.toFixed(6),
     }))
+    togliErrori('luogo', 'indirizzo', 'latitudine', 'longitudine')
     setPosizione('Luogo trovato: se la puntina non è nel punto giusto, trascinala.')
   }
 
@@ -342,19 +343,15 @@ function FormEvento({ id, iniziale, fotoIniziali, fotoDaCopiare = [], copiaDi = 
 
   function invia(evento) {
     evento.preventDefault()
-    setErrore(null)
-    if (fotoTenute.length + nuoveFoto.length === 0) {
-      setErrore({ campo: 'foto', messaggio: 'Aggiungi almeno una foto' })
+    const trovati = controllaEvento(dati, {
+      inizioDiPrima: modifica ? iniziale.inizio : null,
+      quanteFoto: fotoTenute.length + nuoveFoto.length,
+    })
+    if (Object.keys(trovati).length > 0) {
+      respingi(trovati)
       return
     }
-    if (coordinata(dati.latitudine) === null || coordinata(dati.longitudine) === null) {
-      setErrore({ campo: 'latitudine', messaggio: 'Scegli il luogo sulla mappa: premi «Trova sulla mappa» o tocca la mappa' })
-      return
-    }
-    if (dati.categorie.length === 0) {
-      setErrore({ campo: 'categorie', messaggio: 'Scegli almeno una categoria' })
-      return
-    }
+    setErrori({})
     invio.mutate({
       titolo: dati.titolo,
       descrizione: dati.descrizione,
@@ -394,10 +391,10 @@ function FormEvento({ id, iniziale, fotoIniziali, fotoDaCopiare = [], copiaDi = 
     distanzaKm: null,
   }
 
-  const erroreGenerale = errore && !errore.campo ? errore.messaggio : null
   // Errori su campi che non hanno una casella propria (es. un codice senza campo) li mostriamo in alto
   const campiConCasella = ['titolo', 'descrizione', 'inizio', 'fine', 'luogo', 'indirizzo', 'latitudine', 'longitudine', 'prezzo', 'linkEsterno', 'categorie', 'foto', 'postiMassimi', 'ripetizioni', 'iscrizione']
-  const erroreAltrove = errore?.campo && !campiConCasella.includes(errore.campo) ? errore.messaggio : null
+  const erroreAltrove = Object.entries(errori).find(([campo]) => !campiConCasella.includes(campo))?.[1]
+  const quanti = Object.keys(errori).length
 
   return (
     <main className={stiliFoto.pagina}>
@@ -422,9 +419,14 @@ function FormEvento({ id, iniziale, fotoIniziali, fotoDaCopiare = [], copiaDi = 
       )}
       <div className={stiliFoto.impaginazione}>
       <form ref={modulo} onSubmit={invia} className={`${styles.modulo} ${stiliFoto.modulo}`} noValidate>
-        {(erroreGenerale || erroreAltrove) && (
+        {erroreAltrove && (
           <p role="alert" className={styles.erroreGenerale} tabIndex={-1} data-errore>
-            {erroreGenerale || erroreAltrove}
+            {erroreAltrove}
+          </p>
+        )}
+        {!erroreAltrove && quanti > 1 && (
+          <p role="alert" className={styles.erroreGenerale}>
+            Ci sono {quanti} cose da sistemare: le trovi segnate in rosso.
           </p>
         )}
         <section className={stiliFoto.sezione} aria-labelledby="passo-1">

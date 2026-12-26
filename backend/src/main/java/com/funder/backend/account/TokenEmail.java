@@ -38,13 +38,18 @@ class TokenEmail {
     @Column(nullable = false)
     private TipoToken tipo;
 
+    /** Solo per CAMBIO_EMAIL: l'indirizzo che diventerà quello dell'account quando si apre il link. */
+    @Column(updatable = false)
+    private String nuovaEmail;
+
     @Column(nullable = false)
     private Instant scadeIl;
 
     @Column(nullable = false, updatable = false)
     private Instant creatoIl;
 
-    TokenEmail(Account account, String hashToken, TipoToken tipo, Instant adesso) {
+    TokenEmail(Account account, String hashToken, TipoToken tipo, String nuovaEmail, Instant adesso) {
+        this.nuovaEmail = nuovaEmail;
         this.account = account;
         this.hashToken = hashToken;
         this.tipo = tipo;

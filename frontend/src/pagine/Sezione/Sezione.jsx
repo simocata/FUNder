@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router'
 import * as apiEventi from '../../api/eventi.js'
+import ErroreCaricamento from '../../componenti/ErroreCaricamento/ErroreCaricamento.jsx'
 import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
 import SchedaEvento from '../../componenti/SchedaEvento/SchedaEvento.jsx'
 import { SEZIONI } from '../../sezioni.js'
@@ -21,11 +22,12 @@ export default function Sezione() {
 function Elenco({ sezione }) {
   useTitolo(sezione.titolo)
   const [pagina, setPagina] = useState(0)
-  const { data, isPending, isError, isFetching, refetch } = useQuery({
+  const richiesta = useQuery({
     queryKey: ['eventi', { sezione: sezione.indirizzo, pagina }],
     queryFn: () => apiEventi.cercaEventi({ categorie: sezione.categorie, pagina }),
     placeholderData: keepPreviousData,
   })
+  const { data, isPending, isError, isFetching } = richiesta
   const eventi = data?.contenuto ?? []
 
   return (
@@ -33,14 +35,7 @@ function Elenco({ sezione }) {
       <div className={styles.pagina}>
         <h1>{sezione.titolo}</h1>
         {isPending && <Segnaposto />}
-        {isError && (
-          <p role="alert" className={styles.errore}>
-            Non riesco a caricare gli eventi.{' '}
-            <button type="button" onClick={() => refetch()}>
-              Riprova
-            </button>
-          </p>
-        )}
+        {isError && <ErroreCaricamento query={richiesta} cosa="gli eventi" />}
         {data && eventi.length === 0 && (
           <div className={styles.vuoto}>
             <p className={styles.vuotoTitolo}>Per ora non c’è niente in programma</p>

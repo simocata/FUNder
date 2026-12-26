@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router'
 import * as api from '../../api/eventi.js'
 import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
+import ErroreCaricamento from '../ErroreCaricamento/ErroreCaricamento.jsx'
 import RimandaConferma from '../RimandaConferma/RimandaConferma.jsx'
 import { eventoFinito } from '../../utilita/date.js'
 import { useRitorno } from '../../utilita/useRitorno.js'
@@ -20,7 +21,8 @@ export default function Iscrizione({ evento }) {
   const [scelte, setScelte] = useState(null) // null = quelle già date (o 1)
   const chiave = ['iscrizione', String(evento.id), utente?.username]
 
-  const { data } = useQuery({ queryKey: chiave, queryFn: () => api.iscrizione(evento.id), enabled: evento.iscrizioniAperte })
+  const richiesta = useQuery({ queryKey: chiave, queryFn: () => api.iscrizione(evento.id), enabled: evento.iscrizioniAperte })
+  const { data } = richiesta
   const rileggi = () => queryClient.invalidateQueries({ queryKey: ['iscrizione', String(evento.id)] })
   const iscrivi = useMutation({
     mutationFn: (n) => api.iscriviti(evento.id, n),
@@ -47,7 +49,8 @@ export default function Iscrizione({ evento }) {
     }
   }
 
-  if (!evento.iscrizioniAperte || !data) return null
+  if (!evento.iscrizioniAperte) return null
+  if (!data) return richiesta.isError ? <ErroreCaricamento query={richiesta} cosa="le iscrizioni" /> : null
   const finito = eventoFinito(evento)
   const mia = data.mia
   const numero = scelte ?? mia?.persone ?? 1

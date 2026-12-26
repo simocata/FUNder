@@ -158,3 +158,9 @@
   border-bottom-color: var(--accento);
   color: var(--testo);
 }
+
+/* "Non riesco a caricare il tuo account": subito sotto l'intestazione */
+.problema {
+  width: min(1100px, calc(100% - 24px));
+  margin: 0 auto;
+}

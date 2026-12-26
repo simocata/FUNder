@@ -1,11 +1,13 @@
 import { Link, Navigate, NavLink, Outlet, useLocation, ScrollRestoration } from 'react-router'
 import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
 import Campanella from '../Campanella/Campanella.jsx'
+import ErroreCaricamento from '../ErroreCaricamento/ErroreCaricamento.jsx'
 import InterruttoreTema from '../InterruttoreTema/InterruttoreTema.jsx'
 import Messaggi from '../Messaggi/Messaggi.jsx'
 import MenuAccount from '../MenuAccount/MenuAccount.jsx'
 import Piede from '../Piede/Piede.jsx'
 import Pulsante from '../Pulsante/Pulsante.jsx'
+import Rientro from '../Rientro/Rientro.jsx'
 import { SEZIONI } from '../../sezioni.js'
 import { useRitorno } from '../../utilita/useRitorno.js'
 import styles from './Layout.module.css'
@@ -16,7 +18,7 @@ const chiaveScorrimento = (posizione) => (posizione.key === 'default' ? posizion
 
 // La cornice di tutte le pagine: intestazione con il logo e i pulsanti di accesso.
 export default function Layout() {
-  const { utente, caricamento, esci, esciDaQuesto, cambiaAccount } = useAutenticazione()
+  const { utente, caricamento, problema, esci, esciDaQuesto, cambiaAccount } = useAutenticazione()
   const { pathname } = useLocation()
   const ritorno = useRitorno()
   // Chi è entrato con Google deve prima finire la registrazione (privacy e termini restano leggibili)
@@ -36,7 +38,7 @@ export default function Layout() {
           <span className={styles.tema}>
             <InterruttoreTema />
           </span>
-          {caricamento ? null : incompleto ? (
+          {caricamento || problema ? null : incompleto ? (
             // Esce solo da questo account: se ce n'era un altro collegato, si torna a quello
             <Pulsante variante="secondario" onClick={() => esciDaQuesto()}>
               Esci
@@ -77,7 +79,13 @@ export default function Layout() {
           </nav>
         )}
       </header>
+      {problema && (
+        <div className={styles.problema}>
+          <ErroreCaricamento query={problema} cosa="il tuo account" />
+        </div>
+      )}
       <Outlet />
+      <Rientro />
       {/* Cambiando pagina si riparte dall’alto; tornando indietro si ritrova il punto di prima */}
       <ScrollRestoration getKey={chiaveScorrimento} />
       <Piede />
