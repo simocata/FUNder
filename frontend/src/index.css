@@ -60,6 +60,7 @@
 }
 
 body {
+  overflow-wrap: break-word; /* parole lunghissime senza spazi: vanno a capo invece di allargare la pagina */
   margin: 0;
   background: var(--sfondo);
 }

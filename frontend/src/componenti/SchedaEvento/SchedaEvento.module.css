@@ -84,6 +84,8 @@
 }
 
 .corpo {
+  min-width: 0;
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   flex: 1;
@@ -116,6 +118,7 @@
 }
 
 .prezzo {
+  overflow-wrap: normal;
   margin-right: auto;
   font-family: var(--titoli);
   font-size: 1.15rem;

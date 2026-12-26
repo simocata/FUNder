@@ -8,6 +8,7 @@ import { MOTIVI_CONTENUTI } from '../Segnala/motivi.js'
 import { mostraMessaggio } from '../../utilita/messaggi.js'
 import { tempoFa } from '../../utilita/date.js'
 import Avatar from '../Avatar/Avatar.jsx'
+import ErroreCaricamento from '../ErroreCaricamento/ErroreCaricamento.jsx'
 import styles from './Domande.module.css'
 import { chiaveCommenti } from '../Recensioni/chiavi.js'
 
@@ -20,7 +21,8 @@ export default function Domande({ evento, nomeOrganizzatore }) {
   const { utente } = useAutenticazione()
   const queryClient = useQueryClient()
   const chiave = chiaveCommenti(evento.id, utente)
-  const { data } = useQuery({ queryKey: chiave, queryFn: () => api.domande(evento.id) })
+  const richiesta = useQuery({ queryKey: chiave, queryFn: () => api.domande(evento.id) })
+  const { data } = richiesta
   const [testo, setTesto] = useState('')
 
   const aggiorna = (nuove) => queryClient.setQueryData(chiave, nuove)
@@ -33,6 +35,7 @@ export default function Domande({ evento, nomeOrganizzatore }) {
     },
   })
 
+  if (!data && richiesta.isError) return <ErroreCaricamento query={richiesta} cosa="i commenti" />
   if (!data) return <p className={styles.nota}>Carico i commenti…</p>
   const { elenco, puoiChiedere, puoiRispondere } = data
 
