@@ -51,6 +51,7 @@ public class IscrizioneController {
     @PutMapping("/api/eventi/{id}/iscrizione")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void iscrivi(@PathVariable long id, @RequestBody Richiesta richiesta, Authentication autenticazione) {
+        limitatore.consuma(com.funder.backend.sicurezza.Limitatore.Regola.ISCRIZIONI, String.valueOf(chi(autenticazione)));
         servizio.iscrivi(id, chi(autenticazione), richiesta.persone() == null ? 1 : richiesta.persone());
     }
 

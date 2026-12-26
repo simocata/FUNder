@@ -40,7 +40,7 @@ Restano (servono scelte o account tuoi): 3, 4, 5, 8, 10, 12, 13 e i punti 17–2
 - **Link nelle email** usa e getta, salvati solo come impronta, scadenza 1 ora / 24 ore.
 - **Errori** senza dettagli interni; actuator mostra solo `UP`.
 - **Accesso con Google** controllato bene (firma, emittente, destinatario, email verificata).
-- **Storia di git pulita**: nessuna password vera è mai finita su GitHub.
+- **Password nella storia di git**: una vecchia password del database di sviluppo era finita su GitHub. È stata cambiata a dicembre 2026, quindi quella che si legge nei vecchi commit non apre più niente.
 - Circa 140 test automatici del backend che passano.
 
 ---

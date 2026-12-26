@@ -128,6 +128,7 @@ public class IscrizioneService {
                 .params(eventoId, chi).query(Boolean.class).optional().orElse(null);
 
         if (esistente == null) {
+            controllaEmailConfermata(chi);
             // Chi arriva dopo non passa avanti a chi aspetta già
             boolean sta = evento.postiMassimi() == null || (!attesaPresente && occupati + persone <= evento.postiMassimi());
             db.sql("insert into iscrizione (account_id, evento_id, persone, in_attesa) values (?, ?, ?, ?)")
@@ -248,7 +249,7 @@ public class IscrizioneService {
     }
 
     private void email(long accountId, String oggetto, Evento evento, String frase) {
-        db.sql("select username, email from account where id = ?").param(accountId)
+        db.sql("select username, email from account where id = ? and email_verificata").param(accountId)
                 .query((r, n) -> new String[] {r.getString(1), r.getString(2)}).optional().ifPresent(a ->
                         eventi.publishEvent(new EmailDaInviare(a[1], oggetto, """
                                 Ciao @%s,
@@ -277,6 +278,18 @@ public class IscrizioneService {
             throw ErroreApplicazione.conflitto("EVENTO_FINITO", "L'evento è già finito", null);
         }
         return evento;
+    }
+
+    /**
+     * Come per pubblicare: senza conferma, chiunque potrebbe registrarsi con l'indirizzo di un altro
+     * e fargli arrivare le nostre email (e a chi organizza arriverebbe un contatto falso).
+     */
+    private void controllaEmailConfermata(long chi) {
+        boolean confermata = db.sql("select email_verificata from account where id = ?").param(chi)
+                .query(Boolean.class).optional().orElse(false);
+        if (!confermata) {
+            throw ErroreApplicazione.vietato("EMAIL_NON_VERIFICATA", "Conferma la tua email prima di iscriverti");
+        }
     }
 
     /** Si vede solo ciò che è pubblico (o, per chi lo organizza e per l'admin, anche il resto). "blocca" ferma gli altri mentre si contano i posti. */

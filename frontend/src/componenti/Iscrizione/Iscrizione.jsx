@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router'
 import * as api from '../../api/eventi.js'
 import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
+import RimandaConferma from '../RimandaConferma/RimandaConferma.jsx'
 import styles from './Iscrizione.module.css'
 
 const SEI_ORE = 6 * 60 * 60 * 1000
@@ -55,6 +56,7 @@ export default function Iscrizione({ evento }) {
   const pieno = restanti === 0
   const errore = iscrivi.error ?? disdici.error
   const occupato = iscrivi.isPending || disdici.isPending
+  const daConfermare = Boolean(utente) && !utente.emailVerificata && !mia
 
   function invia() {
     if (!utente) return navigate('/accedi')
@@ -100,6 +102,11 @@ export default function Iscrizione({ evento }) {
 
       {finito ? (
         <p className={styles.sottile}>L'evento è finito: non ci si può più iscrivere.</p>
+      ) : daConfermare ? (
+        <p role="status" className={styles.daConfermare}>
+          Per iscriverti conferma prima la tua email: ti abbiamo scritto un link a <strong>{utente.email}</strong>.{' '}
+          <RimandaConferma />
+        </p>
       ) : (
         <div className={styles.azioni}>
           <div className={styles.persone}>
@@ -129,7 +136,7 @@ export default function Iscrizione({ evento }) {
           </div>
         </div>
       )}
-      {!mia && !finito && <p className={styles.sottile}>Iscrivendoti, nome ed email del tuo account vanno a chi organizza l'evento.</p>}
+      {!mia && !finito && !daConfermare && <p className={styles.sottile}>Iscrivendoti, nome ed email del tuo account vanno a chi organizza l'evento.</p>}
       {errore && <p role="alert" className={styles.errore}>{errore.message}</p>}
 
       {data.iscritti && (

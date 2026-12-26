@@ -1,12 +1,12 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
-import * as api from '../../api/auth.js'
 import * as apiEventi from '../../api/eventi.js'
 import { cercaLuogo, cittaDi } from '../../api/geocodifica.js'
 import * as apiProfili from '../../api/profili.js'
 import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
 import Pulsante from '../../componenti/Pulsante/Pulsante.jsx'
+import RimandaConferma from '../../componenti/RimandaConferma/RimandaConferma.jsx'
 import { MenuLuoghi } from '../../componenti/CampoLuogo/MenuLuoghi.jsx'
 import { useMenuLuoghi } from '../../componenti/CampoLuogo/useMenuLuoghi.js'
 import RigaScorrevole from '../../componenti/RigaScorrevole/RigaScorrevole.jsx'
@@ -22,7 +22,6 @@ const MappaEventi = lazy(() => import('../../componenti/MappaEventi/MappaEventi.
 export default function Home() {
   const { utente } = useAutenticazione()
   useTitolo(null)
-  const [reinvio, setReinvio] = useState({ stato: 'fermo', messaggio: '' }) // fermo | invio | ok | errore
   const [categorieScelte, setCategorieScelte] = useState([])
   const [prezzo, setPrezzo] = useState('tutti') // tutti | gratis | 10 | 20
   const [quando, setQuando] = useState('sempre') // sempre | stasera | weekend
@@ -73,16 +72,6 @@ export default function Home() {
     enabled: vista === 'elenco',
     placeholderData: keepPreviousData,
   })
-
-  async function rimandaEmail() {
-    setReinvio({ stato: 'invio', messaggio: '' })
-    try {
-      await api.reinviaVerifica()
-      setReinvio({ stato: 'ok', messaggio: 'Fatto: ti abbiamo scritto un nuovo link.' })
-    } catch (e) {
-      setReinvio({ stato: 'errore', messaggio: e.message || 'Non riusciamo a inviarla ora, riprova più tardi.' })
-    }
-  }
 
   function azzeraFiltri() {
     setCategorieScelte([])
@@ -294,12 +283,8 @@ export default function Home() {
       <div className={styles.pagina}>
       {utente && !utente.emailVerificata && (
         <p role="status" className={styles.avviso}>
-          Conferma la tua email: ti abbiamo scritto un link a <strong>{utente.email}</strong>. Ti servirà per
-          pubblicare eventi.{' '}
-          <button type="button" onClick={rimandaEmail} disabled={reinvio.stato === 'invio'}>
-            Rimandami l’email
-          </button>
-          {reinvio.messaggio && <span> {reinvio.messaggio}</span>}
+          Conferma la tua email: ti abbiamo scritto un link a <strong>{utente.email}</strong>. Ti serve per
+          pubblicare eventi e per iscriverti. <RimandaConferma />
         </p>
       )}
 
