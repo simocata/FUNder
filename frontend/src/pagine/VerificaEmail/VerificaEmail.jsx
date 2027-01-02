@@ -47,7 +47,7 @@ export default function VerificaEmail() {
       <p className={styles.successo}>
         {cambio
           ? 'Fatto! Da ora il tuo account usa questo indirizzo: lo usi per entrare e qui ti arrivano gli avvisi.'
-          : 'Email confermata! Ora puoi pubblicare i tuoi eventi.'}
+          : 'Email confermata! Ora puoi pubblicare eventi, partecipare e commentare.'}
       </p>
     )
   }

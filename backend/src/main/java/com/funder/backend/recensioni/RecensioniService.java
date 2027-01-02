@@ -1,5 +1,6 @@
 package com.funder.backend.recensioni;
 
+import com.funder.backend.account.UsernameService;
 import com.funder.backend.avvisi.AvvisiService;
 import com.funder.backend.comune.ErroreApplicazione;
 import com.funder.backend.partecipazione.PartecipazioneService.Faccia;
@@ -24,14 +25,15 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>si scrive da quando l'evento finisce fino a {@value #GIORNI_PER_VOTARE} giorni dopo; si può cambiare o togliere;</li>
  *   <li>tutti vedono la media e le recensioni, sull'evento e sul profilo di chi organizza;</li>
  *   <li>appena l'evento finisce, queste persone ricevono un avviso nella campanella per lasciare una recensione;</li>
- *   <li>se chi organizza cancella un evento finito, le recensioni restano sul suo profilo (V23).</li>
+ *   <li>finché si possono scrivere, chi organizza non può cancellare l'evento (se c'era qualcuno); dopo sì, ma le
+ *       recensioni restano sul suo profilo (V23).</li>
  * </ul>
  */
 @Service
 @RequiredArgsConstructor
 public class RecensioniService {
 
-    static final int GIORNI_PER_VOTARE = 30;
+    public static final int GIORNI_PER_VOTARE = 30;
     /** Quanti voti mostra la pagina dell'evento (i più recenti). */
     static final int MAX_IN_PAGINA = 50;
     /** Quanti voti recenti mostra il profilo. */
@@ -40,6 +42,7 @@ public class RecensioniService {
     private final JdbcClient db;
     private final AvvisiService avvisi;
     private final Clock orologio;
+    private final UsernameService usernameService;
 
     public record Recensione(Faccia autore, int voto, String testo, Instant quando, boolean mia) {
     }
@@ -166,8 +169,8 @@ public class RecensioniService {
     /** I voti agli eventi pubblici organizzati da questo profilo. io: null se chi guarda non ha fatto l'accesso. */
     @Transactional(readOnly = true)
     public RecensioniProfilo profilo(String username, Long io, boolean admin) {
-        Long organizzatore = db.sql("select id from account where lower(username) = lower(?) and not sospeso")
-                .param(username).query(Long.class).optional()
+        Long organizzatore = usernameService.diChiE(username)
+                .filter(id -> db.sql("select not sospeso from account where id = ?").param(id).query(Boolean.class).single())
                 .orElseThrow(() -> ErroreApplicazione.nonTrovato("PROFILO_NON_TROVATO", "Questo profilo non esiste"));
         Riepilogo riepilogo = riepilogo(DI_UN_PROFILO, organizzatore);
         List<RecensioneProfilo> ultime = db.sql("""
@@ -186,6 +189,16 @@ public class RecensioniService {
     }
 
     // ── Quando l'evento finito viene cancellato ──
+
+    /** Vero se almeno una persona, oltre a chi organizza, può avere qualcosa da dire sull'evento. */
+    @Transactional(readOnly = true)
+    public boolean qualcunoCera(long eventoId) {
+        return db.sql("""
+                        select exists (select 1 from iscrizione where evento_id = :evento and not in_attesa)
+                            or exists (select 1 from partecipazione p join evento e on e.id = p.evento_id
+                                       where e.id = :evento and p.risposta = 'SI' and p.account_id <> e.organizzatore_id)""")
+                .param("evento", eventoId).query(Boolean.class).single();
+    }
 
     /**
      * Le recensioni di un evento finito restano sul profilo di chi lo organizzava: altrimenti basterebbe cancellarlo

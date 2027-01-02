@@ -44,16 +44,16 @@ Esistono solo **due tipi di account**: **utente** e **amministratore**. Chi non 
 - **In alternativa, "Continua con Google":** al primo accesso Google fornisce l'email (già verificata), poi la persona completa la registrazione scegliendo username, data di nascita e accettando termini e privacy. Chi entra con Google non ha bisogno di una password; se ne vuole una, usa "password dimenticata". Se l'email Google appartiene già a un account FUNder, Google viene collegato a quell'account (niente doppioni).
 - **Data di nascita:** serve solo a rifiutare chi ha **meno di 14 anni** (età minima in Italia per dare da soli il consenso al trattamento dei dati, GDPR). In futuro potrà servire per gli eventi 18+. Per un ente, la inserisce la persona che lo gestisce.
 - **Username:**
-  - da 3 a 30 caratteri: lettere minuscole, numeri, punto e trattino basso (`simo.cata`, `proloco_milano`);
+  - da 3 a 30 caratteri: lettere minuscole, numeri, punto e trattino basso (`simo.cata`, `proloco_milano`), con almeno una lettera o un numero;
   - unico (se esiste `simocata`, non può esistere `SimoCata`);
-  - si può cambiare dalle impostazioni;
-  - alcuni nomi sono **riservati** e nessuno può prenderli (`admin`, `funder`, `support`, …).
+  - si può cambiare dalle impostazioni, al massimo 3 volte al mese. I vecchi link (e i QR già stampati) portano al profilo nuovo, e per 90 giorni il vecchio nome non lo può prendere nessun altro;
+  - alcuni nomi sono **riservati**: le parole del sito (`eventi`, `accedi`, …) e tutto ciò che fa pensare a chi gestisce FUNder (`admin`, `staff`, `funder.assistenza`, …), anche scritto con punti, numeri o lettere che si somigliano.
 
 ### Profilo (tutto facoltativo, tutto pubblico)
 
 | Campo | Note |
 |---|---|
-| Nome | Testo libero: "Simone Catalano", "Pro Loco di Milano". Se è vuoto si mostra solo lo username |
+| Nome | Testo libero: "Simone Catalano", "Pro Loco di Milano". Se è vuoto si mostra solo lo username. Non può far pensare a chi gestisce il sito ("FUNder Assistenza") |
 | Foto profilo | Una sola, max 2 MB |
 | Bio | Breve descrizione, max 150 caratteri |
 | Link | Uno solo (sito, Instagram, …) |
@@ -86,7 +86,7 @@ Telefono e genere **non** vengono chiesti: oggi non hanno uno scopo.
 - Modifica il proprio profilo (nome, foto, bio, link, username).
 - **Elimina il proprio account** (diritto alla cancellazione dei dati, GDPR).
 - Fa tutto quello che fa il visitatore.
-- Crea, modifica e cancella i **propri** eventi (solo dopo aver confermato l'email).
+- Crea, modifica e cancella i **propri** eventi (solo dopo aver confermato l'email). Un evento finito a cui andava qualcuno si cancella solo dopo i 30 giorni in cui si possono scrivere le recensioni.
 - **Segue** altri profili:
   - ogni utente ha una pagina pubblica `/@username` con nome, foto, bio e i suoi eventi (la vedono anche i visitatori);
   - pulsante **Segui / Non seguire più** (solo per chi è registrato);
@@ -99,7 +99,7 @@ Telefono e genere **non** vengono chiesti: oggi non hanno uno scopo.
 - Risponde **"Ci vado / Forse / No"** agli eventi che lo chiedono; se lo sceglie nelle impostazioni, la sua faccia compare tra "chi ci va".
 - Si **iscrive** agli eventi con iscrizione (anche per più persone, fino a 10); se i posti sono finiti va in lista d'attesa e sale da solo quando qualcuno si cancella.
 - **Segnala** un evento sbagliato o offensivo.
-- Riceve gli **avvisi** (campanella sul sito ed email, ognuna si può spegnere): nuovo evento dai profili con la 🔔 accesa, evento con la 🔔 accesa cambiato o cancellato (gli iscritti sempre), promemoria il giorno prima, riepilogo del weekend il giovedì, messaggi di chi organizza.
+- Riceve gli **avvisi** (campanella sul sito ed email, ognuna si può spegnere): nuovo evento dai profili con la 🔔 accesa, evento con la 🔔 accesa cambiato o cancellato (gli iscritti sempre), promemoria il giorno prima, riepilogo del weekend il giovedì, messaggi di chi organizza. Quelli ravvicinati si riuniscono: chi pubblica cinque eventi di fila, o corregge cinque volte lo stesso, manda un avviso solo.
 - **Cambio account:** entra con più account nello stesso browser (massimo 5) e passa dall'uno all'altro dal menu.
 - Chi organizza, in più:
   - ripete un evento ogni settimana (fino a 12 volte) pubblicandolo una volta sola;
@@ -120,11 +120,14 @@ Telefono e genere **non** vengono chiesti: oggi non hanno uno scopo.
 
 ### Regole per tenere l'app pulita (senza controllare tutto a mano)
 Visto che chiunque può pubblicare, queste regole sono importanti:
-- Email verificata prima di poter pubblicare.
+- Email verificata prima di poter pubblicare, iscriversi, dire "Ci vado", commentare e recensire. Seguire e mettere il cuore si può subito.
 - Categorie scelte da una lista fissa, non inventate.
 - Campi con un formato preciso (data, prezzo numerico, titolo fino a 100 caratteri, descrizione fino a 2000).
 - Niente eventi con data nel passato.
 - Un numero massimo di eventi attivi per utente (20).
+- Niente doppioni: lo stesso evento (titolo, luogo e ora) non si pubblica due volte, e lo stesso commento non si ripete entro 10 minuti.
+- Un limite all'ora per pubblicare, modificare e cambiare foto, e un limite al giorno per le email verso un indirizzo non confermato.
+- Dai testi si tolgono i caratteri invisibili (un titolo si poteva leggere al contrario).
 - Gli eventi vengono pubblicati subito; l'admin interviene dopo, se serve.
 
 ---
@@ -192,6 +195,7 @@ Idee già decise ma **fuori dalla prima versione**. Già fatte e quindi tolte da
    NOTIFICA              gli avvisi della campanella di un account
    VISITA PER GIORNO     quante visite ha avuto un evento in un giorno
    MESSAGGIO ASSISTENZA  email, oggetto, testo, risposta dell'admin
+   USERNAME LASCIATO     un vecchio username, di chi era e da quando
 ```
 
 **Note:**
@@ -232,3 +236,4 @@ Idee già decise ma **fuori dalla prima versione**. Già fatte e quindi tolte da
 - **v0.6** (dicembre 2026, dopo la prima versione): entrati nella v1 preferiti, visite, tasto "Segnala", assistenza, spunta "verificato", "Ci vado", iscrizioni con lista d'attesa e check-in, eventi ripetuti ogni settimana, avvisi (campanella ed email), copertina, seguaci e seguiti, eventi passati, "Per te", "I più popolari", statistiche per chi organizza, sito installabile (PWA). Categorie per evento: al massimo 3.
 - **v0.7** (23 dicembre 2026): cambio account stile Instagram (massimo 5 nello stesso browser); una sola barra "Cosa + Dove" con i luoghi suggeriti e "Usa la tua posizione".
 - **v0.8** (23 dicembre 2026): campanella per profilo e per evento al posto degli avvisi automatici; "I più popolari" con un punteggio minimo (contano anche le visite); "ci vanno persone che segui"; un evento salvato col cuore resta in "Per te" fino al ricaricamento, e il messaggio porta ai Preferiti.
+- **v0.9** (2 gennaio 2027): regole contro gli abusi. Nomi che sembrano lo staff vietati anche nel nome mostrato, vecchio username bloccato per 90 giorni, avvisi ravvicinati riuniti in uno, niente doppioni, email confermata anche per "Ci vado" e per i commenti, eventi finiti che si cancellano solo dopo le recensioni.

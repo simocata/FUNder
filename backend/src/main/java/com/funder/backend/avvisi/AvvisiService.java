@@ -9,6 +9,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.temporal.TemporalAdjusters;
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
@@ -20,7 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Gli avvisi: la campanella sul sito (tabella notifica) e le email che riportano la gente su FUNder.
  * <ul>
- *   <li>un profilo che segui, con la campanella accesa, pubblica un evento;</li>
+ *   <li>un profilo che segui, con la campanella accesa, pubblica uno o più eventi;</li>
  *   <li>un evento con la campanella accesa (o a cui sei iscritto) cambia data, luogo o prezzo, viene cancellato
  *       o sparisce perché chi lo organizza è stato sospeso;</li>
  *   <li>promemoria il giorno prima (a chi ha messo il cuore o ha detto "Ci vado");</li>
@@ -28,6 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>i messaggi di chi organizza agli iscritti.</li>
  * </ul>
  * Le email partono solo dopo che il database ha salvato tutto (vedi ServizioEmail) e solo a chi ha confermato l'email.
+ * Gli avvisi sui nuovi eventi e sui cambiamenti li riunisce prima {@link AvvisiInAttesa}.
  */
 @Service
 @RequiredArgsConstructor
@@ -99,30 +101,32 @@ public class AvvisiService {
                 .params(accountId, taglia(testo, 300), link).update();
     }
 
-    // ── Nuovo evento da un profilo che segui ──
+    // ── Nuovi eventi da un profilo che segui ──
 
-    /** Da chiamare quando un evento viene pubblicato (per le ripetizioni: solo la prima volta). */
+    /** Gli eventi pubblicati da poco da un profilo, in un avviso solo. Uno: il link va all'evento; di più: al profilo. */
     @Transactional
-    public void nuovoEvento(long eventoId) {
-        EventoBreve evento = evento(eventoId);
+    void nuoviEventi(long organizzatoreId, List<Long> ids) {
+        List<EventoBreve> nuovi = ids.stream().map(this::evento).toList();
+        EventoBreve primo = nuovi.getFirst();
+        boolean unoSolo = nuovi.size() == 1;
+        String testo = unoSolo ? "%s ha pubblicato «%s»".formatted(primo.organizzatore(), primo.titolo())
+                : "%s ha pubblicato %d eventi: %s".formatted(primo.organizzatore(), nuovi.size(),
+                        nuovi.stream().map(e -> "«" + e.titolo() + "»").collect(Collectors.joining(", ")));
+        String link = unoSolo ? "/eventi/" + primo.id()
+                : "/@" + db.sql("select username from account where id = ?").param(organizzatoreId).query(String.class).single();
+        String elenco = nuovi.stream().map(e -> "%s\n%s, a %s\n%s/eventi/%d\n".formatted(e.titolo(), QUANDO.format(e.inizio()),
+                e.luogo(), indirizzoSito, e.id())).collect(Collectors.joining("\n"));
         List<Persona> seguaci = db.sql("""
                         select a.id, a.username, a.email, a.avvisi_nuovi_eventi and a.email_verificata
                         from segue s join account a on a.id = s.seguace_id
-                        join evento e on e.id = :evento and e.organizzatore_id = s.seguito_id
-                        where s.campanella and not a.sospeso""")
-                .param("evento", eventoId).query(this::persona).list();
-        String testo = "%s ha pubblicato «%s»".formatted(evento.organizzatore(), evento.titolo());
+                        where s.seguito_id = ? and s.campanella and not a.sospeso""")
+                .param(organizzatoreId).query(this::persona).list();
         for (Persona p : seguaci) {
-            notifica(p.id(), testo, "/eventi/" + eventoId);
+            notifica(p.id(), testo, link);
             if (p.vuoleEmail()) {
-                email(p, "Nuovo evento: " + evento.titolo(), """
-                        %s, che segui su FUNder, ha pubblicato un nuovo evento:
-
-                        %s
-                        %s, a %s
-                        %s/eventi/%d
-                        """.formatted(evento.organizzatore(), evento.titolo(), QUANDO.format(evento.inizio()),
-                        evento.luogo(), indirizzoSito, eventoId), "avvisi sui nuovi eventi");
+                email(p, unoSolo ? "Nuovo evento: " + primo.titolo() : "%d nuovi eventi di %s".formatted(nuovi.size(), primo.organizzatore()),
+                        "%s, che segui su FUNder, ha pubblicato %s:\n\n%s".formatted(primo.organizzatore(),
+                                unoSolo ? "un nuovo evento" : nuovi.size() + " nuovi eventi", elenco), "avvisi sui nuovi eventi");
             }
         }
     }
@@ -131,7 +135,7 @@ public class AvvisiService {
 
     /** Data, luogo o prezzo cambiati: avvisa gli iscritti e chi ha la campanella dell'evento accesa. */
     @Transactional
-    public void eventoCambiato(long eventoId, String cosaCambia) {
+    void eventoCambiato(long eventoId, String cosaCambia) {
         EventoBreve evento = evento(eventoId);
         String testo = "«%s» è cambiato: %s".formatted(evento.titolo(), cosaCambia);
         for (Persona p : campanellaAccesa(eventoId)) {
@@ -167,7 +171,10 @@ public class AvvisiService {
     @Transactional
     public void eventoCancellato(long eventoId) {
         EventoBreve evento = evento(eventoId);
-        String testo = "«%s» di %s è stato cancellato".formatted(evento.titolo(), QUANDO.format(evento.inizio()));
+        // Se la data era appena cambiata e non l'avevamo ancora detto, chi legge conosce quella di prima
+        Instant inizio = db.sql("select inizio from evento_cambiato where evento_id = ?").param(eventoId)
+                .query((r, n) -> r.getTimestamp(1).toInstant()).optional().orElse(evento.inizio());
+        String testo = "«%s» di %s è stato cancellato".formatted(evento.titolo(), QUANDO.format(inizio));
         for (Persona p : campanellaAccesa(eventoId)) {
             notifica(p.id(), testo, null);
             if (p.vuoleEmail()) {
@@ -176,7 +183,7 @@ public class AvvisiService {
 
                         %s
                         era previsto %s, a %s.
-                        """.formatted(evento.titolo(), QUANDO.format(evento.inizio()), evento.luogo()), null);
+                        """.formatted(evento.titolo(), QUANDO.format(inizio), evento.luogo()), null);
             }
         }
     }

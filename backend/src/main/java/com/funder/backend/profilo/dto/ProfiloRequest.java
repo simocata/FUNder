@@ -1,5 +1,6 @@
 package com.funder.backend.profilo.dto;
 
+import com.funder.backend.comune.Testi;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
@@ -19,7 +20,7 @@ public record ProfiloRequest(
 
     public ProfiloRequest {
         username = username == null ? null : username.strip();
-        nome = nome == null || nome.isBlank() ? null : nome.strip();
+        nome = nome == null || nome.isBlank() ? null : Testi.suUnaRiga(nome);
         bio = bio == null || bio.isBlank() ? null : bio.strip();
         link = link == null || link.isBlank() ? null : link.strip();
     }

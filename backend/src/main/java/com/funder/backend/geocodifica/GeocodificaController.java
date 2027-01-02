@@ -1,6 +1,7 @@
 package com.funder.backend.geocodifica;
 
 import com.funder.backend.comune.ErroreApplicazione;
+import com.funder.backend.sicurezza.IndirizzoDiRete;
 import com.funder.backend.sicurezza.Limitatore;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
@@ -26,7 +27,7 @@ public class GeocodificaController {
         if (pulito.length() < 3 || pulito.length() > 200) {
             throw ErroreApplicazione.datiNonValidi("TESTO_NON_VALIDO", "Scrivi da 3 a 200 caratteri", "q");
         }
-        limitatore.consuma(Limitatore.Regola.RICERCA_LUOGHI, richiesta.getRemoteAddr());
+        limitatore.consuma(Limitatore.Regola.RICERCA_LUOGHI, IndirizzoDiRete.di(richiesta));
         return geocoder.cerca(pulito).orElseThrow(() ->
                 ErroreApplicazione.nonTrovato("LUOGO_NON_TROVATO", "Non trovo questo luogo: prova a scriverlo in un altro modo"));
     }
@@ -38,7 +39,7 @@ public class GeocodificaController {
         if (pulito.length() < 3 || pulito.length() > 200) {
             throw ErroreApplicazione.datiNonValidi("TESTO_NON_VALIDO", "Scrivi da 3 a 200 caratteri", "q");
         }
-        limitatore.consuma(Limitatore.Regola.SUGGERIMENTI_LUOGHI, richiesta.getRemoteAddr());
+        limitatore.consuma(Limitatore.Regola.SUGGERIMENTI_LUOGHI, IndirizzoDiRete.di(richiesta));
         return suggeritore.suggerisci(pulito);
     }
 
@@ -49,7 +50,7 @@ public class GeocodificaController {
         if (!(Math.abs(latitudine) <= 90 && Math.abs(longitudine) <= 180)) {
             throw ErroreApplicazione.datiNonValidi("POSIZIONE_NON_VALIDA", "Posizione non valida", "lat");
         }
-        limitatore.consuma(Limitatore.Regola.RICERCA_LUOGHI, richiesta.getRemoteAddr());
+        limitatore.consuma(Limitatore.Regola.RICERCA_LUOGHI, IndirizzoDiRete.di(richiesta));
         return geocoder.citta(latitudine, longitudine).map(Citta::new).orElseThrow(() ->
                 ErroreApplicazione.nonTrovato("LUOGO_NON_TROVATO", "Non so in che città sei"));
     }

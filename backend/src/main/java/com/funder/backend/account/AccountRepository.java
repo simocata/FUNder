@@ -20,7 +20,9 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
 
     boolean existsByEmail(String email);
 
-    boolean existsByUsername(String username);
+    /** Ferma le altre richieste della stessa persona fino alla fine di questa (chi segue, commenta o si iscrive non aspetta). */
+    @Query(value = "select id from account where id = :id for no key update", nativeQuery = true)
+    Long blocca(@Param("id") long id);
 
     /** Ricerca dell'admin: il testo (già minuscolo, con % _ \\ protetti) può stare in username, nome o email. */
     @Query("""

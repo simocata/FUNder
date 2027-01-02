@@ -183,7 +183,7 @@ function ImpostazioniDi({ utente }) {
             errore={erroreDi('username')}
             autoCapitalize="none"
             spellCheck={false}
-            aiuto="Cambiandolo, l’indirizzo del tuo profilo cambia."
+            aiuto="Se lo cambi, i vecchi link al tuo profilo funzionano ancora, e per 90 giorni il vecchio nome non lo può prendere nessun altro. Si cambia al massimo 3 volte al mese."
             required
           />
           <Campo etichetta="Nome (facoltativo)" valore={dati.nome} onChange={cambia('nome')} errore={erroreDi('nome')} maxLength={100} />

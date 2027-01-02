@@ -3,6 +3,8 @@ package com.funder.backend.profilo;
 import com.funder.backend.account.Account;
 import com.funder.backend.account.AccountRepository;
 import com.funder.backend.account.RegoleUsername;
+import com.funder.backend.account.Ruolo;
+import com.funder.backend.account.UsernameService;
 import com.funder.backend.account.dto.MioAccountResponse;
 import com.funder.backend.avvisi.AvvisiService;
 import com.funder.backend.comune.ErroreApplicazione;
@@ -21,6 +23,7 @@ import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -44,6 +47,7 @@ public class ProfiloService {
     private final GestoreSessione gestoreSessione;
     private final AvvisiService avvisi;
     private final IscrizioneService iscrizioneService;
+    private final UsernameService usernameService;
 
     // ── Profili pubblici ──
 
@@ -119,13 +123,18 @@ public class ProfiloService {
     @Transactional
     public MioAccountResponse modifica(long accountId, ProfiloRequest richiesta) {
         Account account = mio(accountId);
+        boolean gestore = account.getRuolo() == Ruolo.ADMIN;
         String username = RegoleUsername.normalizza(richiesta.username());
         if (!username.equals(account.getUsername())) {
-            RegoleUsername.controlla(username);
-            if (accountRepository.existsByUsername(username)) {
+            RegoleUsername.controlla(username, gestore);
+            if (usernameService.occupato(username, accountId)) {
                 throw usernamePreso();
             }
+            usernameService.lascia(accountId, account.getUsername(), username);
             account.setUsername(username);
+        }
+        if (!Objects.equals(richiesta.nome(), account.getNome())) {
+            RegoleUsername.controllaNome(richiesta.nome(), gestore);
         }
         controllaLink(richiesta.link());
         account.setNome(richiesta.nome());
@@ -246,9 +255,12 @@ public class ProfiloService {
 
     // ── Piccoli aiuti ──
 
-    /** Un profilo esiste (per gli altri) solo se la registrazione è completa e l'account non è sospeso. */
+    /**
+     * Un profilo esiste (per gli altri) solo se la registrazione è completa e l'account non è sospeso.
+     * Con uno username che ha cambiato si trova lo stesso: il vecchio link porta al profilo giusto.
+     */
     private Account trova(String username) {
-        return accountRepository.findByUsername(RegoleUsername.normalizza(username))
+        return usernameService.diChiE(username).flatMap(accountRepository::findById)
                 .filter(a -> a.isRegistrazioneCompletata() && !a.isSospeso())
                 .orElseThrow(() -> ErroreApplicazione.nonTrovato("PROFILO_NON_TROVATO", "Questo profilo non esiste"));
     }

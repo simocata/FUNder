@@ -181,4 +181,37 @@ class DomandeTest {
                 .andExpect(jsonPath("$.contenuto[0].titolo").value("Ieri"))
                 .andExpect(jsonPath("$.contenuto[1].titolo").value("Settimana scorsa"));
     }
+
+    @Test
+    void senzaEmailConfermataNonSiCommenta() throws Exception {
+        Account organizza = account("organizza.de");
+        Account nuovo = account("nuovo.de");
+        jdbc.update("update account set email_verificata = false where id = ?", nuovo.getId());
+        long id = evento(organizza.getId(), "Concerto", "now() + interval '3 days'");
+        mvc.perform(post("/api/eventi/" + id + "/domande").with(come(nuovo)).with(csrf())
+                        .contentType(MediaType.APPLICATION_JSON).content(json("C'è parcheggio?")))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.codice").value("EMAIL_NON_VERIFICATA"));
+        assertThat(notifiche(organizza)).isZero();
+    }
+
+    /** Due clic, o la connessione lenta: lo stesso commento resta uno solo. */
+    @Test
+    void loStessoCommentoNonSiRipeteSubito() throws Exception {
+        Account organizza = account("organizza.dd");
+        Account anna = account("anna.dd");
+        Account luca = account("luca.dd");
+        long id = evento(organizza.getId(), "Concerto", "now() + interval '3 days'");
+        String url = "/api/eventi/" + id + "/domande";
+        mvc.perform(post(url).with(come(anna)).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(json("C'è parcheggio?")))
+                .andExpect(status().isOk());
+        mvc.perform(post(url).with(come(anna)).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(json("  c'è PARCHEGGIO? ")))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.codice").value("COMMENTO_DOPPIO"));
+        assertThat(notifiche(organizza)).isEqualTo(1);
+        // Un altro lo può chiedere, e dopo un po' anche lei
+        mvc.perform(post(url).with(come(luca)).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(json("C'è parcheggio?")))
+                .andExpect(status().isOk());
+        jdbc.update("update domanda set creata_il = creata_il - interval '11 minutes' where evento_id = ?", id);
+        mvc.perform(post(url).with(come(anna)).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(json("C'è parcheggio?")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.elenco.length()").value(3));
+    }
 }

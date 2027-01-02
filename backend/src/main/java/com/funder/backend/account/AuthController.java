@@ -9,6 +9,7 @@ import com.funder.backend.account.dto.RegistrazioneRequest;
 import com.funder.backend.account.dto.UsernameDisponibileResponse;
 import com.funder.backend.account.dto.VerificaEmailRequest;
 import com.funder.backend.sicurezza.GestoreSessione;
+import com.funder.backend.sicurezza.IndirizzoDiRete;
 import com.funder.backend.sicurezza.Limitatore;
 import com.funder.backend.sicurezza.Limitatore.Regola;
 import jakarta.servlet.http.HttpServletRequest;
@@ -43,7 +44,7 @@ public class AuthController {
     @ResponseStatus(HttpStatus.CREATED)
     public MioAccountResponse registrazione(@Valid @RequestBody RegistrazioneRequest richiesta,
                                             HttpServletRequest httpRichiesta) {
-        String indirizzo = httpRichiesta.getRemoteAddr();
+        String indirizzo = IndirizzoDiRete.di(httpRichiesta);
         limitatore.consuma(Regola.REGISTRAZIONE_TENTATIVI, indirizzo);
         limitatore.consuma(Regola.ACCOUNT_CREATI, indirizzo);
         try {
@@ -57,7 +58,7 @@ public class AuthController {
     @PostMapping("/login")
     public MioAccountResponse login(@Valid @RequestBody LoginRequest richiesta,
                                     HttpServletRequest httpRichiesta, HttpServletResponse httpRisposta) {
-        String indirizzo = httpRichiesta.getRemoteAddr();
+        String indirizzo = IndirizzoDiRete.di(httpRichiesta);
         // La chiave tiene insieme indirizzo e account: chi sbaglia apposta non blocca il vero proprietario
         String identificativo = richiesta.identificativo().strip().toLowerCase(Locale.ROOT);
         String chi = indirizzo + " " + identificativo;
@@ -105,7 +106,7 @@ public class AuthController {
     public MessaggioResponse passwordDimenticata(@Valid @RequestBody PasswordDimenticataRequest richiesta,
                                                  HttpServletRequest httpRichiesta) {
         // Contano allo stesso modo le email iscritte e no: il limite non rivela niente
-        limitatore.consuma(Regola.RECUPERO_INDIRIZZO, httpRichiesta.getRemoteAddr());
+        limitatore.consuma(Regola.RECUPERO_INDIRIZZO, IndirizzoDiRete.di(httpRichiesta));
         limitatore.consuma(Regola.RECUPERO_EMAIL, richiesta.email().toLowerCase(Locale.ROOT));
         accountService.passwordDimenticata(richiesta.email());
         // Sempre lo stesso messaggio, che l'email esista o no
@@ -122,7 +123,7 @@ public class AuthController {
     public UsernameDisponibileResponse usernameDisponibile(@RequestParam String username,
                                                            HttpServletRequest httpRichiesta) {
         // Il modulo chiede mentre si scrive: il limite è largo, ferma solo chi prova migliaia di nomi
-        limitatore.consuma(Regola.USERNAME_DISPONIBILE, httpRichiesta.getRemoteAddr());
+        limitatore.consuma(Regola.USERNAME_DISPONIBILE, IndirizzoDiRete.di(httpRichiesta));
         return accountService.usernameDisponibile(username);
     }
 }

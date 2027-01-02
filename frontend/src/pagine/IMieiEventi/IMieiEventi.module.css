@@ -186,6 +186,15 @@
   font-size: 0.9rem;
 }
 
+.errore {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--raggio);
+  background: var(--errore-sfondo);
+  color: var(--errore);
+}
+
 .cancella {
   padding: 0;
   border: 0;

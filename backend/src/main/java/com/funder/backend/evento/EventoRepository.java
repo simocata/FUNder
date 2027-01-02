@@ -34,6 +34,14 @@ public interface EventoRepository extends JpaRepository<Evento, Long>, JpaSpecif
             """)
     long contaAttivi(Long organizzatoreId, Instant adesso);
 
+    /** Vero se questa persona ha già pubblicato lo stesso evento: titolo, luogo e una di queste date. */
+    @Query("""
+            select count(e) > 0 from Evento e
+            where e.organizzatore.id = :organizzatoreId
+              and lower(e.titolo) = lower(:titolo) and lower(e.luogo) = lower(:luogo) and e.inizio in :inizi
+            """)
+    boolean giàPubblicato(Long organizzatoreId, String titolo, String luogo, Collection<Instant> inizi);
+
     // Specifica per le liste filtrate (vedi EventoRicerca) + grafo per non fare una query per ogni evento
     @Override
     @EntityGraph(attributePaths = "organizzatore")

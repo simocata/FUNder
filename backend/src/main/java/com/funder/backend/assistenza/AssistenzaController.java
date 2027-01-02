@@ -1,5 +1,6 @@
 package com.funder.backend.assistenza;
 
+import com.funder.backend.sicurezza.IndirizzoDiRete;
 import com.funder.backend.sicurezza.Limitatore;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -48,7 +49,7 @@ public class AssistenzaController {
     @PostMapping("/api/assistenza")
     @ResponseStatus(HttpStatus.CREATED)
     public void scrivi(@Valid @RequestBody Messaggio messaggio, HttpServletRequest richiesta) {
-        limitatore.consuma(Limitatore.Regola.MESSAGGI_ASSISTENZA, richiesta.getRemoteAddr());
+        limitatore.consuma(Limitatore.Regola.MESSAGGI_ASSISTENZA, IndirizzoDiRete.di(richiesta));
         assistenza.scrivi(messaggio);
     }
 

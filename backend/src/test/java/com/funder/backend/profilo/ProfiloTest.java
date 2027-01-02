@@ -196,7 +196,10 @@ class ProfiloTest {
                 .andExpect(jsonPath("$.nome").value("Mario R."))
                 .andExpect(jsonPath("$.link").value("https://esempio.it"));
         mvc.perform(get("/api/profili/mario.nuovo")).andExpect(status().isOk());
-        mvc.perform(get("/api/profili/mario.profilo")).andExpect(status().isNotFound());
+        // I vecchi link (anche quelli nei QR già stampati) portano al suo profilo
+        mvc.perform(get("/api/profili/mario.profilo")).andExpect(status().isOk()).andExpect(jsonPath("$.username").value("mario.nuovo"));
+        mvc.perform(get("/api/profili/mario.profilo/eventi")).andExpect(status().isOk());
+        mvc.perform(get("/api/profili/mario.profilo/recensioni")).andExpect(status().isOk());
 
         // I campi facoltativi lasciati vuoti si cancellano
         modifica(mario, Map.of("username", "mario.nuovo", "nome", "", "bio", "   "))
@@ -222,6 +225,54 @@ class ProfiloTest {
         // Senza login
         mvc.perform(patch("/api/me/profilo").with(csrf()).contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    /** Prima il vecchio nome era subito libero: chi lo prendeva riceveva le visite dei link e dei QR dell'altro. */
+    @Test
+    void ilVecchioUsernameRestaBloccatoPerTreMesi() throws Exception {
+        modifica(mario, Map.of("username", "mario.nuovo")).andExpect(status().isOk());
+        modifica(lucia, Map.of("username", "Mario.Profilo")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.codice").value("USERNAME_PRESO"));
+        mvc.perform(get("/api/auth/username-disponibile").param("username", "mario.profilo"))
+                .andExpect(jsonPath("$.disponibile").value(false));
+        // Lui invece può tornare indietro
+        modifica(mario, Map.of("username", "mario.profilo")).andExpect(status().isOk());
+        modifica(mario, Map.of("username", "mario.nuovo")).andExpect(status().isOk());
+
+        // Passati i tre mesi il vecchio link funziona ancora, finché il nome non lo prende qualcun altro
+        jdbc.update("update username_lasciato set lasciato_il = lasciato_il - interval '91 days'");
+        mvc.perform(get("/api/profili/mario.profilo")).andExpect(jsonPath("$.username").value("mario.nuovo"));
+        modifica(lucia, Map.of("username", "mario.profilo")).andExpect(status().isOk());
+        mvc.perform(get("/api/profili/mario.profilo")).andExpect(jsonPath("$.username").value("mario.profilo"));
+        mvc.perform(get("/api/profili/lucia.profilo")).andExpect(jsonPath("$.username").value("mario.profilo"));
+    }
+
+    @Test
+    void nonSiCambiaUsernameDiContinuo() throws Exception {
+        for (String nome : java.util.List.of("mario.due", "mario.tre", "mario.quattro")) {
+            modifica(mario, Map.of("username", nome)).andExpect(status().isOk());
+        }
+        modifica(mario, Map.of("username", "mario.cinque")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.codice").value("TROPPI_CAMBI_USERNAME")).andExpect(jsonPath("$.campo").value("username"));
+        // Il resto del profilo si cambia lo stesso, e uno dei suoi vecchi nomi se lo può riprendere
+        modifica(mario, Map.of("username", "mario.quattro", "bio", "Ciao")).andExpect(status().isOk());
+        modifica(mario, Map.of("username", "mario.profilo")).andExpect(status().isOk());
+    }
+
+    @Test
+    void nonSiPassaPerLoStaffDiFunder() throws Exception {
+        for (String nome : java.util.List.of("FUNder", "FUNder Assistenza", "Staff ⭐", "FUN\u200Bder", "  Team\nAssistenza ")) {
+            modifica(mario, Map.of("username", "mario.profilo", "nome", nome)).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.codice").value("NOME_RISERVATO")).andExpect(jsonPath("$.campo").value("nome"));
+        }
+        modifica(mario, Map.of("username", "funder.assistenza")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.codice").value("USERNAME_RISERVATO"));
+        modifica(mario, Map.of("username", "mario.profilo", "nome", "Pro Loco  di\nMilano")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.nome").value("Pro Loco di Milano"));
+        // Chi gestisce il sito invece lo è davvero
+        mario.setRuolo(com.funder.backend.account.Ruolo.ADMIN);
+        accountRepository.saveAndFlush(mario);
+        modifica(mario, Map.of("username", "funder.assistenza", "nome", "FUNder Assistenza")).andExpect(status().isOk());
     }
 
     // ── Foto profilo ──

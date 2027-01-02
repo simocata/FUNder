@@ -198,6 +198,52 @@ class RecensioniTest {
                 .contentType(MediaType.APPLICATION_JSON).content(voto(stelle, testo))).andExpect(status().isOk());
     }
 
+    private void passaUnMese(long evento) {
+        em.flush();
+        jdbc.update("update evento set inizio = inizio - interval '31 days' where id = ?", evento);
+        em.clear(); // qui la prova è tutta in una transazione: senza, resterebbe in memoria la data di prima
+    }
+
+    /** Chi organizza non fa sparire una serata andata male prima che chi c'era dica la sua. */
+    @Test
+    void conDegliIscrittiUnEventoFinitoSiCancellaSoloDopoLeRecensioni() throws Exception {
+        Account circolo = account("circolo.r30");
+        Account anna = account("anna.r30");
+        Account luca = account("luca.r30");
+        long conIscritti = evento(circolo.getId(), "Con iscritti", "now() - interval '1 day'");
+        jdbc.update("insert into iscrizione (account_id, evento_id) values (?, ?)", anna.getId(), conIscritti);
+        long conCiVado = evento(circolo.getId(), "Con «Ci vado»", "now() - interval '29 days'");
+        ciVa(luca, conCiVado);
+        for (long id : new long[] {conIscritti, conCiVado}) {
+            mvc.perform(delete("/api/eventi/" + id).with(come(circolo)).with(csrf()))
+                    .andExpect(status().isConflict()).andExpect(jsonPath("$.codice").value("RECENSIONI_APERTE"))
+                    .andExpect(jsonPath("$.messaggio").value(org.hamcrest.Matchers.containsString("dopo il")));
+        }
+        recensisce(anna, conIscritti, 1, "Non c'era nessuno");
+        passaUnMese(conIscritti);
+        mvc.perform(delete("/api/eventi/" + conIscritti).with(come(circolo)).with(csrf())).andExpect(status().isNoContent());
+        em.flush(); // la cancellazione arriva al database
+        mvc.perform(get("/api/profili/circolo.r30/recensioni")).andExpect(jsonPath("$.riepilogo.totale").value(1));
+    }
+
+    /** Se non c'era nessuno che può recensire, non c'è niente da aspettare. */
+    @Test
+    void unEventoFinitoSenzaNessunoSiCancellaSubito() throws Exception {
+        Account circolo = account("circolo.r0");
+        Account anna = account("anna.r0");
+        long vuoto = evento(circolo.getId(), "Nessuno", "now() - interval '1 day'");
+        long quasi = evento(circolo.getId(), "Quasi", "now() - interval '1 day'");
+        ciVa(circolo, quasi); // chi organizza non conta
+        jdbc.update("insert into partecipazione (account_id, evento_id, risposta) values (?, ?, 'FORSE')", anna.getId(), quasi);
+        jdbc.update("insert into iscrizione (account_id, evento_id, in_attesa) values (?, ?, true)", anna.getId(), quasi);
+        long nascosto = evento(circolo.getId(), "Nascosto", "now() - interval '1 day'");
+        ciVa(anna, nascosto);
+        jdbc.update("update evento set visibile = false where id = ?", nascosto);
+        for (long id : new long[] {vuoto, quasi, nascosto}) {
+            mvc.perform(delete("/api/eventi/" + id).with(come(circolo)).with(csrf())).andExpect(status().isNoContent());
+        }
+    }
+
     private long avvisiDi(Account... persone) {
         return java.util.Arrays.stream(persone).mapToLong(p -> jdbc.queryForObject(
                 "select count(*) from notifica where account_id = ?", Long.class, p.getId())).sum();
@@ -216,6 +262,7 @@ class RecensioniTest {
         recensisce(anna, brutto, 1, "Non c'era nessuno");
         recensisce(luca, brutto, 2, null);
         recensisce(anna, bello, 5, "Bellissimo");
+        passaUnMese(brutto);
 
         mvc.perform(delete("/api/eventi/" + brutto).with(come(circolo)).with(csrf())).andExpect(status().isNoContent());
 
@@ -259,6 +306,7 @@ class RecensioniTest {
         ciVa(anna, secondo);
         recensisce(anna, primo, 1, "Una parolaccia");
         recensisce(anna, secondo, 2, "Mah");
+        passaUnMese(primo);
 
         mvc.perform(delete("/api/eventi/" + primo).with(come(circolo)).with(csrf())).andExpect(status().isNoContent());
         long rimasta = jdbc.queryForObject("select id from recensione_rimasta where account_id = ?", Long.class, anna.getId());

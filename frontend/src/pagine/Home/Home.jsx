@@ -280,7 +280,7 @@ export default function Home() {
       {utente && !utente.emailVerificata && (
         <p role="status" className={styles.avviso}>
           Conferma la tua email: ti abbiamo scritto un link a <strong>{utente.email}</strong>. Ti serve per
-          pubblicare eventi e per iscriverti. <RimandaConferma />
+          pubblicare eventi, iscriverti, dire «Ci vado» e commentare. <RimandaConferma />
         </p>
       )}
 

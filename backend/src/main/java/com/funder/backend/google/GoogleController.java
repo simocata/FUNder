@@ -3,6 +3,8 @@ package com.funder.backend.google;
 import com.funder.backend.account.Account;
 import com.funder.backend.account.AccountCollegatiService;
 import com.funder.backend.account.dto.MioAccountResponse;
+import com.funder.backend.sicurezza.IndirizzoDiRete;
+import com.funder.backend.sicurezza.Limitatore;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
@@ -23,6 +25,7 @@ public class GoogleController {
     private final GoogleService googleService;
     private final VerificatoreGoogle verificatore;
     private final AccountCollegatiService accountCollegati;
+    private final Limitatore limitatore;
 
     /** Il sito chiede: "c'è l'accesso con Google?" (clientId è null se è spento). Un ID cliente non è un segreto. */
     @GetMapping("/config")
@@ -33,6 +36,7 @@ public class GoogleController {
     @PostMapping
     public MioAccountResponse accedi(@Valid @RequestBody GoogleRequest richiesta, HttpServletRequest http,
                                      HttpServletResponse risposta) {
+        limitatore.consuma(Limitatore.Regola.ACCESSO_GOOGLE, IndirizzoDiRete.di(http));
         Account account = googleService.accedi(richiesta.credenziale());
         accountCollegati.accedi(account, Boolean.TRUE.equals(richiesta.aggiungi()), http, risposta);
         return MioAccountResponse.da(account);

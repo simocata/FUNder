@@ -11,6 +11,7 @@ import com.funder.backend.account.dto.VerificaEmailRequest;
 import com.funder.backend.comune.ErroreApplicazione;
 import com.funder.backend.email.EmailDaInviare;
 import com.funder.backend.sicurezza.GestoreSessione;
+import com.funder.backend.sicurezza.Limitatore;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
@@ -50,6 +51,8 @@ public class AccountService {
     private final TokenEmailService tokenEmailService;
     private final ApplicationEventPublisher eventi;
     private final GestoreSessione gestoreSessione;
+    private final UsernameService usernameService;
+    private final Limitatore limitatore;
 
     @Value("${funder.sito.indirizzo}")
     private String indirizzoSito;
@@ -112,7 +115,7 @@ public class AccountService {
         String username = RegoleUsername.normalizza(richiesta.username());
         controllaUsername(username);
         controllaEta(richiesta.dataNascita());
-        if (accountRepository.existsByUsername(username)) {
+        if (usernameService.occupato(username, id)) {
             throw usernamePreso();
         }
         account.completaRegistrazione(username, richiesta.dataNascita());
@@ -137,7 +140,7 @@ public class AccountService {
             throw ErroreApplicazione.conflitto("EMAIL_GIA_REGISTRATA",
                     "Esiste già un account con questa email", "email");
         }
-        if (accountRepository.existsByUsername(username)) {
+        if (usernameService.occupato(username, null)) {
             throw usernamePreso();
         }
 
@@ -181,13 +184,15 @@ public class AccountService {
 
     /**
      * "Password dimenticata". Non dice MAI se l'email è iscritta o no (la risposta è sempre la stessa):
-     * così nessuno può scoprire chi ha un account. Gli account sospesi non ricevono il link.
+     * così nessuno può scoprire chi ha un account. Gli account sospesi non ricevono il link, e a un'email mai confermata
+     * (potrebbe essere di un estraneo) si scrive solo entro il limite del giorno.
      */
     @Transactional
     public void passwordDimenticata(String emailScritta) {
         String email = emailScritta.strip().toLowerCase(Locale.ROOT);
         accountRepository.findByEmail(email)
                 .filter(account -> !account.isSospeso())
+                .filter(account -> account.isEmailVerificata() || siPuòAncoraScrivereA(account.getEmail()))
                 .ifPresent(this::mandaEmailDiReset);
     }
 
@@ -248,6 +253,7 @@ public class AccountService {
         if (accountRepository.existsByEmail(nuova)) {
             throw emailPresa();
         }
+        contaEmailVerso(nuova);
         String link = indirizzoSito + "/verifica-email?cambio=1&token=" + tokenEmailService.crea(account, TipoToken.CAMBIO_EMAIL, nuova);
         eventi.publishEvent(new EmailDaInviare(nuova, "Conferma la tua nuova email su FUNder", """
                 Ciao @%s,
@@ -324,7 +330,31 @@ public class AccountService {
                 """.formatted(account.getUsername() != null ? account.getUsername() : "", link)));
     }
 
+    /**
+     * Un indirizzo non ancora confermato può essere di un estraneo: gli si scrive poche volte al giorno, da qualunque
+     * account arrivi la richiesta. Conta la casella vera: «anna+1@…» arriva ad «anna@…», e Gmail non guarda i punti.
+     */
+    private void contaEmailVerso(String indirizzo) {
+        String casella = indirizzo.replaceFirst("\\+[^@]*@", "@");
+        int chiocciola = casella.indexOf('@');
+        if (casella.endsWith("@gmail.com") || casella.endsWith("@googlemail.com")) {
+            casella = casella.substring(0, chiocciola).replace(".", "") + "@gmail.com";
+        }
+        limitatore.consuma(Limitatore.Regola.EMAIL_STESSA_CASELLA, casella);
+    }
+
+    /** Come sopra, ma senza dare errore a chi sta chiedendo. */
+    private boolean siPuòAncoraScrivereA(String indirizzo) {
+        try {
+            contaEmailVerso(indirizzo);
+            return true;
+        } catch (ErroreApplicazione troppe) {
+            return false;
+        }
+    }
+
     private void mandaEmailDiVerifica(Account account) {
+        contaEmailVerso(account.getEmail());
         String codice = tokenEmailService.crea(account, TipoToken.VERIFICA);
         String link = indirizzoSito + "/verifica-email?token=" + codice;
         eventi.publishEvent(new EmailDaInviare(account.getEmail(), "Conferma la tua email su FUNder", """
@@ -346,14 +376,14 @@ public class AccountService {
         } catch (ErroreApplicazione e) {
             return new UsernameDisponibileResponse(false, e.getMessage());
         }
-        if (accountRepository.existsByUsername(username)) {
+        if (usernameService.occupato(username, null)) {
             return new UsernameDisponibileResponse(false, usernamePreso().getMessage());
         }
         return new UsernameDisponibileResponse(true, null);
     }
 
     private void controllaUsername(String username) {
-        RegoleUsername.controlla(username);
+        RegoleUsername.controlla(username, false);
     }
 
     /** BCrypt legge al massimo 72 BYTE (non caratteri): una emoji ne pesa 4, una lettera accentata 2. */

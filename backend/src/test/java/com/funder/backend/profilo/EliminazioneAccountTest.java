@@ -110,7 +110,7 @@ class EliminazioneAccountTest {
         mvc.perform(delete("/api/me").with(user(String.valueOf(mario.getId())).roles("UTENTE")).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON).content("{\"password\": \"sbagliata\"}"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.codice").value("PASSWORD_ERRATA"));
-        assertThat(accountRepository.existsByUsername("elimina.mario")).isTrue();
+        assertThat(accountRepository.findByUsername("elimina.mario").isPresent()).isTrue();
         assertThat(fotoProfilo).exists();
         // Senza password nel corpo
         mvc.perform(delete("/api/me").with(user(String.valueOf(mario.getId())).roles("UTENTE")).with(csrf())
@@ -125,14 +125,14 @@ class EliminazioneAccountTest {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"password\": \"" + PASSWORD + "\"}"))
                 .andExpect(status().isNoContent());
 
-        assertThat(accountRepository.existsByUsername("elimina.mario")).isFalse();
+        assertThat(accountRepository.findByUsername("elimina.mario").isPresent()).isFalse();
         assertThat(jdbc.queryForObject("select count(*) from evento where id = ?", Integer.class, evento.get("id").asLong())).isZero();
         assertThat(jdbc.queryForObject("select count(*) from foto where evento_id = ?", Integer.class, evento.get("id").asLong())).isZero();
         assertThat(jdbc.queryForObject("select count(*) from segue where seguito_id = ?", Integer.class, mario.getId())).isZero();
         assertThat(fotoProfilo).doesNotExist();
         assertThat(fotoEvento).doesNotExist();
         // Lucia è ancora lì
-        assertThat(accountRepository.existsByUsername("elimina.lucia")).isTrue();
+        assertThat(accountRepository.findByUsername("elimina.lucia").isPresent()).isTrue();
     }
 
     /** Chi si era iscritto deve saperlo: altrimenti si presenterebbe a un evento che non c'è più. */

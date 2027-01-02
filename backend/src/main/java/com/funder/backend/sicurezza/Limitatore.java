@@ -13,7 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Il "buttafuori" dei tentativi ripetuti: conta quante volte una stessa persona (indirizzo IP, account,
+ * Il "buttafuori" dei tentativi ripetuti: conta quante volte una stessa persona (indirizzo di rete, account,
  * email) prova a fare una cosa e, oltre il limite, risponde 429 finché la finestra di tempo non finisce.
  *
  * <p>I conteggi stanno in memoria: si azzerano riavviando il backend e valgono per un solo server.
@@ -46,14 +46,29 @@ public class Limitatore {
         USERNAME_DISPONIBILE(120, Duration.ofMinutes(15)),
         MESSAGGI_ISCRITTI(5, Duration.ofDays(1)),
         DOMANDE(20, Duration.ofHours(1)),
-        ISCRIZIONI(30, Duration.ofHours(1));
+        ISCRIZIONI(30, Duration.ofHours(1)),
+        PUBBLICAZIONI(30, Duration.ofHours(1), "Hai pubblicato tanti eventi in poco tempo: aspetta un po' e riprova"),
+        MODIFICHE_EVENTI(60, Duration.ofHours(1), "Hai fatto tante modifiche in poco tempo: aspetta un po' e riprova"),
+        /** Foto profilo e copertina insieme: ridurre una foto è un lavoro pesante per il server. */
+        FOTO_PROFILO(20, Duration.ofHours(1), "Hai cambiato foto tante volte in poco tempo: aspetta un po' e riprova"),
+        ACCESSO_GOOGLE(60, Duration.ofMinutes(15)),
+        /** Email verso la stessa casella, chiunque le chieda: finché non è confermata potrebbe essere di un estraneo. */
+        EMAIL_STESSA_CASELLA(5, Duration.ofDays(1),
+                "Oggi abbiamo già scritto più volte a questo indirizzo: guarda anche nello spam, oppure riprova domani");
 
         final int massimo;
         final Duration finestra;
+        /** Cosa legge chi arriva al limite. */
+        final String messaggio;
 
         Regola(int massimo, Duration finestra) {
+            this(massimo, finestra, "Hai fatto troppi tentativi: aspetta un po' e riprova");
+        }
+
+        Regola(int massimo, Duration finestra, String messaggio) {
             this.massimo = massimo;
             this.finestra = finestra;
+            this.messaggio = messaggio;
         }
     }
 
@@ -90,8 +105,7 @@ public class Limitatore {
             finestra = new Finestra(adesso.plus(regola.finestra), 0);
         }
         if (finestra.usati() >= regola.massimo) {
-            throw ErroreApplicazione.troppeRichieste("TROPPI_TENTATIVI",
-                    "Hai fatto troppi tentativi: aspetta un po' e riprova");
+            throw ErroreApplicazione.troppeRichieste("TROPPI_TENTATIVI", regola.messaggio);
         }
         finestre.put(chi, new Finestra(finestra.fine(), finestra.usati() + 1));
     }

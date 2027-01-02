@@ -13,8 +13,14 @@ export default function AutenticazioneProvider({ children }) {
 
   const richiesta = useQuery({
     queryKey: CHIAVE,
-    queryFn: api.chiSono,
+    queryFn: async () => {
+      const utente = await api.chiSono()
+      // Accesso scaduto: i dati restano finché non si rientra (vedi sotto), altrimenti si perde quello che si stava scrivendo
+      return utente ?? queryClient.getQueryData(CHIAVE) ?? null
+    },
     staleTime: Infinity, // cambia solo quando facciamo login/logout o verifichiamo l'email
+    // Il link di conferma si apre in un'altra scheda: tornando qui si richiede, così si può subito partecipare e commentare
+    refetchOnWindowFocus: (query) => (query.state.data?.emailVerificata === false ? 'always' : false),
   })
   const { data, isPending, isError } = richiesta
 

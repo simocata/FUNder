@@ -4,6 +4,7 @@ import com.funder.backend.avvisi.AvvisiService;
 import com.funder.backend.comune.ErroreApplicazione;
 import com.funder.backend.partecipazione.PartecipazioneService.Faccia;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
@@ -15,7 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
  * I commenti (e le domande) sotto un evento: la scheda «Commenti» della pagina dell'evento.
  * <ul>
  *   <li>tutti li leggono (anche senza account), con la risposta di chi organizza;</li>
- *   <li>scrive chi ha un account, ma non chi organizza (lui risponde), anche a evento finito;
+ *   <li>scrive chi ha un account con l'email confermata, ma non chi organizza (lui risponde), anche a evento finito;
  *       al massimo {@value #MAX_PER_PERSONA} commenti per persona sullo stesso evento;</li>
  *   <li>risponde (e può correggere la risposta) solo chi organizza;</li>
  *   <li>un commento lo cancella chi l'ha scritto, chi organizza o un admin.</li>
@@ -30,6 +31,8 @@ public class DomandeService {
     static final int MAX_PER_PERSONA = 10;
     /** Quante domande mostra la pagina dell'evento (le più recenti). */
     static final int MAX_IN_PAGINA = 100;
+    /** Lo stesso commento riscritto entro questo tempo è un doppione (due clic, la connessione lenta). */
+    static final Duration DOPPIONE_ENTRO = Duration.ofMinutes(10);
 
     private final JdbcClient db;
     private final AvvisiService avvisi;
@@ -82,6 +85,12 @@ public class DomandeService {
         if (!evento.pubblico()) {
             throw ErroreApplicazione.nonTrovato("EVENTO_NON_TROVATO", "Questo evento non esiste");
         }
+        // Un commento alla volta per persona: due richieste insieme farebbero un doppione
+        boolean emailConfermata = db.sql("select email_verificata from account where id = ? for no key update")
+                .param(io).query(Boolean.class).single();
+        if (!emailConfermata) { // altrimenti bastano account inventati per riempire un evento di commenti
+            throw ErroreApplicazione.vietato("EMAIL_NON_VERIFICATA", "Conferma la tua email prima di commentare");
+        }
         long giàScritti = db.sql("select count(*) from domanda where evento_id = ? and account_id = ?")
                 .params(eventoId, io).query(Long.class).single();
         if (giàScritti >= MAX_PER_PERSONA) {
@@ -89,8 +98,16 @@ public class DomandeService {
                     "Hai già scritto " + MAX_PER_PERSONA + " commenti su questo evento", "testo");
         }
         String pulito = testo.strip();
+        Instant adesso = orologio.instant();
+        boolean doppione = db.sql("""
+                        select exists (select 1 from domanda where evento_id = ? and account_id = ?
+                                       and lower(testo) = lower(?) and creata_il > ?)""")
+                .params(eventoId, io, pulito, java.sql.Timestamp.from(adesso.minus(DOPPIONE_ENTRO))).query(Boolean.class).single();
+        if (doppione) {
+            throw ErroreApplicazione.conflitto("COMMENTO_DOPPIO", "Hai appena scritto questo commento", "testo");
+        }
         db.sql("insert into domanda (evento_id, account_id, testo, creata_il) values (?, ?, ?, ?)")
-                .params(eventoId, io, pulito, java.sql.Timestamp.from(orologio.instant())).update();
+                .params(eventoId, io, pulito, java.sql.Timestamp.from(adesso)).update();
         String chi = db.sql("select coalesce(nome, '@' || username) from account where id = ?").param(io).query(String.class).single();
         avvisi.notifica(evento.organizzatoreId(), "%s ha commentato «%s»: %s".formatted(chi, evento.titolo(), pulito),
                 "/eventi/" + eventoId + "#commenti");

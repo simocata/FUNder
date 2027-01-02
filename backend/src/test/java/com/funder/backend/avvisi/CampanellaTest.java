@@ -14,6 +14,7 @@ import com.funder.backend.PuliziaSessioni;
 import com.funder.backend.account.Account;
 import com.funder.backend.account.AccountRepository;
 import java.time.LocalDate;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -65,12 +66,12 @@ class CampanellaTest {
         mvc.perform(get("/api/profili/circolo.cp").with(come(anna)))
                 .andExpect(jsonPath("$.loSeguo").value(true))
                 .andExpect(jsonPath("$.campanella").value(false));
-        avvisi.nuovoEvento(evento(circolo.getId(), "Primo", "now() + interval '3 days'"));
+        avvisi.nuoviEventi(circolo.getId(), List.of(evento(circolo.getId(), "Primo", "now() + interval '3 days'")));
         assertThat(avvisi.conta(anna.getId())).isZero();
 
         mvc.perform(put("/api/profili/circolo.cp/campanella").with(come(anna)).with(csrf())).andExpect(status().isNoContent());
         mvc.perform(get("/api/profili/circolo.cp").with(come(anna))).andExpect(jsonPath("$.campanella").value(true));
-        avvisi.nuovoEvento(evento(circolo.getId(), "Secondo", "now() + interval '4 days'"));
+        avvisi.nuoviEventi(circolo.getId(), List.of(evento(circolo.getId(), "Secondo", "now() + interval '4 days'")));
         assertThat(avvisi.conta(anna.getId())).isEqualTo(1);
 
         mvc.perform(delete("/api/profili/circolo.cp/campanella").with(come(anna)).with(csrf())).andExpect(status().isNoContent());

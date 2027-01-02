@@ -181,10 +181,14 @@ export default function IMieiEventi() {
                     Cancella
                   </button>
                 </div>
+                {cancella.isError && cancella.variables === e.id && (
+                  <p role="alert" className={styles.errore}>
+                    {cancella.error.message}
+                  </p>
+                )}
               </li>
             ))}
           </ul>
-          {cancella.isError && <p role="alert">{cancella.error.message}</p>}
         </>
       )}
     </main>
