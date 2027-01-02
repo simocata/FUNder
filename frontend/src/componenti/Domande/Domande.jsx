@@ -9,6 +9,7 @@ import { mostraMessaggio } from '../../utilita/messaggi.js'
 import { tempoFa } from '../../utilita/date.js'
 import Avatar from '../Avatar/Avatar.jsx'
 import ErroreCaricamento from '../ErroreCaricamento/ErroreCaricamento.jsx'
+import RimandaConferma from '../RimandaConferma/RimandaConferma.jsx'
 import styles from './Domande.module.css'
 import { chiaveCommenti } from '../Recensioni/chiavi.js'
 
@@ -42,7 +43,13 @@ export default function Domande({ evento, nomeOrganizzatore }) {
   return (
     <div>
 
-      {puoiChiedere && (
+      {puoiChiedere && !utente?.emailVerificata && (
+        <p role="status" className={styles.daConfermare}>
+          Per commentare conferma prima la tua email: ti abbiamo scritto un link a <strong>{utente?.email}</strong>.{' '}
+          <RimandaConferma />
+        </p>
+      )}
+      {puoiChiedere && utente?.emailVerificata && (
         <form
           className={styles.chiedi}
           onSubmit={(e) => {

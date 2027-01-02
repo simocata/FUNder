@@ -134,7 +134,12 @@ public class PartecipazioneService {
         if (risposta == null || !RISPOSTE.contains(risposta)) {
             throw ErroreApplicazione.datiNonValidi("RISPOSTA_NON_VALIDA", "Scegli una risposta", "risposta");
         }
-        Evento evento = trovaPerRispondere(eventoId, chi);
+        trovaPerRispondere(eventoId, chi);
+        boolean emailConfermata = db.sql("select email_verificata from account where id = ?")
+                .param(chi).query(Boolean.class).optional().orElse(false);
+        if (!emailConfermata) { // chi organizza conta su questi numeri: non li devono fare account inventati
+            throw ErroreApplicazione.vietato("EMAIL_NON_VERIFICATA", "Conferma la tua email prima di rispondere");
+        }
         db.sql("""
                         insert into partecipazione (account_id, evento_id, risposta) values (?, ?, ?)
                         on conflict (account_id, evento_id) do update set risposta = excluded.risposta, aggiornato_il = now()""")

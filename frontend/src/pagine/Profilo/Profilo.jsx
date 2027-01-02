@@ -1,7 +1,7 @@
 import Spunta from '../../componenti/Spunta/Spunta.jsx'
 import { useState } from 'react'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useParams } from 'react-router'
+import { Link, Navigate, useParams } from 'react-router'
 import * as api from '../../api/profili.js'
 import ErroreCaricamento from '../../componenti/ErroreCaricamento/ErroreCaricamento.jsx'
 import { ErroreApi } from '../../api/client.js'
@@ -95,6 +95,9 @@ function ProfiloDi({ username }) {
       </main>
     )
   }
+
+  // Ha cambiato username: il vecchio link (anche quello di un QR già stampato) porta qui, e l'indirizzo diventa quello nuovo
+  if (profilo.username !== username.toLowerCase()) return <Navigate to={`/@${profilo.username}`} replace />
 
   return (
     <main className={styles.pagina}>

@@ -1,5 +1,6 @@
 package com.funder.backend.evento.dto;
 
+import com.funder.backend.comune.Testi;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
@@ -86,9 +87,9 @@ public record EventoRequest(
         ripetizioni = ripetizioni == null ? 0 : ripetizioni;
         togliIscritti = Boolean.TRUE.equals(togliIscritti);
         postiMassimi = iscrizione ? postiMassimi : null;
-        titolo = titolo == null ? null : titolo.strip();
-        luogo = luogo == null ? null : luogo.strip();
-        indirizzo = indirizzo == null ? null : indirizzo.strip();
+        titolo = Testi.suUnaRiga(titolo);
+        luogo = Testi.suUnaRiga(luogo);
+        indirizzo = Testi.suUnaRiga(indirizzo);
         descrizione = descrizione == null || descrizione.isBlank() ? null : descrizione.strip();
         linkEsterno = linkEsterno == null || linkEsterno.isBlank() ? null : linkEsterno.strip();
     }

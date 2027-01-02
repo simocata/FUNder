@@ -3,6 +3,7 @@ package com.funder.backend.evento;
 import com.funder.backend.comune.Pagina;
 import com.funder.backend.evento.dto.EventoRequest;
 import com.funder.backend.evento.dto.EventoResponse;
+import com.funder.backend.sicurezza.IndirizzoDiRete;
 import com.funder.backend.sicurezza.Limitatore;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -95,6 +96,7 @@ public class EventoController {
     public ResponseEntity<EventoResponse> crea(@Valid @RequestPart("evento") EventoRequest richiesta,
                                                @RequestPart(value = "foto", required = false) List<MultipartFile> foto,
                                                Authentication autenticazione, UriComponentsBuilder uri) {
+        limitatore.consuma(Limitatore.Regola.PUBBLICAZIONI, autenticazione.getName());
         EventoResponse creato = eventoService.crea(chi(autenticazione), richiesta, senzaVuoti(foto));
         return ResponseEntity.created(uri.path("/api/eventi/{id}").build(creato.id())).body(creato);
     }
@@ -105,6 +107,7 @@ public class EventoController {
                                    @RequestParam(value = "tieniFoto", required = false) List<Long> tieniFoto,
                                    @RequestPart(value = "foto", required = false) List<MultipartFile> foto,
                                    Authentication autenticazione) {
+        limitatore.consuma(Limitatore.Regola.MODIFICHE_EVENTI, autenticazione.getName());
         return eventoService.modifica(id, chi(autenticazione), richiesta,
                 tieniFoto == null ? List.of() : tieniFoto, senzaVuoti(foto));
     }
@@ -152,7 +155,7 @@ public class EventoController {
     public void visita(@PathVariable long id, Authentication autenticazione, HttpServletRequest richiesta) {
         eventoService.controllaEsiste(id); // prima: un evento inventato non deve occupare posto nei conteggi
         // (la chiave comprende chi guarda: la visita di chi organizza non "brucia" quella di un altro sullo stesso computer)
-        limitatore.consuma(Limitatore.Regola.VISITA_EVENTO, richiesta.getRemoteAddr() + ":" + id + ":" + chi(autenticazione));
+        limitatore.consuma(Limitatore.Regola.VISITA_EVENTO, IndirizzoDiRete.di(richiesta) + ":" + id + ":" + chi(autenticazione));
         eventoService.visita(id, chi(autenticazione));
     }
 

@@ -52,6 +52,7 @@ class EventoTest {
     @Autowired AccountRepository accountRepository;
     @Autowired CategoriaRepository categoriaRepository;
     @Autowired EventoRepository eventoRepository;
+    @Autowired com.funder.backend.avvisi.AvvisiInAttesa avvisiInAttesa;
     @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
 
     Account mario;      // email verificata
@@ -410,7 +411,7 @@ class EventoTest {
         mvc.perform(get("/api/eventi/" + id + "/chi-ci-va")).andExpect(jsonPath("$.totale").value(0));
     }
 
-    /** Da 12,50 a 99 euro dopo le iscrizioni: chi si è già iscritto deve saperlo. */
+    /** Da 12,50 a 99 euro dopo le iscrizioni: chi si è già iscritto deve saperlo, ma una volta sola. */
     @Test
     void seCambiaIlPrezzoChiSiEIscrittoRiceveUnAvviso() throws Exception {
         Map<String, Object> corpo = evento("Cena", tra(5), musica);
@@ -422,15 +423,70 @@ class EventoTest {
         corpo.put("prezzo", "12.50"); // scritto in un altro modo, ma è lo stesso
         corpo.put("titolo", "Cena in piazza");
         modifica(id, corpo).andExpect(status().isOk());
+        partonoGliAvvisi();
         assertThat(avvisiDi(lucia)).isEmpty();
 
         corpo.put("prezzo", 99);
         modifica(id, corpo).andExpect(status().isOk());
         corpo.put("prezzo", 0);
         modifica(id, corpo).andExpect(status().isOk());
-        assertThat(avvisiDi(lucia)).containsExactly(
-                "«Cena in piazza» è cambiato: ora costa 99,00 € (prima 12,50 €)",
-                "«Cena in piazza» è cambiato: ora è gratis (prima 99,00 €)");
+        assertThat(avvisiDi(lucia)).isEmpty(); // si aspetta: magari non ha finito di correggere
+        partonoGliAvvisi();
+        assertThat(avvisiDi(lucia)).containsExactly("«Cena in piazza» è cambiato: ora è gratis (prima 12,50 €)");
+    }
+
+    /** Come se fossero passati dieci minuti dall'ultima modifica (vedi AvvisiInAttesa). */
+    private void partonoGliAvvisi() {
+        em.flush(); // qui la prova è tutta in una transazione: sul sito la modifica è già salvata
+        jdbc.update("update evento_cambiato set primo_il = primo_il - interval '10 minutes', ultimo_il = ultimo_il - interval '10 minutes'");
+        avvisiInAttesa.manda();
+    }
+
+    // ── Doppioni ──
+
+    /** Due clic sul bottone, o la connessione lenta: lo stesso evento resta uno solo. */
+    @Test
+    void loStessoEventoNonSiPubblicaDueVolte() throws Exception {
+        Instant quando = tra(2).truncatedTo(ChronoUnit.MINUTES);
+        Map<String, Object> corpo = evento("Concerto in piazza", quando, musica);
+        long id = pubblicaOk(mario, corpo);
+        corpo.put("titolo", " CONCERTO in\u200B piazza ");
+        corpo.put("descrizione", "Scritta meglio");
+        pubblica(mario, corpo).andExpect(status().isConflict()).andExpect(jsonPath("$.codice").value("EVENTO_DOPPIO"));
+
+        // Cambia una cosa importante (chi, quando, dove): è un altro evento
+        pubblicaOk(lucia, corpo);
+        corpo.put("luogo", "Pub Da Luigi");
+        pubblicaOk(mario, corpo);
+        pubblicaOk(mario, evento("Concerto in piazza", quando.plus(1, ChronoUnit.HOURS), musica));
+        // Ripetuto ogni settimana: se una delle date c'è già, no
+        var settimana = quando.atZone(java.time.ZoneId.of("Europe/Rome"));
+        Map<String, Object> ripetuto = evento("Concerto in piazza", settimana.plusWeeks(1).toInstant(), musica);
+        ripetuto.put("ripetizioni", 2);
+        pubblicaOk(mario, ripetuto);
+        ripetuto.put("inizio", settimana.plusWeeks(2).toInstant().toString());
+        pubblica(mario, ripetuto).andExpect(status().isConflict()).andExpect(jsonPath("$.codice").value("EVENTO_DOPPIO"));
+
+        // Cancellato per sbaglio: si può rifare
+        mvc.perform(delete("/api/eventi/" + id).with(user(String.valueOf(mario.getId())).roles("UTENTE")).with(csrf()))
+                .andExpect(status().isNoContent());
+        em.flush();
+        pubblicaOk(mario, evento("Concerto in piazza", quando, musica));
+    }
+
+    /** Un titolo con un carattere che gira il verso della scrittura si leggeva al contrario. */
+    @Test
+    void iCaratteriInvisibiliSiTolgono() throws Exception {
+        Map<String, Object> corpo = evento("\u202EFesta\u202C  del\u200B paese\n🎉");
+        corpo.put("descrizione", "Prima riga\n\nSeconda\u200B riga 👨‍👩‍👧");
+        corpo.put("luogo", "Bar\u00ADDa Mario");
+        long id = pubblicaOk(mario, corpo);
+        mvc.perform(get("/api/eventi/" + id))
+                .andExpect(jsonPath("$.titolo").value("Festa del paese 🎉"))
+                .andExpect(jsonPath("$.descrizione").value("Prima riga\n\nSeconda riga 👨‍👩‍👧"))
+                .andExpect(jsonPath("$.luogo").value("BarDa Mario"));
+        corpo.put("titolo", "\u200B\u3164 \u200B"); // sembra scritto, ma non si vede niente
+        pubblica(mario, corpo).andExpect(status().isBadRequest()).andExpect(jsonPath("$.campo").value("titolo"));
     }
 
     /** I testi degli avvisi, dal primo all'ultimo (lo spazio prima di € è di quelli che non vanno a capo). */

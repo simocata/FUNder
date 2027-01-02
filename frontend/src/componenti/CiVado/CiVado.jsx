@@ -5,6 +5,7 @@ import { useAutenticazione } from '../../autenticazione/useAutenticazione.js'
 import { eventoFinito } from '../../utilita/date.js'
 import { useRitorno } from '../../utilita/useRitorno.js'
 import ErroreCaricamento from '../ErroreCaricamento/ErroreCaricamento.jsx'
+import RimandaConferma from '../RimandaConferma/RimandaConferma.jsx'
 import styles from './CiVado.module.css'
 
 const SCELTE = [
@@ -32,6 +33,8 @@ export default function CiVado({ evento }) {
   if (!data) return richiesta.isError ? <ErroreCaricamento query={richiesta} cosa="il sondaggio «Chi viene?»" /> : null
   const finito = eventoFinito(evento)
   const totale = data.vanno + data.forse + data.non
+  // Chi aveva già risposto può ancora togliere la risposta
+  const daConfermare = Boolean(utente) && !utente.emailVerificata && !finito
 
   function scegli(risposta) {
     if (!utente) return navigate('/accedi', { state: ritorno })
@@ -48,7 +51,7 @@ export default function CiVado({ evento }) {
           const percento = totale === 0 ? 0 : Math.round((numero / totale) * 100)
           return (
             <li key={valore}>
-              <button type="button" className={styles.opzione} aria-pressed={data.mia === valore} disabled={finito || cambia.isPending} onClick={() => scegli(valore)}>
+              <button type="button" className={styles.opzione} aria-pressed={data.mia === valore} disabled={finito || cambia.isPending || (daConfermare && data.mia !== valore)} onClick={() => scegli(valore)}>
                 <span className={styles.barra} style={{ width: `${percento}%` }} aria-hidden="true" />
                 <span className={styles.spunta} aria-hidden="true" />
                 <span className={styles.testo}>{etichetta}</span>
@@ -64,6 +67,12 @@ export default function CiVado({ evento }) {
         {totale === 0 ? 'Ancora nessuna risposta' : `${totale} ${totale === 1 ? 'risposta' : 'risposte'}`}
         {finito && ' · sondaggio chiuso'}
       </p>
+      {daConfermare && (
+        <p role="status" className={styles.daConfermare}>
+          Per rispondere conferma prima la tua email: ti abbiamo scritto un link a <strong>{utente.email}</strong>.{' '}
+          <RimandaConferma />
+        </p>
+      )}
       {cambia.isError && <p role="alert">{cambia.error.message}</p>}
       {data.partecipanti && (
         <details className={styles.elenco}>

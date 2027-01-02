@@ -1,10 +1,12 @@
 package com.funder.backend.sicurezza;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -14,6 +16,7 @@ import com.funder.backend.PuliziaSessioni;
 import com.funder.backend.account.Account;
 import com.funder.backend.account.AccountRepository;
 import com.funder.backend.comune.ErroreApplicazione;
+import com.funder.backend.email.EmailDaInviare;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -24,8 +27,12 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,12 +41,14 @@ import org.springframework.transaction.annotation.Transactional;
 @SpringBootTest(properties = "funder.limiti.attivi=true")
 @AutoConfigureMockMvc
 @ExtendWith(PuliziaSessioni.class)
+@RecordApplicationEvents
 @Transactional
 class LimitiTest {
 
     @Autowired MockMvc mvc;
     @Autowired AccountRepository accountRepository;
     @Autowired PasswordEncoder passwordEncoder;
+    @Autowired ApplicationEvents email;
 
     private ResultActions login(String indirizzo, String chi, String password) throws Exception {
         return mvc.perform(post("/api/auth/login").with(csrf()).with(r -> {
@@ -172,5 +181,84 @@ class LimitiTest {
         }
         mvc.perform(get("/api/auth/username-disponibile").param("username", "altro")
                 .with(r -> { r.setRemoteAddr("10.0.0.9"); return r; })).andExpect(status().isTooManyRequests());
+    }
+
+    private String id(String username) {
+        return String.valueOf(accountRepository.findByUsername(username).orElseThrow().getId());
+    }
+
+    /** Con IPv6 una casa ha miliardi di indirizzi: cambiarne uno a ogni tentativo non deve far ripartire il conto. */
+    @Test
+    void conIPv6NonBastaCambiareIndirizzo() throws Exception {
+        account("limite.ipv6");
+        for (int i = 1; i <= 5; i++) {
+            login("2001:db8:0:1::" + i, "limite.ipv6", "sbagliata").andExpect(status().isUnauthorized());
+        }
+        login("2001:db8:0:1:abcd::9", "limite.ipv6", "password-giusta").andExpect(status().isTooManyRequests());
+        login("2001:db8:0:2::1", "limite.ipv6", "password-giusta").andExpect(status().isOk()); // da un'altra casa
+    }
+
+    @Test
+    void pubblicareEModificareHannoUnFreno() throws Exception {
+        account("limite.pubblica"); // email non confermata: nessun evento nasce, ma i tentativi si contano
+        var io = user(id("limite.pubblica")).roles("UTENTE");
+        var evento = new MockMultipartFile("evento", "", "application/json", ("""
+                {"titolo": "Prova", "inizio": "%s", "luogo": "l", "indirizzo": "i", "latitudine": 45, "longitudine": 9,
+                 "prezzo": 0, "categorie": [1]}""".formatted(Instant.now().plus(Duration.ofDays(2)))).getBytes());
+        for (int i = 0; i <= 30; i++) {
+            mvc.perform(multipart("/api/eventi").file(evento).with(io).with(csrf())).andExpect(status().is(i < 30 ? 403 : 429));
+        }
+        for (int i = 0; i <= 60; i++) {
+            mvc.perform(multipart(HttpMethod.PUT, "/api/eventi/999999999").file(evento).with(io).with(csrf()))
+                    .andExpect(status().is(i < 60 ? 404 : 429));
+        }
+    }
+
+    @Test
+    void cambiareFotoHaUnFreno() throws Exception {
+        account("limite.foto");
+        var io = user(id("limite.foto")).roles("UTENTE");
+        var foto = new MockMultipartFile("foto", "io.png", "image/png", "questa non è una foto".getBytes());
+        for (int i = 0; i <= 20; i++) { // foto profilo e copertina hanno un conto solo
+            mvc.perform(multipart(HttpMethod.PUT, i % 2 == 0 ? "/api/me/foto" : "/api/me/copertina").file(foto).with(io).with(csrf()))
+                    .andExpect(status().is(i < 20 ? 400 : 429));
+        }
+    }
+
+    @Test
+    void ancheLAccessoConGoogleHaUnFreno() throws Exception {
+        for (int i = 0; i <= 60; i++) { // nei test Google è spento: 503
+            mvc.perform(post("/api/auth/google").with(csrf()).with(r -> { r.setRemoteAddr("10.0.0.20"); return r; })
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"credenziale\":\"x\"}")).andExpect(status().is(i < 60 ? 503 : 429));
+        }
+    }
+
+    /** Ogni account aveva il suo conto: con qualche account si riempiva di email la casella di un'altra persona. */
+    @Test
+    void allaStessaCasellaSiScrivePocheVolteAlGiorno() throws Exception {
+        String[] laStessa = {"estraneo.limite@gmail.com", "e.straneo.limite@gmail.com", "estraneolimite+1@gmail.com",
+                "ESTRANEO.limite@googlemail.com", "estraneo.limite+x+y@gmail.com", "estraneolimite@gmail.com"};
+        for (int i = 0; i < laStessa.length; i++) {
+            account("limite.posta" + i);
+            mvc.perform(post("/api/me/cambia-email").with(csrf()).with(user(id("limite.posta" + i)).roles("UTENTE"))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"passwordAttuale\":\"password-giusta\",\"nuovaEmail\":\"" + laStessa[i] + "\"}"))
+                    .andExpect(status().is(i < 5 ? 202 : 429));
+        }
+        // Nemmeno iscrivendosi con il suo indirizzo
+        mvc.perform(post("/api/auth/registrazione").with(csrf()).contentType(MediaType.APPLICATION_JSON).content("""
+                        {"email": "estraneo.limite@gmail.com", "password": "tre-parole-a-caso", "username": "limite.posta9",
+                         "dataNascita": "1990-01-01", "accettoTermini": true}"""))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.messaggio").value(org.hamcrest.Matchers.containsString("a questo indirizzo")));
+        // Nemmeno con «password dimenticata», che però risponde come sempre: non deve dire se l'account c'è
+        accountRepository.saveAndFlush(Account.nuovo("estraneolimite@gmail.com", "hash", "limite.posta8", LocalDate.of(1990, 1, 1)));
+        mvc.perform(post("/api/auth/password-dimenticata").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"estraneolimite@gmail.com\"}")).andExpect(status().isAccepted());
+        assertThat(email.stream(EmailDaInviare.class).filter(e -> e.destinatario().contains("limite")).count()).isEqualTo(5);
+        // Per gli altri non cambia niente, anche se l'indirizzo si somiglia: fuori da Gmail i punti contano
+        mvc.perform(post("/api/me/cambia-email").with(csrf()).with(user(id("limite.posta0")).roles("UTENTE"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"passwordAttuale\":\"password-giusta\",\"nuovaEmail\":\"estraneo.limite@funder.test\"}")).andExpect(status().isAccepted());
     }
 }

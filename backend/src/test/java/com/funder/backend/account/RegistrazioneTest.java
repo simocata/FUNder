@@ -94,9 +94,15 @@ class RegistrazioneTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.codice").value("USERNAME_RISERVATO"));
 
-        registra("b@esempio.it", "tre-parole-a-caso", "simo cata!", NATO_NEL_2000, true)
+        registra("a@esempio.it", "tre-parole-a-caso", "funder_assistenza", NATO_NEL_2000, true)
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.codice").value("USERNAME_NON_VALIDO"));
+                .andExpect(jsonPath("$.codice").value("USERNAME_RISERVATO"));
+
+        for (String sbagliato : java.util.List.of("simo cata!", "...", "_._")) {
+            registra("b@esempio.it", "tre-parole-a-caso", sbagliato, NATO_NEL_2000, true)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.codice").value("USERNAME_NON_VALIDO"));
+        }
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.funder.backend.email;
 
+import com.funder.backend.comune.Testi;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -28,7 +29,7 @@ public class ServizioEmail {
         SimpleMailMessage messaggio = new SimpleMailMessage();
         messaggio.setFrom(mittente);
         messaggio.setTo(email.destinatario());
-        messaggio.setSubject(email.oggetto());
+        messaggio.setSubject(Testi.suUnaRiga(email.oggetto())); // un a capo qui finirebbe tra le intestazioni
         messaggio.setText(email.testo());
         try {
             mailSender.send(messaggio);

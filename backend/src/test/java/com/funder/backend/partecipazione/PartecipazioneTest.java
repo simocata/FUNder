@@ -33,7 +33,9 @@ class PartecipazioneTest {
     @Autowired JdbcTemplate jdbc;
 
     private Account account(String username) {
-        return accountRepository.saveAndFlush(Account.nuovo(username + "@funder.test", "hash", username, LocalDate.of(1990, 1, 1)));
+        Account a = Account.nuovo(username + "@funder.test", "hash", username, LocalDate.of(1990, 1, 1));
+        a.setEmailVerificata(true);
+        return accountRepository.saveAndFlush(a);
     }
 
     private long evento(long organizzatore, boolean chiedi, String inizio) {
@@ -98,5 +100,23 @@ class PartecipazioneTest {
         // Un evento nascosto non si vede né si risponde
         jdbc.update("update evento set visibile = false, chiedi_partecipazione = true where id = ?", senza);
         mvc.perform(get("/api/eventi/" + senza + "/partecipazione")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void senzaEmailConfermataNonSiRispondeMaSiRitira() throws Exception {
+        long id = evento(account("organizza.pc").getId(), true, "now() + interval '2 days'");
+        Account nuovo = account("nuovo.pc");
+        nuovo.setEmailVerificata(false);
+        accountRepository.saveAndFlush(nuovo);
+        var lui = user(String.valueOf(nuovo.getId())).roles("UTENTE");
+        String url = "/api/eventi/" + id + "/partecipazione";
+        for (String scelta : new String[] {"SI", "FORSE", "NO"}) {
+            mvc.perform(put(url).with(lui).with(csrf()).contentType(MediaType.APPLICATION_JSON).content(risposta(scelta)))
+                    .andExpect(status().isForbidden()).andExpect(jsonPath("$.codice").value("EMAIL_NON_VERIFICATA"));
+        }
+        // Chi aveva risposto quando si poteva la può sempre togliere
+        jdbc.update("insert into partecipazione (account_id, evento_id, risposta) values (?, ?, 'SI')", nuovo.getId(), id);
+        mvc.perform(delete(url).with(lui).with(csrf())).andExpect(status().isNoContent());
+        mvc.perform(get(url)).andExpect(jsonPath("$.vanno").value(0));
     }
 }

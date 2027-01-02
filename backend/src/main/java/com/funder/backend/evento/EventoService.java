@@ -9,6 +9,7 @@ import com.funder.backend.comune.Pagina;
 import com.funder.backend.evento.dto.EventoRequest;
 import com.funder.backend.foto.Foto;
 import com.funder.backend.iscrizione.IscrizioneService;
+import com.funder.backend.avvisi.AvvisiInAttesa;
 import com.funder.backend.avvisi.AvvisiService;
 import com.funder.backend.foto.FotoService;
 import com.funder.backend.evento.dto.EventoResponse;
@@ -28,6 +29,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -45,6 +47,8 @@ public class EventoService {
     static final int MAX_PUNTI_MAPPA = 300;
     static final int NUMERO_SIMILI = 4;
     private static final java.time.ZoneId FUSO = java.time.ZoneId.of("Europe/Rome");
+    private static final java.time.format.DateTimeFormatter GIORNO = java.time.format.DateTimeFormatter
+            .ofPattern("d MMMM yyyy", java.util.Locale.ITALIAN).withZone(FUSO);
     /** Quanti eventi non ancora finiti può avere una persona alla volta. */
     static final int MAX_EVENTI_ATTIVI = 20;
     static final int MAX_FOTO = 3;
@@ -62,6 +66,7 @@ public class EventoService {
     private final EventoRicercaVicina ricercaVicina;
     private final IscrizioneService iscrizioneService;
     private final AvvisiService avvisi;
+    private final AvvisiInAttesa avvisiInAttesa;
     private final RecensioniService recensioni;
 
     /** L'elenco pubblico con i filtri: visibili e non ancora finiti, i più vicini nel tempo prima. */
@@ -175,6 +180,8 @@ public class EventoService {
 
     @Transactional
     public EventoResponse crea(long accountId, EventoRequest richiesta, List<MultipartFile> nuoveFoto) {
+        // Una pubblicazione alla volta per persona: due richieste insieme farebbero un doppione o passerebbero il limite
+        accountRepository.blocca(accountId);
         Account account = accountRepository.findById(accountId)
                 .orElseThrow(() -> ErroreApplicazione.nonAutenticato("SESSIONE_NON_VALIDA", "Devi accedere per continuare"));
         if (!account.isEmailVerificata()) {
@@ -195,13 +202,18 @@ public class EventoService {
             throw ErroreApplicazione.datiNonValidi("DATA_TROPPO_LONTANA",
                     "Le ripetizioni arrivano troppo lontano: puoi pubblicare eventi fino a 5 anni prima", "ripetizioni");
         }
+        // Una settimana dopo alla stessa ora sul muro (anche se cambia l'ora legale)
+        List<Instant> inizi = IntStream.range(0, volte).mapToObj(i -> inizio.plusWeeks(i).toInstant()).toList();
+        if (eventoRepository.giàPubblicato(accountId, richiesta.titolo(), richiesta.luogo(), inizi)) {
+            throw ErroreApplicazione.conflitto("EVENTO_DOPPIO",
+                    "Hai già pubblicato questo evento: stesso titolo, stesso luogo e stessa ora", null);
+        }
         var fotoElaborate = fotoService.elabora(nuoveFoto); // una volta sola, anche se gli eventi sono 13
         EventoResponse primo = null;
         for (int i = 0; i < volte; i++) {
             Evento evento = new Evento(account);
             applica(evento, richiesta);
-            // Una settimana dopo alla stessa ora sul muro (anche se cambia l'ora legale)
-            evento.setInizio(inizio.plusWeeks(i).toInstant());
+            evento.setInizio(inizi.get(i));
             if (richiesta.fine() != null) {
                 evento.setFine(richiesta.fine().atZone(FUSO).plusWeeks(i).toInstant());
             }
@@ -209,7 +221,7 @@ public class EventoService {
             EventoResponse salvato = EventoResponse.da(eventoRepository.save(evento));
             primo = primo == null ? salvato : primo;
         }
-        avvisi.nuovoEvento(primo.id()); // chi segue riceve l'avviso una volta sola, anche per le ripetizioni
+        avvisiInAttesa.nuovoEvento(primo.id()); // chi segue riceve l'avviso una volta sola, anche per le ripetizioni
         return primo;
     }
 
@@ -243,7 +255,9 @@ public class EventoService {
         } else if (evento.isIscrizioniAperte()) {
             iscrizioneService.chiudi(id, richiesta.togliIscritti());
         }
-        String cambiamento = finito ? null : cambiamento(evento, richiesta); // a evento finito non interessa più a nessuno
+        if (!finito) { // a evento finito un cambiamento non interessa più a nessuno
+            avvisiInAttesa.staPerCambiare(id);
+        }
         applica(evento, richiesta);
         // Più posti: chi era in lista d'attesa e ora ci sta viene iscritto (e avvisato)
         if (evento.isIscrizioniAperte()) {
@@ -267,17 +281,21 @@ public class EventoService {
             eventoRepository.flush();
             avvisi.dataSpostata(evento.getId());
         }
-        if (cambiamento != null) {
-            eventoRepository.flush();
-            avvisi.eventoCambiato(evento.getId(), cambiamento);
-        }
         return EventoResponse.da(evento);
     }
 
     @Transactional
     public void cancella(long id, long accountId) {
         Evento evento = trovaDelProprietario(id, accountId);
-        if (finito(evento, orologio.instant())) {
+        Instant adesso = orologio.instant();
+        if (finito(evento, adesso)) {
+            Instant fineRecensioni = evento.getTermine().plus(Duration.ofDays(RecensioniService.GIORNI_PER_VOTARE));
+            // Quelle di un evento nascosto non si possono lasciare: non c'è niente da aspettare
+            if (evento.isVisibile() && adesso.isBefore(fineRecensioni) && recensioni.qualcunoCera(id)) {
+                throw ErroreApplicazione.conflitto("RECENSIONI_APERTE",
+                        ("Chi c'era può ancora lasciare una recensione: potrai cancellare l'evento dopo il %s. "
+                                + "Se devi toglierlo prima, scrivi all'assistenza").formatted(GIORNO.format(fineRecensioni)), null);
+            }
             recensioni.conserva(id);
         }
         elimina(evento);
@@ -394,32 +412,6 @@ public class EventoService {
             eventoRepository.contaVisitaDiOggi(id);
         }
     }
-
-    /** Cosa cambia per chi ci va (data, ora, luogo o prezzo); null se niente di importante. */
-    private static String cambiamento(Evento evento, EventoRequest richiesta) {
-        List<String> cose = new ArrayList<>();
-        if (!stessoMinuto(richiesta.inizio(), evento.getInizio())) {
-            cose.add("ora " + AVVISO_QUANDO.format(richiesta.inizio()));
-        }
-        if (!richiesta.luogo().equals(evento.getLuogo()) || !richiesta.indirizzo().equals(evento.getIndirizzo())) {
-            cose.add("ora è a " + richiesta.luogo() + " (" + richiesta.indirizzo() + ")");
-        }
-        if (richiesta.prezzo().compareTo(evento.getPrezzo()) != 0) { // 10 e 10.00 sono lo stesso prezzo
-            boolean gratis = richiesta.prezzo().signum() == 0;
-            boolean eraGratis = evento.getPrezzo().signum() == 0;
-            cose.add((gratis ? "ora è gratis" : "ora costa " + euro(richiesta.prezzo()))
-                    + (eraGratis ? " (prima era gratis)" : " (prima " + euro(evento.getPrezzo()) + ")"));
-        }
-        return cose.isEmpty() ? null : String.join(", ", cose);
-    }
-
-    /** 12.5 → "12,50 €" */
-    private static String euro(BigDecimal prezzo) {
-        return java.text.NumberFormat.getCurrencyInstance(java.util.Locale.ITALY).format(prezzo);
-    }
-
-    private static final java.time.format.DateTimeFormatter AVVISO_QUANDO = java.time.format.DateTimeFormatter
-            .ofPattern("EEEE d MMMM 'alle' HH:mm", java.util.Locale.ITALIAN).withZone(FUSO);
 
     private void elimina(Evento evento) {
         if (!finito(evento, orologio.instant())) { // "è stato cancellato", per una cosa già passata, confonde e basta

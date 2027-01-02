@@ -15,7 +15,7 @@
 | Login | **Sessioni** con cookie (Spring Security), password con **BCrypt**, link via email usa e getta, **Accedi con Google**, **cambio account** (fino a 5 nello stesso browser) |
 | API | REST sotto `/api/`, nomi in italiano, JSON, pagine da 20, errori in formato unico |
 | Distanza | Geocoding con **Nominatim** + puntina trascinabile, luoghi suggeriti mentre si scrive con **Photon**, mappe **Leaflet**, ricerca con PostGIS |
-| Avvisi | Campanella (tabella `notifica`) ed email, mandate dopo il salvataggio; lavori programmati per promemoria e riepilogo |
+| Avvisi | Campanella (tabella `notifica`) ed email, mandate dopo il salvataggio; lavori programmati per promemoria, riepilogo e avvisi da riunire |
 | Foto | File sul server (disco, poi S3), nel database solo il percorso, ridimensionate e senza dati GPS |
 | Frontend | React + **React Router**, **TanStack Query**, proxy di Vite, JavaScript, CSS Modules |
 | Online | Una sola immagine **Docker** (backend + sito già costruito), profilo `prod`, intestazioni di sicurezza (vedi `ONLINE.md`) |
@@ -90,7 +90,7 @@ com.funder.backend
  ├── iscrizione/     iscrizioni con posti e lista d'attesa, CSV, presenti,
  │                   messaggi agli iscritti
  ├── avvisi/         campanella ed email (nuovo evento, cambi, promemoria,
- │                   riepilogo del giovedì)
+ │                   riepilogo del giovedì); riunisce quelli ravvicinati
  ├── dashboard/      statistiche di chi organizza
  ├── assistenza/     segnalazioni degli eventi, messaggi all'assistenza,
  │                   numeri della dashboard admin
@@ -101,7 +101,7 @@ com.funder.backend
  ├── admin/          nascondi o cancella evento, sospendi, spunta "verificato",
  │                   categorie
  ├── sicurezza/      login, sessioni, ruoli, limiti ai tentativi
- └── comune/         gestione errori, configurazione
+ └── comune/         gestione errori, configurazione, pulizia dei testi
 ```
 
 ### Flyway (il diario dei lavori del database)
@@ -181,7 +181,7 @@ Regole in più:
 ### Altri dettagli decisi
 
 - **Login con email o username:** se il testo contiene "@" si cerca per email, altrimenti per username.
-- **Username:** salvato sempre **in minuscolo**, con vincolo di unicità nel database. Gli username riservati (`admin`, `funder`, `support`…) stanno in una lista nel backend.
+- **Username:** salvato sempre **in minuscolo**, con vincolo di unicità nel database. I nomi riservati (`admin`, `funder`, `support`…) e le regole per riconoscere chi li imita stanno in `account/RegoleUsername`, e valgono anche per il nome mostrato. Chi cambia username lascia il vecchio in `username_lasciato`.
 - **Account admin:** creato con un file Flyway o a mano nel database, mai dal sito.
 - **Eliminazione dell'account:** si cancellano davvero l'account, i suoi eventi con le foto, la foto profilo, i suoi "segui" (in entrambe le direzioni), i token e le sessioni. Per confermare si chiede la password, oppure, per chi entra solo con Google, di scrivere **ELIMINA** (decisione v0.8).
 
@@ -317,6 +317,7 @@ Sempre con un codice HTTP standard e lo stesso formato JSON:
 | 403 | Non hai il permesso | Modificare l'evento di un altro |
 | 404 | Non esiste | Evento cancellato |
 | 409 | Conflitto | "Username già preso" |
+| 429 | Troppe richieste in poco tempo | "Hai fatto troppi tentativi: aspetta un po' e riprova" |
 
 ```json
 { "codice": "DATA_NEL_PASSATO", "messaggio": "La data non può essere nel passato", "campo": "inizio" }
@@ -515,7 +516,7 @@ Cose da decidere più avanti, quando serviranno:
 - **Pulizia degli eventi passati**: se e dopo quanto tempo cancellare eventi finiti e foto, per risparmiare spazio.
 - **Geocoding, suggerimenti e mappe a pagamento**, se il traffico crescerà oltre quello che i server gratuiti di OpenStreetMap e Photon permettono (il cambio è facile grazie alle interfacce `Geocoder` e `Suggeritore`).
 - **Testi dell'informativa privacy e dei termini d'uso**: chi li scrive e con quale aiuto.
-- ~~**Test automatici**~~ fatti: JUnit + MockMvc contro un database separato, `funder_test`, creato da solo; girano anche su GitHub a ogni PR (oltre 200 test).
+- ~~**Test automatici**~~ fatti: JUnit + MockMvc contro un database separato, `funder_test`, creato da solo; girano anche su GitHub a ogni PR (oltre 250 test).
 - **Eventi di prova** nel database di sviluppo ("Evento di test", "Test 2"): da togliere prima di andare online.
 - **TypeScript** nel frontend: da valutare più avanti.
 
@@ -540,8 +541,13 @@ Cose da decidere più avanti, quando serviranno:
 - **v0.14** (cambio account e campo "Dove", V16): più account nello stesso browser (massimo 5) dentro una sola sessione, con `account.versione_sessione` per togliere gli account dopo un cambio password o una sospensione; i luoghi suggeriti diventano pubblici (limite 90 al minuto) per il campo "Dove" della home, che sostituisce il pulsante "Vicino a me" con "Usa la tua posizione". Tolto Dependabot: le librerie si aggiornano a mano.
 - **Quando un evento è finito** (V21): una sola regola, la colonna `evento.termine` calcolata dal database (la fine, oppure 6 ore dopo l'inizio se manca). La usano ricerche, profili, sondaggio, iscrizioni, commenti, recensioni, statistiche e, tramite l'API, anche il sito e il calendario: non rifare il conto altrove.
 - **Cambio email e password** (V22): il nuovo indirizzo aspetta in `token_email.nuova_email` finché non si apre il link; cambiando la password i link in sospeso non valgono più.
-- **Eventi finiti e recensioni** (V23): un evento finito si può ancora correggere, ma non spostare (iscritti e recensioni sono di quella volta: per rifarlo c'è "Duplica"). Se chi organizza lo cancella, le recensioni passano in `recensione_rimasta`: restano sul suo profilo e nella media, senza la pagina dell'evento, e nessuno riceve "è stato cancellato". Se lo cancella un admin spariscono anche quelle.
+- **Eventi finiti e recensioni** (V23): un evento finito si può ancora correggere, ma non spostare (iscritti e recensioni sono di quella volta: per rifarlo c'è "Duplica"). Se chi organizza lo cancella, le recensioni passano in `recensione_rimasta`: restano sul suo profilo e nella media, senza la pagina dell'evento, e nessuno riceve "è stato cancellato". Se lo cancella un admin spariscono anche quelle. Finché si possono scrivere le recensioni, un evento a cui andava qualcuno non lo cancella chi lo organizza (`RECENSIONI_APERTE`).
 - **Iscrizioni e posti**: il posto va a chi ci sta. Chi aspetta con una richiesta troppo grande non ferma chi arriva dopo e ne chiede meno, e non si possono chiedere più posti di quelli che esistono in tutto.
 - **Foto dal telefono**: il sito le rimpicciolisce prima di inviarle (2048 px eventi e copertina, 800 px profilo), così non si fermano ai limiti di peso del backend, che restano.
 - **Avvisi**: "è cambiato" arriva per data, luogo e prezzo; c'è un avviso anche se gli eventi spariscono (o tornano) perché chi li organizza è stato sospeso (o riattivato), e se qualcun altro toglie un tuo commento. Chi ha spento i promemoria non riceve nemmeno quello da iscritto.
 - **Accessi**: in `ConfigurazioneSicurezza` tutto ciò che sta sotto `/api` è chiuso se non è scritto il contrario, e il controllo si fa sull'indirizzo già decodificato.
+- **Nomi e username** (V24): `UsernameService` dice di chi è uno username e di chi era. `GET /api/profili/{vecchio}` risponde con il profilo di chi l'ha lasciato, e il sito corregge l'indirizzo; il nome torna libero dopo 90 giorni, ma il vecchio link funziona finché non lo prende qualcun altro.
+- **Avvisi riuniti** (V25): pubblicare segna l'evento (`evento.da_annunciare_dal`), modificare mette da parte com'era (`evento_cambiato`). Ogni minuto `AvvisiInAttesa` manda quelli fermi da abbastanza tempo, con la differenza tra prima e adesso (niente, se è tornato com'era). I tempi dipendono da `funder.avvisi.attesa`, 10 minuti online e 1 in sviluppo: al massimo si aspetta il triplo, e lo stesso profilo o evento non manda un altro avviso prima di 6 volte tanto. Se l'evento inizia entro 3 ore l'avviso parte quasi subito.
+- **Richieste insieme**: chi pubblica o commenta ferma per un attimo la riga del proprio account (`for no key update`), così due richieste uguali arrivate nello stesso istante non fanno un doppione e non superano i limiti. L'ordine è sempre account, poi evento.
+- **Limiti** (`Limitatore`): con IPv6 si conta la rete di casa (/64) e non il singolo indirizzo (`IndirizzoDiRete`). A una casella non confermata si scrive al massimo 5 volte al giorno, da qualunque account arrivi la richiesta.
+- **Testi**: un solo punto (`ConfigurazioneTesti` e `Testi`) toglie i caratteri invisibili da tutto ciò che arriva in JSON, password escluse. Le emoji composte restano intere.

@@ -106,11 +106,13 @@ public class ProfiloController {
     /** La foto profilo viaggia da sola: richiesta multipart con una parte "foto". */
     @PutMapping(value = "/api/me/foto", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public MioAccountResponse cambiaFoto(@RequestPart("foto") MultipartFile foto, Authentication autenticazione) {
+        limitatore.consuma(Limitatore.Regola.FOTO_PROFILO, autenticazione.getName());
         return profiloService.cambiaFoto(chi(autenticazione), foto);
     }
 
     @PutMapping(value = "/api/me/copertina", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public MioAccountResponse cambiaCopertina(@RequestPart("foto") MultipartFile foto, Authentication autenticazione) {
+        limitatore.consuma(Limitatore.Regola.FOTO_PROFILO, autenticazione.getName());
         return profiloService.cambiaCopertina(Long.parseLong(autenticazione.getName()), foto);
     }
 

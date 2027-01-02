@@ -2,7 +2,9 @@ package com.funder.backend.google;
 
 import com.funder.backend.account.Account;
 import com.funder.backend.account.AccountRepository;
+import com.funder.backend.account.RegoleUsername;
 import com.funder.backend.comune.ErroreApplicazione;
+import com.funder.backend.comune.Testi;
 import com.funder.backend.sicurezza.GestoreSessione;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -58,9 +60,7 @@ public class GoogleService {
                 });
             }
         } else {
-            String nome = google.nome() == null || google.nome().isBlank() ? null
-                    : google.nome().strip().substring(0, Math.min(google.nome().strip().length(), 100));
-            account = Account.daGoogle(google.email(), nome);
+            account = Account.daGoogle(google.email(), nome(google.nome()));
         }
         try {
             account = accountRepository.saveAndFlush(account);
@@ -71,5 +71,12 @@ public class GoogleService {
             throw ErroreApplicazione.conflitto("RIPROVA", "Qualcosa è andato storto, riprova", null);
         }
         return account;
+    }
+
+    /** Il nome dell'account Google, con le stesse regole di chi lo scrive nelle Impostazioni: se non va bene resta vuoto. */
+    private static String nome(String daGoogle) {
+        String nome = daGoogle == null ? "" : Testi.suUnaRiga(Testi.pulisci(daGoogle));
+        return nome.isEmpty() || RegoleUsername.sembraChiGestisce(nome) ? null
+                : nome.substring(0, Math.min(nome.length(), 100));
     }
 }

@@ -203,4 +203,13 @@ class GoogleTest {
         assertThat(conta("incompleto.g@funder.test")).isZero();
     }
 
+
+    /** Il nome arriva da Google e lì è libero: «FUNder Assistenza» non si può usare nemmeno così. */
+    @Test
+    void ilNomeDiGoogleSegueLeStesseRegole() throws Exception {
+        googleDice("g-nome", "finto.staff@funder.test", true, "FUNder\u200B Assistenza");
+        accedi().andExpect(status().isOk()).andExpect(jsonPath("$.nome").doesNotExist());
+        googleDice("g-nome2", "gina.nome@funder.test", true, "  Gina\u202E  Rossi ");
+        accedi().andExpect(status().isOk()).andExpect(jsonPath("$.nome").value("Gina Rossi"));
+    }
 }

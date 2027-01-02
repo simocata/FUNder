@@ -18,6 +18,7 @@ import com.funder.backend.email.EmailDaInviare;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -84,7 +85,7 @@ class AvvisiTest {
         jdbc.update("update account set avvisi_nuovi_eventi = false where id = ?", luca.getId());
         long id = evento(organizza.getId(), "Concerto nel cortile", "now() + interval '5 days'");
 
-        avvisi.nuovoEvento(id);
+        avvisi.nuoviEventi(organizza.getId(), List.of(id));
 
         assertThat(avvisi.conta(anna.getId())).isEqualTo(1);
         assertThat(avvisi.conta(luca.getId())).isEqualTo(1);

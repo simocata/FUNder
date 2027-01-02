@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ErroreApi } from '../../api/client.js'
@@ -34,7 +34,6 @@ export default function DettaglioEvento() {
   const { utente } = useAutenticazione()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const [errore, setErrore] = useState(null)
 
   const { data: evento, isPending, error } = useQuery({
     queryKey: ['evento', id],
@@ -65,7 +64,6 @@ export default function DettaglioEvento() {
       queryClient.invalidateQueries({ queryKey: ['recensioni-profilo'] })
       navigate('/i-miei-eventi', { replace: true })
     },
-    onError: (e) => setErrore(e.message),
   })
 
   if (isPending)
@@ -102,10 +100,7 @@ export default function DettaglioEvento() {
 
   function conferma() {
     const recensioni = finito ? ' Le recensioni, se ce ne sono, restano sul tuo profilo.' : ''
-    if (window.confirm(`Vuoi cancellare questo evento? Non si può annullare.${recensioni}`)) {
-      setErrore(null)
-      cancella.mutate()
-    }
+    if (window.confirm(`Vuoi cancellare questo evento? Non si può annullare.${recensioni}`)) cancella.mutate()
   }
 
   return (
@@ -207,6 +202,11 @@ export default function DettaglioEvento() {
               </Pulsante>
             </div>
           )}
+          {cancella.isError && (
+            <p role="alert" className={styles.errore}>
+              {cancella.error.message}
+            </p>
+          )}
           {mio && <MessaggioIscritti evento={evento} />}
           {!mio && <Segnala idEvento={evento.id} />}
         </aside>
@@ -226,11 +226,6 @@ export default function DettaglioEvento() {
       )}
       <EventiSimili idEvento={evento.id} />
       {!mio && !finito && (evento.iscrizioniAperte || evento.chiediPartecipazione) && <BarraPartecipa evento={evento} />}
-      {errore && (
-        <p role="alert" className={styles.errore}>
-          {errore}
-        </p>
-      )}
     </main>
   )
 }
